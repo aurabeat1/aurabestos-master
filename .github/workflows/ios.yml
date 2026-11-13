@@ -1,0 +1,38 @@
+name: Build AuraBeat IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build iOS IPA
+    runs-on: macos-latest   # if Xcode 27 is available, try: xcode-27
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_2*.app 2>/dev/null | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Build AuraBeat IPA
+        run: |
+          chmod +x scripts/*.sh
+          JOBS=$(sysctl -n hw.ncpu) scripts/make-ipa.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuraBeat-IPA
+          path: build/*.ipa
+          if-no-files-found: error
+          retention-days: 7
