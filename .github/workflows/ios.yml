@@ -16,6 +16,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Strip BOM from source files
+        run: |
+          find . -type f \( -name "*.swift" -o -name "*.sh" -o -name "*.plist" \
+            -o -name "*.pbxproj" -o -name "*.entitlements" -o -name "*.xcscheme" \
+            -o -name "*.xcconfig" -o -name "*.strings" -o -name "*.xcstrings" \
+            -o -name "*.json" -o -name "*.xctestplan" -o -name "*.xcworkspacedata" \) \
+            -not -path "./.git/*" -not -path "./build/*" \
+            -exec perl -i -pe 's/^\xEF\xBB\xBF// if $. == 1; close ARGV if eof' {} +
+          head -1 scripts/make-ipa.sh
+          head -1 AuraBeatKit/Package.swift
+
       - name: Select newest Xcode
         run: |
           XC=$(ls -d /Applications/Xcode_2*.app 2>/dev/null | sort -V | tail -1)
