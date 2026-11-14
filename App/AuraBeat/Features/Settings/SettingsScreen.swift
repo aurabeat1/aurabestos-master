@@ -539,41 +539,46 @@ struct SettingsScreen: View {
         ]
     }
 
+    @ViewBuilder
+    private func categoryPill(_ item: CategoryItem) -> some View {
+        let isSelected = selectedCategory == item.id
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                selectedCategory = item.id
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 11, weight: .bold))
+                Text(item.title)
+                    .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                isSelected
+                    ? item.color.opacity(0.18)
+                    : Color(uiColor: .secondarySystemGroupedBackground),
+                in: Capsule()
+            )
+            .foregroundStyle(
+                isSelected
+                    ? item.color
+                    : .secondary
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(isSelected ? item.color.opacity(0.4) : Color.secondary.opacity(0.2), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     private var categorySelectorBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(categories) { category in
-                    let isSelected = selectedCategory == category.id
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedCategory = category.id
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: category.symbol)
-                                .font(.system(size: 11, weight: .bold))
-                            Text(category.title)
-                                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(
-                            isSelected
-                                ? category.color.opacity(0.18)
-                                : Color(uiColor: .secondarySystemGroupedBackground),
-                            in: Capsule()
-                        )
-                        .foregroundStyle(
-                            isSelected
-                                ? category.color
-                                : .secondary
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(isSelected ? category.color.opacity(0.4) : Color.separator.opacity(0.3), lineWidth: 1)
-                        )
-                    }
-                    .buttonStyle(.plain)
+                ForEach(categories, id: \.id) { item in
+                    categoryPill(item)
                 }
             }
             .padding(.horizontal, 16)
