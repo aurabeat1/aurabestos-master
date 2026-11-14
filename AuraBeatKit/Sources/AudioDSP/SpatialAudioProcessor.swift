@@ -13,7 +13,7 @@ public final class SpatialAudioProcessor: FloatAudioProcessor, @unchecked Sendab
 
     /// Default baseline constants for backward compatibility.
     public static let widthGain: Float = 2.5
-    public static let outputGain: Float = 0.82
+    public static let outputGain: Float = 1.0
     public static let crossfeedGain: Float = 0.2
     public static let lowpassCoefficient: Float = 0.3
     public static let delayMilliseconds = 15
@@ -166,10 +166,10 @@ public final class SpatialAudioProcessor: FloatAudioProcessor, @unchecked Sendab
         let effectiveCrossfeed: Float = (Self.crossfeedGain * depth) * intensity
         let lowpass = Self.lowpassCoefficient
 
-        // Dynamic make-up gain compensation to maintain consistent loudness and protect headroom
+        // Dynamic make-up gain compensation to maintain strong, loud output without volume drop
         let makeUpGain: Float = (effectiveWidth == Self.widthGain && depth == 1.0 && intensity == 1.0)
             ? Self.outputGain
-            : (0.90 / max(1.0 + 0.12 * (effectiveWidth - 1.0), 0.7))
+            : (1.05 / max(1.0 + 0.05 * (effectiveWidth - 1.0), 0.85))
 
         var delayIndex = rs.pointee.delayIndex
         var lowpassLeft = rs.pointee.lowpassLeft

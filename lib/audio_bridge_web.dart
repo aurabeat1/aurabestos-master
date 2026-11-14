@@ -12,6 +12,7 @@ extension _AuraBeatAudioJsExtension on _AuraBeatAudioJs {
   external void play(String title);
   external void pause();
   external void setSpatial(bool enabled, double width, double depth, double intensity);
+  external void setVolume(double volume);
 }
 
 class WebAudioBridge {
@@ -36,6 +37,12 @@ class WebAudioBridge {
   static void setSpatial(bool enabled, double width, double depth, double intensity) {
     try {
       _auraBeatAudio?.setSpatial(enabled, width, depth, intensity);
+    } catch (_) {}
+  }
+
+  static void setVolume(double volume) {
+    try {
+      _auraBeatAudio?.setVolume(volume);
     } catch (_) {}
   }
 }

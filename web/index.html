@@ -48,6 +48,7 @@
       var spatialDepth = 0.45;
       var spatialIntensity = 0.90;
       var masterGain = null;
+      var currentVolume = 1.0;
       var leftPanner = null;
       var rightPanner = null;
       var crossGainL = null;
@@ -71,7 +72,7 @@
       function buildDSPGraph() {
         if (!ctx) return;
         masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(0.22, ctx.currentTime);
+        masterGain.gain.setValueAtTime(currentVolume, ctx.currentTime);
 
         var delayL = ctx.createDelay(0.05);
         var delayR = ctx.createDelay(0.05);
@@ -131,8 +132,8 @@
           osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
           gain.gain.setValueAtTime(0.001, ctx.currentTime);
-          gain.gain.linearRampToValueAtTime(0.08 / chord.length, ctx.currentTime + 0.8);
-          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.8);
+          gain.gain.linearRampToValueAtTime(0.65 / Math.sqrt(chord.length), ctx.currentTime + 0.5);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.8);
 
           if (i % 2 === 0 && leftPanner) {
             osc.connect(gain);
@@ -184,6 +185,12 @@
           spatialDepth = depth;
           spatialIntensity = intensity;
           updateDSP();
+        },
+        setVolume: function(vol) {
+          currentVolume = typeof vol === 'number' ? Math.max(0, Math.min(vol, 1.0)) : 1.0;
+          if (masterGain && ctx) {
+            masterGain.gain.setTargetAtTime(currentVolume, ctx.currentTime, 0.03);
+          }
         }
       };
     })();

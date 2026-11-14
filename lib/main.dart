@@ -170,7 +170,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   int _selectedNav = 0;
   bool _isPlaying = false;
   double _currentPosition = 24.0;
-  double _volume = 0.85;
+  double _volume = 1.0;
   bool _isLiked = false;
   bool _showLyrics = false;
   Timer? _playbackTimer;
@@ -320,6 +320,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   void initState() {
     super.initState();
     _currentSong = _songs.first;
+    WebAudioBridge.init();
+    WebAudioBridge.setVolume(_volume);
   }
 
   void _togglePlayPause() {
@@ -329,6 +331,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
     if (_isPlaying) {
       WebAudioBridge.play(_currentSong.title);
+      WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
       _playbackTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (_currentPosition < _currentSong.durationSec) {
@@ -354,6 +357,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     });
     if (_isPlaying) {
       WebAudioBridge.play(_currentSong.title);
+      WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
     }
   }
@@ -367,6 +371,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     });
     if (_isPlaying) {
       WebAudioBridge.play(_currentSong.title);
+      WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
     }
   }
@@ -378,6 +383,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _isPlaying = true;
     });
     WebAudioBridge.play(song.title);
+    WebAudioBridge.setVolume(_volume);
     WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
     _playbackTimer?.cancel();
     _playbackTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -2831,7 +2837,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               ),
               child: Slider(
                 value: _volume,
-                onChanged: (v) => setState(() => _volume = v),
+                onChanged: (v) {
+                  setState(() => _volume = v);
+                  WebAudioBridge.setVolume(v);
+                },
               ),
             ),
           ),
