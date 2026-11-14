@@ -71,6 +71,11 @@ jobs:
             -exec perl -ni -e 'print unless /^\s*(public\s+)?typealias\s+(\w+)\s*=\s*\2\s*$/' {} +
           grep -rn "typealias AuraBeatLogging" AuraBeatKit/Sources || echo "alias removed"
 
+      - name: Fix backup error case name
+        run: |
+          perl -pi -e 's/case \.notAAuraBeatBackup:/case .notAnAuraBeatBackup:/; s/look like a AuraBeat backup/look like an AuraBeat backup/' App/AuraBeat/Features/Settings/SettingsData.swift
+          grep -n "notAnAuraBeatBackup" App/AuraBeat/Features/Settings/SettingsData.swift
+
       - name: List installed Xcode versions
         run: ls -d /Applications/Xcode*.app
 
