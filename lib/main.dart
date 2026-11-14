@@ -28,6 +28,62 @@ class SongItem {
   });
 }
 
+class AlbumItem {
+  final String id;
+  final String title;
+  final String artist;
+  final String year;
+  final String coverUrl;
+  final String trackCount;
+  final String genre;
+
+  const AlbumItem({
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.year,
+    required this.coverUrl,
+    required this.trackCount,
+    required this.genre,
+  });
+}
+
+class ArtistItem {
+  final String id;
+  final String name;
+  final String genre;
+  final String avatarUrl;
+  final String monthlyListeners;
+
+  const ArtistItem({
+    required this.id,
+    required this.name,
+    required this.genre,
+    required this.avatarUrl,
+    required this.monthlyListeners,
+  });
+}
+
+class PlaylistItem {
+  final String id;
+  final String title;
+  final String description;
+  final String coverUrl;
+  final String trackCount;
+  final String badge;
+  final Color accentColor;
+
+  const PlaylistItem({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.coverUrl,
+    required this.trackCount,
+    required this.badge,
+    required this.accentColor,
+  });
+}
+
 class AuraBeatApp extends StatefulWidget {
   const AuraBeatApp({super.key});
 
@@ -185,6 +241,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   // Settings Category & Search State ("All Categories Way")
   int _selectedSettingsCategory = 0; // 0: All, 1: Audio Quality, 2: Playback & DSP, 3: Appearance, 4: Downloads & Storage, 5: Your Data & Backup, 6: About
   String _settingsSearchQuery = '';
+  String _homeSearchQuery = '';
+  String _selectedCategoryFilter = 'All';
+  final Set<String> _likedSongIds = {'1', '3'};
 
   // Audio Quality Settings
   String _wifiStreamingQuality = 'Lossless FLAC (24-bit/96kHz)';
@@ -311,6 +370,236 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         'A little time with you is all that I get',
         'That\'s all we need because it\'s all we can take',
       ],
+    ),
+    const SongItem(
+      id: '6',
+      title: 'The Less I Know The Better',
+      artist: 'Tame Impala',
+      album: 'Currents',
+      duration: '3:36',
+      durationSec: 216,
+      coverUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&q=80',
+      lyrics: [
+        'Someone said they left together',
+        'I ran out the door to get her',
+        'She was holding hands with Trevor',
+        'Not the greatest feeling ever',
+      ],
+    ),
+    const SongItem(
+      id: '7',
+      title: 'Nightcall',
+      artist: 'Kavinsky',
+      album: 'OutRun',
+      duration: '4:19',
+      durationSec: 259,
+      coverUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
+      lyrics: [
+        'I\'m giving you a night call to tell you how I feel',
+        'I want to drive you through the night, down the hills',
+        'I\'m gonna tell you something you don\'t want to hear',
+        'I\'m gonna show you where it\'s dark, but have no fear',
+      ],
+    ),
+    const SongItem(
+      id: '8',
+      title: 'Wait',
+      artist: 'M83',
+      album: 'Hurry Up, We\'re Dreaming',
+      duration: '5:43',
+      durationSec: 343,
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+      lyrics: [
+        'Send your dreams where nobody hides',
+        'Give your tears to the tide',
+        'No time, no time',
+        'There is no end, there is no goodbye',
+      ],
+    ),
+    const SongItem(
+      id: '9',
+      title: 'One More Time',
+      artist: 'Daft Punk',
+      album: 'Discovery',
+      duration: '5:20',
+      durationSec: 320,
+      coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
+      lyrics: [
+        'One more time, we\'re gonna celebrate',
+        'Oh yeah, all right, don\'t stop the dancing',
+      ],
+    ),
+    const SongItem(
+      id: '10',
+      title: 'Save Your Tears',
+      artist: 'The Weeknd',
+      album: 'After Hours',
+      duration: '3:35',
+      durationSec: 215,
+      coverUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=300&q=80',
+      lyrics: [
+        'I saw you dancing in a crowded room',
+        'You look so happy when I\'m not with you',
+      ],
+    ),
+  ];
+
+  final List<AlbumItem> _albums = const [
+    AlbumItem(
+      id: 'a1',
+      title: 'Hurry Up, We\'re Dreaming',
+      artist: 'M83',
+      year: '2011',
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=400&q=80',
+      trackCount: '22 tracks',
+      genre: 'Dream Pop / Synthwave',
+    ),
+    AlbumItem(
+      id: 'a2',
+      title: 'Random Access Memories',
+      artist: 'Daft Punk',
+      year: '2013',
+      coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&q=80',
+      trackCount: '13 tracks',
+      genre: 'Nu-Disco / Funk',
+    ),
+    AlbumItem(
+      id: 'a3',
+      title: 'After Hours',
+      artist: 'The Weeknd',
+      year: '2020',
+      coverUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400&q=80',
+      trackCount: '14 tracks',
+      genre: 'Synthwave / R&B',
+    ),
+    AlbumItem(
+      id: 'a4',
+      title: 'Currents',
+      artist: 'Tame Impala',
+      year: '2015',
+      coverUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=400&q=80',
+      trackCount: '13 tracks',
+      genre: 'Psychedelic Pop',
+    ),
+    AlbumItem(
+      id: 'a5',
+      title: 'Discovery',
+      artist: 'Daft Punk',
+      year: '2001',
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
+      trackCount: '14 tracks',
+      genre: 'French House',
+    ),
+    AlbumItem(
+      id: 'a6',
+      title: 'OutRun',
+      artist: 'Kavinsky',
+      year: '2013',
+      coverUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400&q=80',
+      trackCount: '13 tracks',
+      genre: 'Synthwave / Electro',
+    ),
+  ];
+
+  final List<ArtistItem> _artists = const [
+    ArtistItem(
+      id: 'ar1',
+      name: 'The Weeknd',
+      genre: 'R&B / Synthwave',
+      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&q=80',
+      monthlyListeners: '108.4M monthly',
+    ),
+    ArtistItem(
+      id: 'ar2',
+      name: 'Daft Punk',
+      genre: 'French Touch / Disco',
+      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&q=80',
+      monthlyListeners: '24.8M monthly',
+    ),
+    ArtistItem(
+      id: 'ar3',
+      name: 'M83',
+      genre: 'Dream Pop / Ambient',
+      avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&q=80',
+      monthlyListeners: '9.2M monthly',
+    ),
+    ArtistItem(
+      id: 'ar4',
+      name: 'Tame Impala',
+      genre: 'Psychedelic Pop',
+      avatarUrl: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=300&q=80',
+      monthlyListeners: '26.1M monthly',
+    ),
+    ArtistItem(
+      id: 'ar5',
+      name: 'Kavinsky',
+      genre: 'Synthwave / OutRun',
+      avatarUrl: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=300&q=80',
+      monthlyListeners: '5.4M monthly',
+    ),
+    ArtistItem(
+      id: 'ar6',
+      name: 'CHVRCHES',
+      genre: 'Indie Synthpop',
+      avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=300&q=80',
+      monthlyListeners: '4.9M monthly',
+    ),
+  ];
+
+  final List<PlaylistItem> _madeForYouPlaylists = const [
+    PlaylistItem(
+      id: 'p1',
+      title: 'Daily Mix 1',
+      description: 'M83, Kavinsky, The Weeknd & more',
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+      trackCount: '50 tracks',
+      badge: 'DAILY MIX',
+      accentColor: Color(0xFFFEDBB3),
+    ),
+    PlaylistItem(
+      id: 'p2',
+      title: 'Recommended For You',
+      description: 'French Touch & harmonic electro grooves',
+      coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
+      trackCount: '45 tracks',
+      badge: 'TASTE PROFILE',
+      accentColor: Colors.orangeAccent,
+    ),
+    PlaylistItem(
+      id: 'p3',
+      title: 'Based On Your Taste',
+      description: 'Psychedelic pop & ambient chillwave',
+      coverUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&q=80',
+      trackCount: '60 tracks',
+      badge: 'HARMONIC',
+      accentColor: Colors.pinkAccent,
+    ),
+    PlaylistItem(
+      id: 'p4',
+      title: 'Artist Spotlight',
+      description: 'The Weeknd: All the iconic cuts',
+      coverUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=300&q=80',
+      trackCount: '35 tracks',
+      badge: 'SPOTLIGHT',
+      accentColor: Colors.redAccent,
+    ),
+    PlaylistItem(
+      id: 'p5',
+      title: 'Discover Weekly',
+      description: '30 fresh discoveries refreshed Monday',
+      coverUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
+      trackCount: '30 tracks',
+      badge: 'DISCOVERY',
+      accentColor: Colors.purpleAccent,
+    ),
+    PlaylistItem(
+      id: 'p6',
+      title: 'New Music For You',
+      description: 'Fresh drops tailored to your listening vibes',
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
+      trackCount: '28 tracks',
+      badge: 'NEW DROPS',
+      accentColor: Colors.tealAccent,
     ),
   ];
 
@@ -486,10 +775,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           const SizedBox(height: 36),
 
           // Nav Items
-          _buildNavItem(0, Icons.home_rounded, 'Discover', isDark),
-          _buildNavItem(1, Icons.auto_awesome, 'Aura Mix', isDark),
-          _buildNavItem(2, Icons.favorite_rounded, 'Favorites', isDark),
-          _buildNavItem(3, Icons.album_rounded, 'Library', isDark),
+          _buildNavItem(0, Icons.home_rounded, 'Home', isDark),
+          _buildNavItem(1, Icons.search_rounded, 'Search', isDark),
+          _buildNavItem(2, Icons.library_music_rounded, 'Library', isDark),
+          _buildNavItem(3, Icons.auto_awesome, 'Aura Mix', isDark),
           _buildNavItem(4, Icons.settings_rounded, 'Settings', isDark),
 
           const Spacer(),
@@ -573,6 +862,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
+  String get _timeOfDayGreeting {
+    final hour = DateTime.now().hour;
+    if (hour >= 5 && hour < 12) return 'Good Morning';
+    if (hour >= 12 && hour < 17) return 'Good Afternoon';
+    if (hour >= 17 && hour < 22) return 'Good Evening';
+    return 'Good Night';
+  }
+
   Widget _buildHeader(bool isDark, Color cardBg, Color textPrimary, Color textMuted) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 16),
@@ -582,33 +879,75 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: Container(
-              height: 44,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF2A231F) : const Color(0xFFFFF2E2),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08)),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Row(
+          // Branding & Time-of-Day Greeting
+          Row(
+            children: [
+              const AuraLogo(size: 34, circleColor: Colors.black, waveColor: Color(0xFFFEDBB3)),
+              const SizedBox(width: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.search, size: 20, color: textMuted),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search songs, playlists, or YouTube Music audio...',
-                        hintStyle: TextStyle(color: textMuted, fontSize: 13),
-                        border: InputBorder.none,
-                      ),
+                  Text(
+                    _timeOfDayGreeting,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                      color: textPrimary,
                     ),
                   ),
+                  Text(
+                    'Your music, your mood.',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: textMuted),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(width: 28),
+
+          // Central Search Access
+          Expanded(
+            child: Container(
+              height: 42,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF2A231F) : const Color(0xFFFFF2E2),
+                borderRadius: BorderRadius.circular(21),
+                border: Border.all(color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, size: 18, color: textMuted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      onChanged: (val) => setState(() => _homeSearchQuery = val),
+                      controller: TextEditingController(text: _homeSearchQuery)..selection = TextSelection.fromPosition(TextPosition(offset: _homeSearchQuery.length)),
+                      decoration: InputDecoration(
+                        hintText: 'Search songs, artists, playlists, or albums...',
+                        hintStyle: TextStyle(color: textMuted, fontSize: 13),
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                      style: TextStyle(color: textPrimary, fontSize: 13),
+                    ),
+                  ),
+                  if (_homeSearchQuery.isNotEmpty)
+                    IconButton(
+                      icon: Icon(Icons.close_rounded, size: 16, color: textMuted),
+                      onPressed: () => setState(() => _homeSearchQuery = ''),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
                 ],
               ),
             ),
           ),
           const SizedBox(width: 20),
+
+          // Audio Quality Indicator Pill
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
@@ -617,17 +956,67 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.graphic_eq, color: Color(0xFFFEDBB3), size: 16),
+                const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFEDBB3), size: 16),
                 const SizedBox(width: 8),
-                Text(
-                  'Lossless Stream',
+                const Text(
+                  'Lossless 24-bit',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? const Color(0xFFFEDBB3) : const Color(0xFFFEDBB3),
+                    color: Color(0xFFFEDBB3),
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          // Notifications Bell Icon
+          IconButton(
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(Icons.notifications_none_rounded, color: textPrimary, size: 22),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFEDBB3),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            tooltip: 'Notifications',
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Notifications: 2 new lossless master releases added')),
+              );
+            },
+          ),
+          const SizedBox(width: 6),
+
+          // Profile Avatar
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFFEDBB3), width: 1.5),
+            ),
+            child: ClipOval(
+              child: Image.network(
+                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&q=80',
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  color: const Color(0xFF24201A),
+                  child: const Icon(Icons.person, size: 20, color: Color(0xFFFEDBB3)),
+                ),
+              ),
             ),
           ),
         ],
@@ -769,8 +1158,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
   Widget _buildSongList(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     return Column(
-      children: _songs.map((song) {
+      children: _songs.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final song = entry.value;
         final isSelected = song.id == _currentSong.id;
+        final isLiked = _likedSongIds.contains(song.id);
+
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
@@ -779,48 +1172,107 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 : cardBg,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isSelected ? Colors.black : cardBorder,
+              color: isSelected ? const Color(0xFFFEDBB3) : cardBorder,
               width: isSelected ? 1.5 : 1.0,
             ),
           ),
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.network(
-                song.coverUrl,
-                width: 46,
-                height: 46,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  width: 46,
-                  height: 46,
-                  color: isDark ? Colors.white10 : Colors.black12,
-                  child: Icon(Icons.music_note, color: textPrimary),
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${(idx + 1).toString().padLeft(2, '0')}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: isSelected ? const Color(0xFFFEDBB3) : textMuted,
+                  ),
                 ),
-              ),
+                const SizedBox(width: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    song.coverUrl,
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 48,
+                      height: 48,
+                      color: isDark ? Colors.white10 : Colors.black12,
+                      child: Icon(Icons.music_note, color: textPrimary),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            title: Text(
-              song.title,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-                color: textPrimary,
-              ),
+            title: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    song.title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '24-BIT FLAC',
+                    style: TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                      color: textMuted,
+                    ),
+                  ),
+                ),
+              ],
             ),
             subtitle: Text(
               '${song.artist} • ${song.album}',
               style: TextStyle(color: textMuted, fontSize: 12),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                IconButton(
+                  icon: Icon(
+                    isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    color: isLiked ? const Color(0xFFE06C75) : textMuted,
+                    size: 18,
+                  ),
+                  tooltip: isLiked ? 'Unlike' : 'Like',
+                  onPressed: () {
+                    setState(() {
+                      if (isLiked) {
+                        _likedSongIds.remove(song.id);
+                      } else {
+                        _likedSongIds.add(song.id);
+                      }
+                    });
+                  },
+                ),
+                const SizedBox(width: 6),
                 Text(song.duration, style: TextStyle(color: textMuted, fontSize: 13, fontWeight: FontWeight.w500)),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 IconButton(
                   icon: Icon(
                     isSelected && _isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
-                    color: Colors.black,
+                    color: isSelected ? const Color(0xFFFEDBB3) : textPrimary,
                     size: 34,
                   ),
                   onPressed: () {
@@ -1124,38 +1576,788 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   // NAVIGATION VIEWS & CATEGORIZED SETTINGS
   // ==========================================
 
+  // ==============================================================
+  // PREMIUM PERSONALIZED HOME SCREEN EXPERIENCE
+  // ==============================================================
+
   Widget _buildMainContent(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     if (_selectedNav == 1) {
-      return _buildAuraMixContent(isDark, cardBg, cardBorder, textPrimary, textMuted);
+      return _buildSearchNavContent(isDark, cardBg, cardBorder, textPrimary, textMuted);
     } else if (_selectedNav == 2) {
       return _buildFavoritesContent(isDark, cardBg, cardBorder, textPrimary, textMuted);
     } else if (_selectedNav == 3) {
-      return _buildLibraryContent(isDark, cardBg, cardBorder, textPrimary, textMuted);
+      return _buildAuraMixContent(isDark, cardBg, cardBorder, textPrimary, textMuted);
     }
-    // Default: Discover (_selectedNav == 0)
+
+    // When searching from the header
+    if (_homeSearchQuery.trim().isNotEmpty) {
+      return _buildHomeSearchResults(isDark, cardBg, cardBorder, textPrimary, textMuted);
+    }
+
+    // Default: Personalized Home Screen (_selectedNav == 0)
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Aesthetic Hero Banner featuring the Emblem
-          _buildAestheticHero(isDark),
+          // 1. Category Filter Pills ("All", "Music", "Synthwave", "Chillout", "French Touch", "Ambient")
+          _buildHomeCategoryPills(isDark, textPrimary, textMuted),
+          const SizedBox(height: 24),
+
+          // 2. Quick Access Section (6 Compact Rounded Cards in a 3x2 Grid)
+          _buildSectionHeader('Quick Access', 'Pick up right where you left off', textPrimary, textMuted),
+          const SizedBox(height: 14),
+          _buildQuickAccessGrid(isDark, cardBg, cardBorder, textPrimary, textMuted),
           const SizedBox(height: 36),
 
-          // Section 1: Quick Picks
-          _buildSectionHeader('Curated Atmosphere', 'Recently loved & recommended', textPrimary, textMuted),
+          // 3. Featured Music Section (Visually Impressive Album / Playlist Banner)
+          _buildFeaturedMusicBanner(isDark, cardBg, cardBorder, textPrimary, textMuted),
+          const SizedBox(height: 36),
+
+          // 4. Personalized "Made For You" Section (Daily Mix, Discover Weekly, Recommendations)
+          _buildMadeForYouSection(isDark, cardBg, cardBorder, textPrimary, textMuted),
+          const SizedBox(height: 36),
+
+          // 5. Curated Atmosphere & Quick Picks (Top Songs with Fidelity Badges & Controls)
+          _buildSectionHeader('Curated Atmosphere', 'Recently loved & personalized recommendations', textPrimary, textMuted),
           const SizedBox(height: 16),
           _buildSongList(isDark, cardBg, cardBorder, textPrimary, textMuted),
           const SizedBox(height: 36),
 
-          // Section 2: Aesthetic Moods & Vibe Collections
-          _buildSectionHeader('Aesthetic Vibes', 'Handcrafted frequencies', textPrimary, textMuted),
+          // 6. Popular Albums Shelf (Studio Master Releases)
+          _buildPopularAlbumsSection(isDark, cardBg, cardBorder, textPrimary, textMuted),
+          const SizedBox(height: 36),
+
+          // 7. Favorite & Recommended Artists Shelf
+          _buildFavoriteArtistsSection(isDark, cardBg, cardBorder, textPrimary, textMuted),
+          const SizedBox(height: 36),
+
+          // 8. Aesthetic Moods & Vibe Collections
+          _buildSectionHeader('Aesthetic Vibes', 'Handcrafted acoustic frequencies', textPrimary, textMuted),
           const SizedBox(height: 16),
           _buildVibePills(isDark),
           const SizedBox(height: 48),
         ],
       ),
     );
+  }
+
+  // Category filter chips above quick access
+  Widget _buildHomeCategoryPills(bool isDark, Color textPrimary, Color textMuted) {
+    final filters = ['All', 'Music', 'Synthwave', 'Chillout', 'French Touch', 'Ambient'];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: filters.map((f) {
+          final isSelected = _selectedCategoryFilter == f;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: InkWell(
+              onTap: () => setState(() => _selectedCategoryFilter = f),
+              borderRadius: BorderRadius.circular(20),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (isDark ? const Color(0xFFFEDBB3) : Colors.black)
+                      : (isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04)),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected
+                        ? (isDark ? const Color(0xFFFEDBB3) : Colors.black)
+                        : Colors.transparent,
+                  ),
+                ),
+                child: Text(
+                  f,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected
+                        ? (isDark ? Colors.black : const Color(0xFFFEDBB3))
+                        : textPrimary,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // Quick Access 6-card compact grid
+  Widget _buildQuickAccessGrid(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    final quickItems = [
+      {
+        'title': 'Recently Played',
+        'subtitle': _currentSong.title,
+        'imageUrl': _currentSong.coverUrl,
+        'action': () => _togglePlayPause(),
+        'icon': Icons.history_rounded,
+        'color': const Color(0xFFFEDBB3),
+      },
+      {
+        'title': 'Liked Songs',
+        'subtitle': '${_likedSongIds.length} favorites',
+        'imageUrl': 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=200&q=80',
+        'action': () => setState(() => _selectedNav = 2),
+        'icon': Icons.favorite_rounded,
+        'color': const Color(0xFFE06C75),
+      },
+      {
+        'title': 'Your Playlists',
+        'subtitle': '6 mixes',
+        'imageUrl': 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=200&q=80',
+        'action': () => _selectSong(_songs[2]),
+        'icon': Icons.queue_music_rounded,
+        'color': const Color(0xFF61AFEF),
+      },
+      {
+        'title': 'Favorite Artists',
+        'subtitle': '6 followed',
+        'imageUrl': 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200&q=80',
+        'action': () => _selectSong(_songs[1]),
+        'icon': Icons.person_rounded,
+        'color': const Color(0xFF98C379),
+      },
+      {
+        'title': 'Offline Downloads',
+        'subtitle': '142 tracks cached',
+        'imageUrl': 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=200&q=80',
+        'action': () => _selectSong(_songs[3]),
+        'icon': Icons.download_done_rounded,
+        'color': const Color(0xFFC678DD),
+      },
+      {
+        'title': 'Saved Albums',
+        'subtitle': '6 studio masters',
+        'imageUrl': 'https://images.unsplash.com/photo-1445985543470-41fdd5c31447?w=200&q=80',
+        'action': () => _selectSong(_songs[4]),
+        'icon': Icons.album_rounded,
+        'color': const Color(0xFFD19A66),
+      },
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final crossAxisCount = constraints.maxWidth > 800 ? 3 : 2;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: quickItems.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: 14,
+            mainAxisSpacing: 12,
+            childAspectRatio: 3.3,
+          ),
+          itemBuilder: (context, idx) {
+            final item = quickItems[idx];
+            return InkWell(
+              onTap: item['action'] as VoidCallback,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF26201D) : const Color(0xFFFFF3E3),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: cardBorder),
+                ),
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        item['imageUrl'] as String,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          width: 48,
+                          height: 48,
+                          color: (item['color'] as Color).withOpacity(0.2),
+                          child: Icon(item['icon'] as IconData, color: item['color'] as Color, size: 22),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            item['title'] as String,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item['subtitle'] as String,
+                            style: TextStyle(fontSize: 11, color: textMuted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.black45 : Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.play_arrow_rounded, size: 18, color: textPrimary),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // Visually Impressive Featured Music Banner
+  Widget _buildFeaturedMusicBanner(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    final featuredAlbum = _albums[0]; // M83 Hurry Up, We're Dreaming
+    return Container(
+      width: double.infinity,
+      height: 260,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.4 : 0.1),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Stack(
+          children: [
+            // Background Artwork with subtle blur & dark espresso gradient
+            Positioned.fill(
+              child: Image.network(
+                featuredAlbum.coverUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: const Color(0xFF241E1A)),
+              ),
+            ),
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.black.withOpacity(0.92),
+                      Colors.black.withOpacity(0.75),
+                      Colors.transparent,
+                    ],
+                    stops: const [0.0, 0.55, 1.0],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                ),
+              ),
+            ),
+
+            // Content on the left
+            Positioned(
+              left: 36,
+              top: 32,
+              bottom: 32,
+              right: 180,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEDBB3),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'FEATURED ALBUM · 24-BIT MASTER',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    featuredAlbum.title,
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.8,
+                      color: Color(0xFFFEDBB3),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${featuredAlbum.artist} • ${featuredAlbum.year} • ${featuredAlbum.trackCount} • ${featuredAlbum.genre}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withOpacity(0.75),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => _selectSong(_songs.first),
+                        icon: const Icon(Icons.play_arrow_rounded, color: Colors.black, size: 22),
+                        label: const Text(
+                          'Play Album',
+                          style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFEDBB3),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      OutlinedButton.icon(
+                        onPressed: () => _selectSong(_songs[1]),
+                        icon: const Icon(Icons.shuffle_rounded, color: Colors.white, size: 18),
+                        label: const Text(
+                          'Shuffle',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: Colors.white.withOpacity(0.3)),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Made For You horizontal mix carousel
+  Widget _buildMadeForYouSection(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Made For You', 'Personalized daily mixes tailored to your taste profile', textPrimary, textMuted),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 235,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: _madeForYouPlaylists.length,
+            itemBuilder: (context, idx) {
+              final pl = _madeForYouPlaylists[idx];
+              return Container(
+                width: 165,
+                margin: const EdgeInsets.only(right: 18),
+                child: InkWell(
+                  onTap: () => _selectSong(_songs[idx % _songs.length]),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Image.network(
+                              pl.coverUrl,
+                              width: 165,
+                              height: 165,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: 165,
+                                height: 165,
+                                color: pl.accentColor.withOpacity(0.2),
+                                child: Icon(Icons.music_note, color: pl.accentColor, size: 40),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 10,
+                            left: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.75),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                pl.badge,
+                                style: const TextStyle(
+                                  color: Color(0xFFFEDBB3),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 10,
+                            bottom: 10,
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFEDBB3),
+                                shape: BoxShape.circle,
+                                boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
+                              ),
+                              child: const Icon(Icons.play_arrow_rounded, color: Colors.black, size: 24),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        pl.title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        pl.description,
+                        style: TextStyle(fontSize: 11, color: textMuted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Popular Studio Albums Section
+  Widget _buildPopularAlbumsSection(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Popular Albums', 'Iconic studio master recordings in lossless audio', textPrimary, textMuted),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 220,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: _albums.length,
+            itemBuilder: (context, idx) {
+              final album = _albums[idx];
+              return Container(
+                width: 155,
+                margin: const EdgeInsets.only(right: 18),
+                child: InkWell(
+                  onTap: () => _selectSong(_songs[idx % _songs.length]),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.network(
+                          album.coverUrl,
+                          width: 155,
+                          height: 155,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 155,
+                            height: 155,
+                            color: isDark ? Colors.white10 : Colors.black12,
+                            child: Icon(Icons.album_rounded, color: textPrimary, size: 40),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        album.title,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        '${album.artist} • ${album.year}',
+                        style: TextStyle(fontSize: 11, color: textMuted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Favorite & Similar Artists Section
+  Widget _buildFavoriteArtistsSection(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Favorite Artists', 'Artists you stream and follow', textPrimary, textMuted),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 165,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: _artists.length,
+            itemBuilder: (context, idx) {
+              final artist = _artists[idx];
+              return Container(
+                width: 115,
+                margin: const EdgeInsets.only(right: 18),
+                child: InkWell(
+                  onTap: () => _selectSong(_songs[idx % _songs.length]),
+                  borderRadius: BorderRadius.circular(60),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 95,
+                        height: 95,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFFFEDBB3).withOpacity(0.35), width: 2),
+                        ),
+                        child: ClipOval(
+                          child: Image.network(
+                            artist.avatarUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: const Color(0xFF24201A),
+                              alignment: Alignment.center,
+                              child: Text(
+                                artist.name.isNotEmpty ? artist.name[0] : 'A',
+                                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFFFEDBB3)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        artist.name,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                      ),
+                      Text(
+                        artist.genre,
+                        style: TextStyle(fontSize: 10, color: textMuted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Real-time search view when typing in header search
+  Widget _buildHomeSearchResults(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    final query = _homeSearchQuery.trim().toLowerCase();
+    final matchingSongs = _songs.where((s) =>
+        s.title.toLowerCase().contains(query) ||
+        s.artist.toLowerCase().contains(query) ||
+        s.album.toLowerCase().contains(query)).toList();
+
+    final matchingAlbums = _albums.where((a) =>
+        a.title.toLowerCase().contains(query) ||
+        a.artist.toLowerCase().contains(query) ||
+        a.genre.toLowerCase().contains(query)).toList();
+
+    final matchingArtists = _artists.where((ar) =>
+        ar.name.toLowerCase().contains(query) ||
+        ar.genre.toLowerCase().contains(query)).toList();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Search Results for "${_homeSearchQuery}"',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: textPrimary),
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() => _homeSearchQuery = ''),
+                icon: const Icon(Icons.close_rounded, size: 16),
+                label: const Text('Clear Search'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          if (matchingSongs.isNotEmpty) ...[
+            Text('Songs (${matchingSongs.length})', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
+            const SizedBox(height: 12),
+            Column(
+              children: matchingSongs.map((song) {
+                final isSelected = song.id == _currentSong.id;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? (isDark ? const Color(0xFF332A24) : Colors.black.withOpacity(0.06))
+                        : cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: isSelected ? const Color(0xFFFEDBB3) : cardBorder),
+                  ),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        song.coverUrl,
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          width: 44,
+                          height: 44,
+                          color: const Color(0xFF24201A),
+                          child: const Icon(Icons.music_note, size: 20, color: Color(0xFFFEDBB3)),
+                        ),
+                      ),
+                    ),
+                    title: Text(song.title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textPrimary)),
+                    subtitle: Text('${song.artist} • ${song.album}', style: TextStyle(color: textMuted, fontSize: 11)),
+                    trailing: IconButton(
+                      icon: Icon(
+                        isSelected && _isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                        color: textPrimary,
+                        size: 30,
+                      ),
+                      onPressed: () {
+                        if (isSelected) {
+                          _togglePlayPause();
+                        } else {
+                          _selectSong(song);
+                        }
+                      },
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 24),
+          ],
+
+          if (matchingAlbums.isNotEmpty) ...[
+            Text('Albums (${matchingAlbums.length})', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 210,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: matchingAlbums.length,
+                itemBuilder: (context, idx) {
+                  final album = matchingAlbums[idx];
+                  return Container(
+                    width: 145,
+                    margin: const EdgeInsets.only(right: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.network(
+                            album.coverUrl,
+                            width: 145,
+                            height: 145,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 145,
+                              height: 145,
+                              color: const Color(0xFF24201A),
+                              child: const Icon(Icons.album, size: 40, color: Color(0xFFFEDBB3)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(album.title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary), maxLines: 1),
+                        Text('${album.artist} • ${album.year}', style: TextStyle(fontSize: 10, color: textMuted), maxLines: 1),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+
+          if (matchingSongs.isEmpty && matchingAlbums.isEmpty && matchingArtists.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 48),
+              alignment: Alignment.center,
+              child: Column(
+                children: [
+                  Icon(Icons.search_off_rounded, size: 48, color: textMuted),
+                  const SizedBox(height: 12),
+                  Text('No results found for "${_homeSearchQuery}"', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
+                  const SizedBox(height: 8),
+                  Text('Try searching for M83, The Weeknd, Daft Punk, or Currents', style: TextStyle(fontSize: 12, color: textMuted)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // Dedicated Search Nav Tab (when _selectedNav == 1)
+  Widget _buildSearchNavContent(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return _buildHomeSearchResults(isDark, cardBg, cardBorder, textPrimary, textMuted);
   }
 
   Widget _buildAuraMixContent(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
@@ -2696,6 +3898,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               width: 54,
               height: 54,
               fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                width: 54,
+                height: 54,
+                color: const Color(0xFF24201A),
+                child: const Icon(Icons.music_note, color: Color(0xFFFEDBB3)),
+              ),
             ),
           ),
           const SizedBox(width: 14),
