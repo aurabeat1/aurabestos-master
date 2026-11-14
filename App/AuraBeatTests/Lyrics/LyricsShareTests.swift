@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Lyrics
 import XCTest
 @testable import AuraBeat
@@ -7,7 +7,7 @@ import XCTest
 /// worth of characters, and the picture the picks make.
 @MainActor
 final class LyricsShareTests: XCTestCase {
-    private let song = Song(videoId: "share-a", title: "Lighthouse", artist: "BitChord",
+    private let song = Song(videoId: "share-a", title: "Lighthouse", artist: "AuraBeat",
                             thumbnailUrl: "https://example.test/cover.jpg")
 
     private func lines(_ texts: [String]) -> [LyricLine] {
@@ -25,7 +25,7 @@ final class LyricsShareTests: XCTestCase {
     // MARK: The budget
 
     /// Android's LyricsShareCardTest: five ordinary lines still fit and the sixth is refused.
-    private let shortLine = "Nie dzwoń do mnie teraz, nie przeszkadzaj mi"
+    private let shortLine = "Nie dzwon do mnie teraz, nie przeszkadzaj mi"
 
     func testFiveShortLinesStillFitAndTheSixthIsRefused() {
         var taken = 0
@@ -41,8 +41,8 @@ final class LyricsShareTests: XCTestCase {
         XCTAssertFalse(fitsOnCard(taken: LyricsShareLimit.characters, text: "x"))
         XCTAssertFalse(fitsOnCard(taken: 0, text: String(repeating: "x", count: LyricsShareLimit.characters + 1)))
         XCTAssertTrue(fitsOnCard(taken: LyricsShareLimit.characters, text: nil), "a line with no words costs nothing")
-        XCTAssertTrue(fitsOnCard(taken: 248, text: "🎵"), "an emoji is two UTF-16 units, as on Android")
-        XCTAssertFalse(fitsOnCard(taken: 249, text: "🎵"))
+        XCTAssertTrue(fitsOnCard(taken: 248, text: "??"), "an emoji is two UTF-16 units, as on Android")
+        XCTAssertFalse(fitsOnCard(taken: 249, text: "??"))
     }
 
     // MARK: Picking
@@ -228,14 +228,14 @@ final class LyricsShareTests: XCTestCase {
         XCTAssertTrue(apart.canShare)
         apart.toggle(1)
         apart.share()
-        XCTAssertNil(apart.request, "a card of nothing but (…) is not sent")
+        XCTAssertNil(apart.request, "a card of nothing but (�) is not sent")
 
         // A blank first pick doesn't open the card with a gap mark.
         let leading = self.controller(lines(["", "Two", "Three", "Four"]))
         leading.pick(0)
         leading.toggle(3)
         leading.share()
-        XCTAssertEqual(leading.request?.lines.map(\.isGap), [false], "just the words, no (…) ahead of them")
+        XCTAssertEqual(leading.request?.lines.map(\.isGap), [false], "just the words, no (�) ahead of them")
     }
 
     // MARK: The card
@@ -287,7 +287,7 @@ final class LyricsShareTests: XCTestCase {
             XCTAssertLessThanOrEqual(ReplayPoster.measure(row, font: font, tracking: tracking), width)
         }
 
-        let japanese = String(repeating: "静かな港に灯りがともる頃に", count: 4)
+        let japanese = String(repeating: "?????????????", count: 4)
         let broken = LyricsShareCard.wrapped(japanese, font: font, tracking: tracking, width: width)
         XCTAssertGreaterThan(broken.count, 1, "a script with no spaces still gets several rows")
         XCTAssertEqual(broken.joined(), japanese)

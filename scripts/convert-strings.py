@@ -4,7 +4,7 @@
 Keys stay the Android resource names so the two apps can be kept in step. Pass the Android app's
 resource directory (the one holding values/, values-de/, ...), from a checkout of the Android repo:
     python3 scripts/convert-strings.py <android-checkout>/app/src/main/res
-Writes App/BitChord/Resources/Localizable.xcstrings and App/BitChord/Support/L10n.swift, found
+Writes App/AuraBeat/Resources/Localizable.xcstrings and App/AuraBeat/Support/L10n.swift, found
 relative to this script.
 """
 import json, re, sys, xml.etree.ElementTree as ET
@@ -12,7 +12,7 @@ from pathlib import Path
 
 if len(sys.argv) != 2:
     sys.exit("usage: convert-strings.py <android-res-dir>\n"
-             "  e.g. python3 scripts/convert-strings.py ../BitChord/app/src/main/res")
+             "  e.g. python3 scripts/convert-strings.py ../AuraBeat/app/src/main/res")
 ROOT = Path(__file__).resolve().parents[1]
 RES = Path(sys.argv[1])
 OUT_CATALOG = ROOT / "App/AuraBeat/Resources/Localizable.xcstrings"

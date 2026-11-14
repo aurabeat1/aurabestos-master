@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Replay
 import SwiftUI
 import Theming
@@ -64,7 +64,7 @@ private struct ReplayBlobLayer: View {
 
 // MARK: - Credit card
 
-/// One headline number as a card you could keep in a wallet: the real card proportions (85.6 Ã— 54
+/// One headline number as a card you could keep in a wallet: the real card proportions (85.6 × 54
 /// mm), the cardholder and member-since lines embossed, the logo top-right, lit by the record it
 /// describes.
 struct ReplayWalletCard: View {
@@ -148,7 +148,7 @@ struct ReplayWalletCard: View {
     }
 }
 
-/// The BitChord mark as the app draws it on iOS (no vector logo ships in the asset catalog).
+/// The AuraBeat mark as the app draws it on iOS (no vector logo ships in the asset catalog).
 struct ReplayLogo: View {
     var height: CGFloat
 
@@ -190,7 +190,7 @@ struct ReplayEmbossed: View {
 
 // MARK: - Rank and stand-in
 
-/// Number one is the accent; the rest are quiet â€” a chart where every position shouts has no
+/// Number one is the accent; the rest are quiet — a chart where every position shouts has no
 /// first place.
 struct ReplayRankBadge: View {
     let rank: Int

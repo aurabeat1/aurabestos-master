@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 import os
 
@@ -42,7 +42,7 @@ public struct DiscordPresenceOptions: Hashable, Sendable {
 /// `DiscordRPC.kt`).
 ///
 /// This talks to Discord as a *user* over the same gateway its own client
-/// uses — there is no official API for a third-party app to set a user's
+/// uses � there is no official API for a third-party app to set a user's
 /// presence, so the token is the account's own bearer token and the socket
 /// identifies as Discord's mobile client. That is the only way this feature
 /// can exist, and it is why the settings screen warns about it before asking
@@ -51,13 +51,13 @@ public struct DiscordPresenceOptions: Hashable, Sendable {
 /// The presence Discord renders from one `updateSong` call:
 ///
 /// ```
-///   Listening to BitChord          <- activityName, or the app's own name
-///   ┌────┐  Song title             <- details
-///   │art │  Artist                 <- state
-///   └────┘  Hi-Res Lossless · FLAC · 4608 kbps · 24-bit · 96 kHz
-///           ▁▁▁▁▁▁ 1:04 / 3:47     <- from the timestamps
+///   Listening to AuraBeat          <- activityName, or the app's own name
+///   +----+  Song title             <- details
+///   �art �  Artist                 <- state
+///   +----+  Hi-Res Lossless � FLAC � 4608 kbps � 24-bit � 96 kHz
+///           ?????? 1:04 / 3:47     <- from the timestamps
 ///   [ Listen on YouTube Music ]    <- button 1
-///   [ Visit BitChord           ]   <- button 2
+///   [ Visit AuraBeat           ]   <- button 2
 /// ```
 public final class DiscordPresenceClient: Sendable {
     /// The Discord application this presence is attributed to. Needed for the
@@ -66,16 +66,16 @@ public final class DiscordPresenceClient: Sendable {
     /// application at https://discord.com/developers/applications and swap in
     /// its id to attribute artwork and buttons under your own app.
     public static let applicationId = "1411019391843172514"
-    public static let projectURL = "https://github.com/kushagrasinghx/BitChord"
+    public static let projectURL = "https://github.com/kushagrasinghx/AuraBeat"
     public static let defaultButton1 = "Listen on YouTube Music"
-    public static let defaultButton2 = "Visit BitChord"
+    public static let defaultButton2 = "Visit AuraBeat"
     /// Discord draws the sleeve at roughly 96dp; 480px covers it on any density.
     public static let artworkPixels = 480
     /// Sleeve for tracks with no usable artwork. Must be fetchable by
     /// Discord's mirroring endpoint, so it points at the launcher icon in the
     /// repo rather than an asset bundled in the app.
     public static let fallbackArtworkURL =
-        "https://raw.githubusercontent.com/kushagrasinghx/BitChord/main/app/src/main/ic_launcher-playstore.png"
+        "https://raw.githubusercontent.com/kushagrasinghx/AuraBeat/main/app/src/main/ic_launcher-playstore.png"
 
     public let token: String
     public let appName: String
@@ -86,7 +86,7 @@ public final class DiscordPresenceClient: Sendable {
 
     public init(
         token: String,
-        appName: String = "BitChord",
+        appName: String = "AuraBeat",
         session: URLSession = AuraBeatHTTP.session,
         socket: DiscordGatewaySocket? = nil
     ) {
@@ -127,7 +127,7 @@ public final class DiscordPresenceClient: Sendable {
     /// rather than a progress value, because Discord counts the bar down on
     /// its own clock from those two instants. A presence set once therefore
     /// stays correct for the rest of the track; another is only sent when
-    /// something about the track *changed* — which is also why
+    /// something about the track *changed* � which is also why
     /// `playbackSpeed` is divided out of both: at 1.5x the wall-clock time
     /// left is not the media time left.
     public func updateSong(

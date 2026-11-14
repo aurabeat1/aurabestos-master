@@ -134,7 +134,7 @@ final class DiscordGatewayCloseCodeTests: XCTestCase {
     }
 
     private func presence() -> DiscordPresence {
-        DiscordPresence(activities: [DiscordActivity(name: "BitChord", state: "A", details: "T")], status: "online")
+        DiscordPresence(activities: [DiscordActivity(name: "AuraBeat", state: "A", details: "T")], status: "online")
     }
 }
 

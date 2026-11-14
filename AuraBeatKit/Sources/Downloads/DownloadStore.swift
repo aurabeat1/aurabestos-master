@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports download/DownloadStore.kt.
@@ -6,21 +6,21 @@ import AuraBeatCore
 /// Where downloaded and imported files live, what they are called, and how a file gets there
 /// without a half-written copy ever looking like a whole one.
 ///
-/// **iOS difference.** Android writes into the shared `Music/BitChord` folder through MediaStore so
-/// other players can see the files. iOS has no shared Music folder (PORTING.md Â§3, Q9), so
+/// **iOS difference.** Android writes into the shared `Music/AuraBeat` folder through MediaStore so
+/// other players can see the files. iOS has no shared Music folder (PORTING.md §3, Q9), so
 /// everything lives in the app container under ``root`` (by default
-/// `Application Support/BitChord/Downloads`):
+/// `Application Support/AuraBeat/Downloads`):
 ///
-/// - `Tracks/` â€” finished downloads, `Artist - Title.ext`, plus hidden `.name.part` files being
+/// - `Tracks/` — finished downloads, `Artist - Title.ext`, plus hidden `.name.part` files being
 ///   written. Excluded from iCloud/iTunes backup: every one can be downloaded again, and a backup of
 ///   a lossless library is gigabytes the user never asked to upload.
-/// - `Imported/` â€” copies of files picked in Files (PORTING.md Q8). *Not* excluded from backup: the
+/// - `Imported/` — copies of files picked in Files (PORTING.md Q8). *Not* excluded from backup: the
 ///   user may have deleted the original, and these can't be fetched again.
-/// - `Artwork/` â€” covers saved beside the audio (sidecars keyed by source URL), so the Downloads
+/// - `Artwork/` — covers saved beside the audio (sidecars keyed by source URL), so the Downloads
 ///   page draws them offline. Excluded from backup.
-/// - `Staging/` â€” bytes the transfer session has finished but the queue hasn't appended yet
+/// - `Staging/` — bytes the transfer session has finished but the queue hasn't appended yet
 ///   (``URLSessionDownloadTransport``). Excluded from backup.
-/// - `library.json`, `queue.json` â€” the records (``DownloadLibrary``, ``DownloadManager``).
+/// - `library.json`, `queue.json` — the records (``DownloadLibrary``, ``DownloadManager``).
 ///
 /// Paths are recorded relative to ``root`` because the container's absolute path changes across app
 /// updates and device restores; an absolute `file://` URL saved today names nothing next month.
@@ -32,7 +32,7 @@ public struct DownloadStore: Sendable {
         self.root = root
     }
 
-    /// The app's store: `Application Support/BitChord/Downloads`.
+    /// The app's store: `Application Support/AuraBeat/Downloads`.
     public static func applicationSupport() -> DownloadStore {
         DownloadStore(root: URL.applicationSupportDirectory
             .appending(path: "AuraBeat", directoryHint: .isDirectory)
@@ -131,7 +131,7 @@ public struct DownloadStore: Sendable {
     /// Kept as a table rather than derived from the codec string because some are not the identity
     /// mapping they look like: ALAC and Dolby Atmos (E-AC-3 JOC) ship inside an MP4 container, so
     /// such a file is an `.m4a` as far as both the player and ``Mp4Tagger`` are concerned. Opus and
-    /// WebM are absent on purpose: AVPlayer can't play them (PORTING.md Â§4).
+    /// WebM are absent on purpose: AVPlayer can't play them (PORTING.md §4).
     public static func storable(_ codec: String?) -> Storable? {
         switch codec?.lowercased().trimmingCharacters(in: .whitespaces) {
         case "flac", "x-flac": return Storable(fileExtension: "flac", mimeType: "audio/flac")

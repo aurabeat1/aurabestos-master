@@ -1,4 +1,4 @@
-﻿import AudioCache
+import AudioCache
 import AuraBeatCore
 import InnerTube
 import Integrations
@@ -22,7 +22,7 @@ func makeAppModel(_ test: XCTestCase, settings: AppSettings? = nil, innerTube: I
     let model = AppModel(
         settings: settings ?? makeTestSettings(),
         likeState: LikeState(),
-        searchHistory: SearchHistory(defaults: UserDefaults(suiteName: "bitchord.wiring.\(UUID().uuidString)")!),
+        searchHistory: SearchHistory(defaults: UserDefaults(suiteName: "AuraBeat.wiring.\(UUID().uuidString)")!),
         network: NetworkMonitor(),
         innerTube: innerTube ?? InnerTubeClient(session: makeAccountOfflineSession()),
         audioCache: nil,

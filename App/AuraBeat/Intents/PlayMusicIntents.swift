@@ -4,10 +4,10 @@ import Foundation
 // Ports MusicLink.kt's `MEDIA_PLAY_FROM_SEARCH` handling for Siri and Shortcuts.
 //
 // Two ways in, because App Intents can't carry free text inside an App Shortcut phrase:
-// - "Hey Siri, play Daft Punk in BitChord" is SiriKit's media domain (`INPlayMediaIntent`,
+// - "Hey Siri, play Daft Punk in AuraBeat" is SiriKit's media domain (`INPlayMediaIntent`,
 //   PlayMediaIntentHandler.swift), which is how Siri hands a spoken media request to an audio app.
-// - These App Intents: "Play music in BitChord" (nothing named: resumes), and "Play something in
-//   BitChord", where Siri asks what to play. Both also appear in the Shortcuts app.
+// - These App Intents: "Play music in AuraBeat" (nothing named: resumes), and "Play something in
+//   AuraBeat", where Siri asks what to play. Both also appear in the Shortcuts app.
 
 /// "Play music": carries on with what was playing, or plays what it is given.
 struct PlayMusicIntent: AudioPlaybackIntent, ForegroundContinuableIntent {
@@ -74,7 +74,7 @@ struct NothingPlayedError: Error, CustomLocalizedStringResourceConvertible {
     }
 }
 
-struct BitChordShortcuts: AppShortcutsProvider {
+struct AuraBeatShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: PlayMusicIntent(),

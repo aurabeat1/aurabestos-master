@@ -1,7 +1,7 @@
 import XCTest
 
 /// The app working end to end against the real YouTube Music: search, tap, hear it (the position
-/// advances), and an album played from its page. Part of the BitChordE2E test plan: they need the
+/// advances), and an album played from its page. Part of the AuraBeatE2E test plan: they need the
 /// network. PORTING.md "YouTube Music API client" done criterion: a signed-out user searches
 /// "Daft Punk" and a song plays.
 final class SearchAndPlayE2ETests: XCTestCase {

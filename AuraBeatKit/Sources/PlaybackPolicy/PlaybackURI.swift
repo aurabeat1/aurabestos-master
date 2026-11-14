@@ -1,14 +1,14 @@
-ï»¿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports the playback-URI half of playback/PlayerConnection.kt (`Song.toMediaItem`'s choice of URI,
-// `matchQuery`, `toDirectYouTubeMediaItem`, `DIRECT_YOUTUBE_PARAMETER`) â€” the pieces every rule in
+// `matchQuery`, `toDirectYouTubeMediaItem`, `DIRECT_YOUTUBE_PARAMETER`) — the pieces every rule in
 // this module is phrased against.
 
 /// The app's own `aurabeat://` URIs for a queue entry, resolved into a real stream URL only when the
 /// player opens them.
 ///
-/// Android's queue holds `aurabeat://watch?v=â€¦` and `aurabeat://source?s=â€¦&t=â€¦` items, and a resolving
+/// Android's queue holds `aurabeat://watch?v=…` and `aurabeat://source?s=…&t=…` items, and a resolving
 /// data source turns them into URLs at open time. The same indirection is what lets a queue entry
 /// say *which rendition* of a track it wants without knowing any URL: the upgraded copy
 /// (`q=hifi`, `q=hifi-2`), YouTube's own upload after a revert (`direct_youtube=1&q=original`), or a
@@ -20,10 +20,10 @@ import AuraBeatCore
 /// queue snapshot and a party sync byte for byte, and the Android tests that pin them down are
 /// written against literal strings.
 public enum PlaybackURI {
-    public static let scheme = "bitchord"
-    /// `aurabeat://watch?v=<videoId>â€¦` â€” a YouTube id, possibly substituted by a higher-ranked source.
+    public static let scheme = "AuraBeat"
+    /// `aurabeat://watch?v=<videoId>…` — a YouTube id, possibly substituted by a higher-ranked source.
     public static let watchPrefix = "aurabeat://watch"
-    /// `aurabeat://source?s=<configId>&t=<trackId>â€¦` â€” a track queued from a source's own catalogue.
+    /// `aurabeat://source?s=<configId>&t=<trackId>…` — a track queued from a source's own catalogue.
     public static let sourcePrefix = "aurabeat://source"
 
     public static let videoIdParameter = "v"
@@ -32,7 +32,7 @@ public enum PlaybackURI {
     /// The rendition marker: absent on an ordinary entry, `hifi`/`hifi-N` on an upgraded one,
     /// `original` on a revert. Android's `QualityUpgrade.MARKER`.
     public static let renditionParameter = "q"
-    /// "This exact YouTube rendition, immediately" â€” never a substitute, never an upgrade.
+    /// "This exact YouTube rendition, immediately" — never a substitute, never an upgrade.
     public static let directYouTubeParameter = "direct_youtube"
     /// Makes a manifest retry a different URI from the progressive item it replaces; see
     /// ``StreamContainer/markedForManifestReopen(_:mime:)``.
@@ -44,7 +44,7 @@ public enum PlaybackURI {
     ///
     /// The order is Android's `Song.toMediaItem`, minus its first step: a file on the device (a
     /// download, a Files import) plays from its own URL, and whether a saved copy exists is the
-    /// Downloads module's question â€” the caller asks it first and only comes here for a stream.
+    /// Downloads module's question — the caller asks it first and only comes here for a stream.
     ///
     /// A pinned track is built straight onto YouTube's own upload, which is what makes "Revert to
     /// original" survive a relaunch, a replay from a list or a restored queue: everything downstream
@@ -59,7 +59,7 @@ public enum PlaybackURI {
         return watch(for: song)
     }
 
-    /// `aurabeat://watch?v=<id>&n=â€¦&a=â€¦` for an ordinary YouTube-id entry.
+    /// `aurabeat://watch?v=<id>&n=…&a=…` for an ordinary YouTube-id entry.
     public static func watch(for song: Song) -> String {
         "\(watchPrefix)?\(videoIdParameter)=\(song.videoId)\(matchQuery(for: song))"
     }
@@ -72,7 +72,7 @@ public enum PlaybackURI {
         watch(for: song) + "&\(directYouTubeParameter)=1&\(renditionParameter)=original"
     }
 
-    /// `aurabeat://source?s=<configId>&t=<trackId>&n=â€¦` for a source-backed entry.
+    /// `aurabeat://source?s=<configId>&t=<trackId>&n=…` for a source-backed entry.
     public static func source(configId: String, trackId: String, song: Song) -> String {
         "\(sourcePrefix)?\(sourceConfigParameter)=\(encode(configId))&\(sourceTrackParameter)=\(encode(trackId))"
             + matchQuery(for: song)
@@ -100,8 +100,8 @@ public enum PlaybackURI {
     /// The `(n, a, d, l, e, m)` tail every playback URI carries: what this track is, in the terms a
     /// cross-source match is made on.
     ///
-    /// The resolver runs with nothing but the URI in hand â€” read-ahead resolves tracks that are not
-    /// the current item â€” so title, artist and runtime ride along. The runtime is only ever a hint:
+    /// The resolver runs with nothing but the URI in hand — read-ahead resolves tracks that are not
+    /// the current item — so title, artist and runtime ride along. The runtime is only ever a hint:
     /// a row that never carried one omits it and matching falls back to title and artist.
     static func matchQuery(for song: Song) -> String {
         var query = "&n=\(encode(song.title))&a=\(encode(song.artist))"

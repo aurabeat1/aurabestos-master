@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports data/sources/AddonSource.kt. iOS difference: where Android declared a DASH transport to
@@ -51,7 +51,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         case .failure(let failure):
             if case .success = await client.probeSearch() {
                 SourcesLog.d("\(displayName): no manifest, but search answers")
-                return .ok(detail: "No manifest Â· search works")
+                return .ok(detail: "No manifest · search works")
             }
             let reason = failure.localizedDescription.nonBlank ?? "Could not reach the addon"
             if case AddonError.rejected = failure { return .rejected(reason) }
@@ -61,7 +61,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
     }
 
     /// What the addon calls itself, or nil. The Sources screen stores it as the row's label ("Unified
-    /// Â· Quality First" rather than a hostname). Free after ``health()``: the manifest is cached.
+    /// · Quality First" rather than a hostname). Free after ``health()``: the manifest is cached.
     public func manifestName() async -> String? {
         (try? await client.manifest().get())?.displayName.nonBlank
     }
@@ -80,7 +80,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             tracks = found
         case .failure(let failure):
             if failure is CancellationError { throw failure }
-            SourcesLog.w("\(displayName): search failed â€” \(failure.localizedDescription)")
+            SourcesLog.w("\(displayName): search failed — \(failure.localizedDescription)")
             return []
         }
         let kept = tracks.filter { $0.id.nonBlank != nil && $0.title.nonBlank != nil }.prefix(max(limit, 0))
@@ -112,14 +112,14 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             if failure is CancellationError { throw failure }
             // A 404 is the addon saying it does not hold this recording: a miss, no log line.
             if (failure as? AddonError) != .notFound {
-                SourcesLog.w("\(displayName): stream failed for \(trackId) â€” \(failure.localizedDescription)")
+                SourcesLog.w("\(displayName): stream failed for \(trackId) — \(failure.localizedDescription)")
             }
             return try await fromRow(trackId, tierName)
         }
         guard let url = answer.url.nonBlank else {
             // It answered, and has nothing for this one. Its own words when it gave any: some are a
             // backend that came up empty, others a credential to set on the addon's setup page.
-            let why = answer.error?.nonBlank.map { " â€” \($0)" } ?? ""
+            let why = answer.error?.nonBlank.map { " — \($0)" } ?? ""
             SourcesLog.w("\(displayName): no stream for \(trackId)\(why)")
             return try await fromRow(trackId, tierName)
         }
@@ -135,16 +135,16 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         return try await openable(url, AddonStream(url: url, format: row.format), trackId: trackId, tierName: tierName)
     }
 
-    /// Everything between a URL the addon named and one the player may open. Three refusals â€”
-    /// unopenable, encrypted, immersive where it can't play â€” then the transport: HLS is passed on
+    /// Everything between a URL the addon named and one the player may open. Three refusals —
+    /// unopenable, encrypted, immersive where it can't play — then the transport: HLS is passed on
     /// typed, DASH is converted.
     private func openable(_ url: String, _ answer: AddonStream, trackId: String, tierName: String) async throws -> ResolvedStream? {
         if ModuleSource.malformed(url) {
-            SourcesLog.w("\(displayName): malformed URL for \(trackId); skipping it â€” \(url.prefix(120))")
+            SourcesLog.w("\(displayName): malformed URL for \(trackId); skipping it — \(url.prefix(120))")
             return nil
         }
         if answer.isEncrypted {
-            SourcesLog.w("\(displayName): \(trackId) came back encrypted, which BitChord never asked for â€” passing")
+            SourcesLog.w("\(displayName): \(trackId) came back encrypted, which AuraBeat never asked for — passing")
             return nil
         }
         let format = Self.format(of: answer, url: url, tierName: tierName)
@@ -152,7 +152,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         let atmosAllowed = playsAtmos ? await environment.dolbyAtmosEnabled() : false
         if ModuleSource.unplayable(format, atmosAllowed: atmosAllowed) {
             let why = playsAtmos ? "which is switched off in Settings" : "which this device has no decoder for"
-            SourcesLog.w("\(displayName): answered a \(tierName) request with \(format.summary), \(why) â€” passing")
+            SourcesLog.w("\(displayName): answered a \(tierName) request with \(format.summary), \(why) — passing")
             return nil
         }
         guard let streamURL = URL(string: url) else { return nil }
@@ -186,7 +186,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
 
     /// What is really on the end of the URL, from what the addon said, most trustworthy first:
     /// a stated codec; a container that names its codec; a mime type; an Atmos or lossless label;
-    /// last the URL's extension â€” the guess that catches a server that walked down to `.128.mp3`.
+    /// last the URL's extension — the guess that catches a server that walked down to `.128.mp3`.
     /// Nil when nothing knows: "unknown" is information, and "no" when it doesn't know is not.
     static func format(of answer: AddonStream, url: String, tierName: String) -> StreamFormat {
         let mimeCodec = answer.mimeType.map { $0.afterLast("/").before(";").trimmingCharacters(in: .whitespaces).lowercased() }
@@ -255,7 +255,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
 
     /// What may be believed as a codec. `mp4` is here on purpose: a live addon's JioSaavn backend
     /// answers `{"format": "mp4", "quality": "320kbps"}`, and with `mp4` unrecognised the codec came
-    /// back nil â€” "unknown" rather than "not lossless", which kept a 320 kbps AAC in contention
+    /// back nil — "unknown" rather than "not lossless", which kept a 320 kbps AAC in contention
     /// against a FLAC. The underscore spelling `eac3_joc` is deliberately absent: returned verbatim
     /// it would miss ``StreamFormat/isDolbyAtmos``; the free-text path maps it to `eac3-joc`.
     private static let audioCodecs: Set<String> = [

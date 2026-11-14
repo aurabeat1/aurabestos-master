@@ -1,4 +1,4 @@
-ï»¿import XCTest
+import XCTest
 import AuraBeatTestSupport
 import AuraBeatCore
 @testable import Replay
@@ -40,32 +40,32 @@ final class ReplayPosterContentTests: XCTestCase {
 
     func testHeaderTitle() {
         XCTAssertEqual(replayPosterTitle(periodLabel: "2026"), "Replay'26")
-        XCTAssertEqual(replayPosterTitle(periodLabel: "August 2026"), "Replay Â· August 2026")
-        XCTAssertEqual(replayPosterTitle(periodLabel: "All time"), "Replay Â· All time")
+        XCTAssertEqual(replayPosterTitle(periodLabel: "August 2026"), "Replay · August 2026")
+        XCTAssertEqual(replayPosterTitle(periodLabel: "All time"), "Replay · All time")
     }
 
     func testCreditLine() {
         XCTAssertEqual(
             replayPosterCredit(holder: "Ada", memberSince: "01/24"),
-            "ADA Â· MEMBER SINCE 01/24"
+            "ADA · MEMBER SINCE 01/24"
         )
         // No signed-in account to name: the listener label stands in.
-        XCTAssertEqual(replayPosterCredit(holder: "", memberSince: nil), "BITCHORD LISTENER")
+        XCTAssertEqual(replayPosterCredit(holder: "", memberSince: nil), "AuraBeat LISTENER")
         XCTAssertEqual(replayPosterCredit(holder: "Ada", memberSince: nil), "ADA")
     }
 
     func testWholeReplayContent() {
         let poster = replayPosterContent(for: summary(), holder: "Ada", memberSince: "01/24")
         XCTAssertEqual(poster.title, "Replay'26")
-        XCTAssertEqual(poster.creditLine, "ADA Â· MEMBER SINCE 01/24")
+        XCTAssertEqual(poster.creditLine, "ADA · MEMBER SINCE 01/24")
         XCTAssertEqual(poster.minutesValue, "150")
         XCTAssertEqual(poster.minutesLabel, "Minutes listened")
-        XCTAssertEqual(poster.totalsLine, "42 plays Â· 30 songs Â· 8 artists")
+        XCTAssertEqual(poster.totalsLine, "42 plays · 30 songs · 8 artists")
         XCTAssertEqual(poster.songs.map(\.title), ["Top Song", "Second"])
         XCTAssertEqual(poster.artists.map(\.title), ["Top Artist"])
         XCTAssertEqual(poster.albums.map(\.title), ["Big Album"])
         XCTAssertEqual(poster.genres.map(\.title), ["Shoegaze", "Pop"])
-        XCTAssertEqual(poster.footer, "Counted on this device with BitChord")
+        XCTAssertEqual(poster.footer, "Counted on this device with AuraBeat")
     }
 
     func testCardBodiesMatchScreenCards() {

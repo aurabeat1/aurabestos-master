@@ -1,18 +1,18 @@
-ï»¿import Foundation
+import Foundation
 
 // Ports download/FlacTagger.kt.
 
 /// Rewrites a FLAC's metadata blocks to carry title, artist, album, lyrics and cover art.
 ///
 /// The simplest of the taggers, and the reason is worth stating. A FLAC is `fLaC`, then a chain of
-/// length-prefixed metadata blocks, then the audio frames â€” and nothing in the format addresses
+/// length-prefixed metadata blocks, then the audio frames — and nothing in the format addresses
 /// anything by an absolute file offset. `SEEKTABLE` *looks* like the exception, but its offsets are
 /// measured from the first frame header rather than from the start of the file, so growing the
 /// metadata region moves the frames without invalidating a single number in it. The whole job is to
 /// emit a new block chain and copy the frames through untouched.
 ///
 /// What comes out is the magic, `STREAMINFO`, every other block the file already had, then a fresh
-/// `VORBIS_COMMENT` and `PICTURE`. The old copies of those two are dropped rather than added to â€” a
+/// `VORBIS_COMMENT` and `PICTURE`. The old copies of those two are dropped rather than added to — a
 /// second `VORBIS_COMMENT` is illegal, and two front covers is a coin toss over which one a player
 /// shows. `PADDING` is dropped as well, which is what it is there for.
 ///
@@ -20,8 +20,8 @@
 /// `vorb/AURABEAT_LYRICS`, and the `PICTURE` block as `vorb/METADATA_BLOCK_PICTURE` artwork
 /// (verified on macOS 27).
 ///
-/// Anything that doesn't fit the shape above â€” no `fLaC`, a block that claims more bytes than the
-/// file has, a first block that isn't `STREAMINFO` â€” returns nil, so the downloaded file is left
+/// Anything that doesn't fit the shape above — no `fLaC`, a block that claims more bytes than the
+/// file has, a first block that isn't `STREAMINFO` — returns nil, so the downloaded file is left
 /// alone.
 public enum FlacTagger {
     /// The finished metadata region to put in front of this file's frames, and where those frames
@@ -29,7 +29,7 @@ public enum FlacTagger {
     ///
     /// Separate from ``tag(_:title:artist:album:lyrics:cover:coverMime:wordLyrics:)`` because
     /// everything a FLAC rewrite has to *think* about lives in the first few hundred kilobytes, and
-    /// everything after that is a byte-for-byte copy â€” which ``MediaTagger`` streams rather than
+    /// everything after that is a byte-for-byte copy — which ``MediaTagger`` streams rather than
     /// holding three copies of a 40 MB track in memory.
     public struct Rewrite: Sendable {
         public let metadata: Data
@@ -57,7 +57,7 @@ public enum FlacTagger {
     /// - Parameter head: the start of the file. It only has to be long enough to contain the whole
     ///   metadata block chain; nil comes back if it isn't, so a caller that guessed a prefix too
     ///   short can tell that apart from a file this doesn't recognise only by trying again with more.
-    /// - Returns: nil when there is nothing to write, or nothing here recognises the shape â€” in both
+    /// - Returns: nil when there is nothing to write, or nothing here recognises the shape — in both
     ///   cases the file is to be left exactly as it is.
     public static func header(
         _ head: Data,
@@ -72,8 +72,8 @@ public enum FlacTagger {
         let bytes = [UInt8](head)
         guard bytes.count >= magic.count, Array(bytes[0..<magic.count]) == magic else { return nil }
 
-        // The block chain. Each header is one byte of flags â€” bit 7 marks the last block, bits 0-6
-        // are the type â€” and three big-endian bytes of payload length.
+        // The block chain. Each header is one byte of flags — bit 7 marks the last block, bits 0-6
+        // are the type — and three big-endian bytes of payload length.
         var blocks: [(type: Int, start: Int, length: Int)] = []
         var offset = magic.count
         while true {
@@ -125,7 +125,7 @@ public enum FlacTagger {
     ///
     /// Every length in here is **little-endian**, the one surprise in an otherwise big-endian format:
     /// the block reuses Ogg Vorbis' comment layout wholesale. It does *not* reuse the trailing
-    /// framing bit â€” that belongs to the Vorbis packet, and writing one appends a stray byte strict
+    /// framing bit — that belongs to the Vorbis packet, and writing one appends a stray byte strict
     /// parsers reject.
     ///
     /// `lyrics` goes in as `LYRICS`, where every reader that shows lyrics for a FLAC looks. A field
@@ -156,7 +156,7 @@ public enum FlacTagger {
     /// A `PICTURE` payload holding `cover` as the front cover.
     ///
     /// Big-endian throughout, unlike the comment block. Dimensions and colour fields are zero, which
-    /// the format defines as "unstated" â€” every player that draws the image decodes it anyway.
+    /// the format defines as "unstated" — every player that draws the image decodes it anyway.
     private static func picture(_ cover: [UInt8], mime: String) -> [UInt8] {
         let mimeBytes = Array(mime.utf8)
         var out: [UInt8] = []
@@ -168,7 +168,7 @@ public enum FlacTagger {
         out += be32(0) // width
         out += be32(0) // height
         out += be32(0) // colour depth
-        out += be32(0) // colours used â€” zero for anything that isn't paletted
+        out += be32(0) // colours used — zero for anything that isn't paletted
         out += be32(cover.count)
         out += cover
         return out
@@ -201,5 +201,5 @@ public enum FlacTagger {
     /// The `PICTURE` type for a front cover, which is the only one written here.
     private static let pictureFrontCover = 3
 
-    private static let vendor = "BitChord"
+    private static let vendor = "AuraBeat"
 }

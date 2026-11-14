@@ -1,16 +1,16 @@
-ï»¿import AVFoundation
+import AVFoundation
 import XCTest
 import AuraBeatCore
 @testable import Sources
 
 /// The claim the DASH conversion rests on, checked against AVFoundation itself: an HLS playlist
 /// written by ``DashToHLS`` from a DASH SegmentTemplate, served through ``SourcePlaylistLoader``
-/// under the `bitchord-hls` scheme, whose `EXT-X-MAP` and segments are remote fragmented-MP4 URLs,
+/// under the `AuraBeat-hls` scheme, whose `EXT-X-MAP` and segments are remote fragmented-MP4 URLs,
 /// opens and plays for its full length. (The same playlist as a `file://` URL is refused by
-/// AVFoundation â€” see ``testALocalFilePlaylistWithRemoteSegmentsIsRefusedByAVFoundation()``.)
+/// AVFoundation — see ``testALocalFilePlaylistWithRemoteSegmentsIsRefusedByAVFoundation()``.)
 ///
 /// The segments are real fMP4 made by `AVAssetWriter`'s HLS segment output (AAC, 2 s fragments),
-/// served over HTTP by an in-process server â€” AVFoundation fetches with its own stack, which a
+/// served over HTTP by an in-process server — AVFoundation fetches with its own stack, which a
 /// `URLProtocol` stub can't intercept.
 final class DashPlaybackTests: XCTestCase {
 
@@ -60,7 +60,7 @@ final class DashPlaybackTests: XCTestCase {
 
     /// Why the loader exists: AVFoundation refuses the same playlist as a `file://` URL
     /// (`-11800`/`-16913`, measured on macOS 14+ with Xcode 27) while playing it over HTTP. Non-strict,
-    /// so an OS that starts accepting it doesn't break the gate â€” it only means the loader could go.
+    /// so an OS that starts accepting it doesn't break the gate — it only means the loader could go.
     func testALocalFilePlaylistWithRemoteSegmentsIsRefusedByAVFoundation() async throws {
         let served = try await serveConvertedDash()
         defer { served.server.stop() }
@@ -80,7 +80,7 @@ final class DashPlaybackTests: XCTestCase {
         defer { server.stop() }
 
         let streamURL = SourceManifestFiles.playlistURL(for: playlist)
-        XCTAssertEqual(streamURL.scheme, "bitchord-hls")
+        XCTAssertEqual(streamURL.scheme, "AuraBeat-hls")
         let loader = SourcePlaylistLoader(files: files)
         XCTAssertTrue(SourcePlaylistLoader.handles(streamURL))
         let asset = AVURLAsset(url: streamURL)
@@ -92,8 +92,8 @@ final class DashPlaybackTests: XCTestCase {
         XCTAssertEqual(files.playlistText(for: streamURL), text)
 
         // And a player item gets to ready, having fetched the init segment and media over HTTP.
-        // Wait on the two real conditions AVPlayer exposes â€” the item's status, then its clock
-        // actually moving â€” rather than a fixed sleep, with a deadline generous enough to survive
+        // Wait on the two real conditions AVPlayer exposes — the item's status, then its clock
+        // actually moving — rather than a fixed sleep, with a deadline generous enough to survive
         // a loaded machine. A stream that never becomes ready, or is ready but never advances,
         // still fails; the waits only shorten how long a failure takes to surface.
         let item = AVPlayerItem(asset: asset)

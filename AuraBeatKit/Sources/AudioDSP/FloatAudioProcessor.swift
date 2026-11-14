@@ -1,4 +1,4 @@
-/// Common contract for BitChord's in-place Float32 DSP stages.
+/// Common contract for AuraBeat's in-place Float32 DSP stages.
 ///
 /// Threading, which every conformer follows:
 /// - `configure` and `reset` allocate and free, so they run where allocation is

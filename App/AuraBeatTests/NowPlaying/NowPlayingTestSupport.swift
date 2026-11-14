@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import InnerTube
 import SwiftUI
 import Theming
@@ -14,7 +14,7 @@ func makeNowPlayingApp(settings: AppSettings) -> AppModel {
     launch.restoresQueue = false
     launch.integratesWithSystem = false
     launch.isUITest = true
-    let suite = "bitchord.nowplaying.history.\(UUID().uuidString)"
+    let suite = "AuraBeat.nowplaying.history.\(UUID().uuidString)"
     return AppModel(
         settings: settings,
         likeState: LikeState(),

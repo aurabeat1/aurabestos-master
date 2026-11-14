@@ -1,8 +1,8 @@
-# Contributing to BitChord for iOS
+# Contributing to AuraBeat for iOS
 
-Thank you for helping with BitChord for iOS. This guide covers how to propose a change, build and test the project, and what a pull request needs before review.
+Thank you for helping with AuraBeat for iOS. This guide covers how to propose a change, build and test the project, and what a pull request needs before review.
 
-BitChord for iOS is a port of [BitChord for Android](https://github.com/kushagrasinghx/BitChord). Bugs that also happen on Android, and new features, usually belong upstream first. This repository takes iOS bugs, iOS-specific work, and ports of features that have already landed on Android.
+AuraBeat for iOS is a port of [AuraBeat for Android](https://github.com/kushagrasinghx/AuraBeat). Bugs that also happen on Android, and new features, usually belong upstream first. This repository takes iOS bugs, iOS-specific work, and ports of features that have already landed on Android.
 
 ## Proposing a change
 
@@ -39,24 +39,24 @@ The scripts use `/Applications/Xcode.app` unless `DEVELOPER_DIR` points somewher
 ## Build and test
 
 ```sh
-scripts/kit-test.sh                       # BitChordKit tests on the Mac host, no simulator
+scripts/kit-test.sh                       # AuraBeatKit tests on the Mac host, no simulator
 scripts/kit-test.sh --filter LyricsTests  # one module's tests
-scripts/kit-build-ios.sh                  # compile BitChordKit for the iOS Simulator
+scripts/kit-build-ios.sh                  # compile AuraBeatKit for the iOS Simulator
 scripts/app-build.sh                      # compile the app, extensions and every test bundle
-scripts/sim-test.sh                       # the BitChord test plan on the "iPhone 16" simulator
-scripts/sim-test.sh -only-testing:BitChordTests
+scripts/sim-test.sh                       # the AuraBeat test plan on the "iPhone 16" simulator
+scripts/sim-test.sh -only-testing:AuraBeatTests
 ```
 
-The full gate is the `BitChord` scheme's test plan, `App/BitChord.xctestplan`. It runs `BitChordTests` and every `BitChordKit` test target:
+The full gate is the `AuraBeat` scheme's test plan, `App/AuraBeat.xctestplan`. It runs `AuraBeatTests` and every `AuraBeatKit` test target:
 
 ```sh
-xcodebuild test -workspace BitChord.xcworkspace -scheme BitChord \
+xcodebuild test -workspace AuraBeat.xcworkspace -scheme AuraBeat \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-The UI tests in `BitChordUITests`, some of which need the network, are in a second test plan, `App/BitChordE2E.xctestplan`. Run it with `-testPlan BitChordE2E` added to the command above. Tests that call real services are skipped unless `BITCHORD_LIVE_TESTS=1` is set. The default run must stay offline and deterministic.
+The UI tests in `AuraBeatUITests`, some of which need the network, are in a second test plan, `App/AuraBeatE2E.xctestplan`. Run it with `-testPlan AuraBeatE2E` added to the command above. Tests that call real services are skipped unless `AuraBeat_LIVE_TESTS=1` is set. The default run must stay offline and deterministic.
 
-Every pull request runs the `Tests` workflow in `.github/workflows/tests.yml` on GitHub Actions. It builds the `BitChord` scheme and runs the `BitChord` test plan on an iPhone 16 simulator. It does not run the UI tests in `BitChordE2E`. On a failure, the run keeps the `.xcresult` bundle as an artifact for 7 days. Run the tests your change touches before you open a pull request, and say in the pull request which ones you ran. Do not introduce new failures. If a test was already failing before your change, say so.
+Every pull request runs the `Tests` workflow in `.github/workflows/tests.yml` on GitHub Actions. It builds the `AuraBeat` scheme and runs the `AuraBeat` test plan on an iPhone 16 simulator. It does not run the UI tests in `AuraBeatE2E`. On a failure, the run keeps the `.xcresult` bundle as an artifact for 7 days. Run the tests your change touches before you open a pull request, and say in the pull request which ones you ran. Do not introduce new failures. If a test was already failing before your change, say so.
 
 ## Code style
 
@@ -71,19 +71,19 @@ The repository has an `.editorconfig` for indentation and line endings: 4 spaces
 
 ### Modules
 
-- All non-UI logic lives in `BitChordKit`, one module per subsystem. Screens live in `App/BitChord/Features/<Area>`.
-- A module depends only on what `BitChordKit/Package.swift` declares. When a module needs something another module provides, it declares a small protocol and the app wires in the implementation. Shared types such as `Song` and `AppSettings` live in `BitChordCore`.
+- All non-UI logic lives in `AuraBeatKit`, one module per subsystem. Screens live in `App/AuraBeat/Features/<Area>`.
+- A module depends only on what `AuraBeatKit/Package.swift` declares. When a module needs something another module provides, it declares a small protocol and the app wires in the implementation. Shared types such as `Song` and `AppSettings` live in `AuraBeatCore`.
 - Make public only what the app or another module uses. Everything else stays `internal`.
 - Avoid generic top-level names such as `Client`, `Parser`, `Cache`, `Track`, `Settings` or `Store`. The app imports every module, so name types after their subsystem: `LyricsCache`, `InnerTubeClient`.
 - Extensions on standard types (`String`, `Data`, `URL`) are `internal` or `fileprivate` unless they are part of the module's API.
-- `BitChordKit` must also compile for macOS 14, so its tests run on the Mac host. Guard iOS-only frameworks such as `UIKit`, `AVAudioSession`, `CarPlay` and `WidgetKit` with `#if os(iOS)` or `#if canImport(UIKit)`.
+- `AuraBeatKit` must also compile for macOS 14, so its tests run on the Mac host. Guard iOS-only frameworks such as `UIKit`, `AVAudioSession`, `CarPlay` and `WidgetKit` with `#if os(iOS)` or `#if canImport(UIKit)`.
 
 ### Code
 
 - Swift 5 language mode. Use Swift concurrency (`async`/`await`, actors). UI-facing state is `@Observable` and `@MainActor`.
-- Networking goes through a `URLSession` passed into the initializer (default `.shared`), so tests can inject the `URLProtocol` stubs in `BitChordTestSupport`.
+- Networking goes through a `URLSession` passed into the initializer (default `.shared`), so tests can inject the `URLProtocol` stubs in `AuraBeatTestSupport`.
 - Store settings in `UserDefaults` (injectable suite), data as JSON under Application Support (injectable directory), and credentials in the Keychain.
-- Log with `os.Logger`, subsystem `com.music.bitchord`, category set to the module name.
+- Log with `os.Logger`, subsystem `com.music.AuraBeat`, category set to the module name.
 - Comment why the code does something, not what it does. No commented-out code. No TODO without an explanation.
 - The app project uses synchronized folders. A new `.swift` file in a target's folder is compiled without editing the project file.
 
@@ -92,7 +92,7 @@ The repository has an `.editorconfig` for indentation and line endings: 4 spaces
 - XCTest only. Tests are fast, deterministic and offline by default.
 - Put recorded API responses in the module's `Fixtures/` folder and load them with `Bundle.module`.
 - Name test classes after the behaviour they check (`QueueShuffleTests`), not after the Android file.
-- App tests go in `App/BitChordTests/<Area>`.
+- App tests go in `App/AuraBeatTests/<Area>`.
 
 ## Review
 
@@ -100,6 +100,6 @@ A maintainer reviews and approves every pull request before it merges. Review lo
 
 ## Dependencies and licensing
 
-BitChord for iOS is licensed under GPL-3.0. Everything you contribute, and every dependency, must be compatible with it. Files ported from Orchard keep their AGPL-3.0 headers; do not remove or weaken a licence header or a credit to another project.
+AuraBeat for iOS is licensed under GPL-3.0. Everything you contribute, and every dependency, must be compatible with it. Files ported from Orchard keep their AGPL-3.0 headers; do not remove or weaken a licence header or a credit to another project.
 
 The package has two third-party dependencies, AMSMB2 and ONNX Runtime. Do not add another unless the change cannot be done without it. A new dependency needs a reason in the pull request covering why it is necessary, its effect on app size, and its licence, and an entry in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

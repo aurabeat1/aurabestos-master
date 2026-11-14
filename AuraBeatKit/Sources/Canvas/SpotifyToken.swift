@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 
 /// A token the web player minted for itself, harvested out of a real page load.
@@ -27,7 +27,7 @@ public struct CanvasHarvestedToken: Hashable, Sendable {
 ///
 /// Signing the token request without a page load is not enough: Spotify's `/api/token`
 /// replacement checks a TOTP the web player computes from a secret buried in its own JS
-/// bundle. Forging it gets a 200 back with a token that nothing downstream honours â€”
+/// bundle. Forging it gets a 200 back with a token that nothing downstream honours —
 /// api.spotify.com and spclient turn it away with a 429 that reads exactly like rate limiting,
 /// right up until it fires on the very first request of a session.
 public protocol CanvasSpotifyTokenHarvester: Sendable {
@@ -35,7 +35,7 @@ public protocol CanvasSpotifyTokenHarvester: Sendable {
 }
 
 /// The bearer token behind Spotify's own web player, minted from the listener's session cookie
-/// (`AppSettings.spotifySpdcToken`) rather than an app credential â€” there is no public API for
+/// (`AppSettings.spotifySpdcToken`) rather than an app credential — there is no public API for
 /// a track's Canvas, so this walks the same door the web player itself uses to fetch one
 /// (Android: `SpotifyToken` in `data/canvas/SpotifyToken.kt`).
 ///
@@ -117,7 +117,7 @@ public actor CanvasSpotifyTokenStore {
         return harvested.token
     }
 
-    /// The second header these endpoints have started demanding alongside the bearer token â€”
+    /// The second header these endpoints have started demanding alongside the bearer token —
     /// api.spotify.com and spclient both turn away a request carrying only the bearer with a
     /// 429. Best-effort: with no client token the caller just sends the bearer alone and takes
     /// whatever the endpoint does with that. Requires `accessToken()` to have already
@@ -209,7 +209,7 @@ public actor CanvasSpotifyTokenStore {
     }
 
     /// `SessionInfo.clientVersion` and `SessionInfo.deviceId` both come off the plain,
-    /// unauthenticated web player page â€” the client version from a JSON blob it embeds for
+    /// unauthenticated web player page — the client version from a JSON blob it embeds for
     /// itself, the device id from the `sp_t` cookie it hands out to every visitor. Fetched
     /// once and held: neither changes inside a session.
     func session() async -> SessionInfo? {
@@ -279,13 +279,13 @@ public actor CanvasSpotifyTokenStore {
 
     /// The script the app's `WKWebView` injects at document start. It hooks `fetch` and `XHR`
     /// and reports raw `/api/token` response bodies to `bridge` (a `WKScriptMessageHandler`
-    /// named `bridgeName`). Must run before the player's own bundle â€” inject at
+    /// named `bridgeName`). Must run before the player's own bundle — inject at
     /// `.atDocumentStart`, and re-inject on navigation.
     public static func harvestHookScript(bridge bridgeName: String) -> String {
         """
         (function () {
-          if (window.__bitchordTokenHook) return;
-          window.__bitchordTokenHook = true;
+          if (window.__AuraBeatTokenHook) return;
+          window.__AuraBeatTokenHook = true;
           var report = function (body) {
             try { window.webkit.messageHandlers.\(bridgeName).postMessage(body); } catch (e) {}
           };
@@ -309,7 +309,7 @@ public actor CanvasSpotifyTokenStore {
           }
           var origOpen = XMLHttpRequest.prototype.open;
           XMLHttpRequest.prototype.open = function (method, url) {
-            this.__bitchordUrl = url;
+            this.__AuraBeatUrl = url;
             return origOpen.apply(this, arguments);
           };
           var origSend = XMLHttpRequest.prototype.send;
@@ -317,7 +317,7 @@ public actor CanvasSpotifyTokenStore {
             var xhr = this;
             try {
               xhr.addEventListener('load', function () {
-                if (isToken(xhr.__bitchordUrl)) {
+                if (isToken(xhr.__AuraBeatUrl)) {
                   try { report(xhr.responseText); } catch (e) {}
                 }
               });

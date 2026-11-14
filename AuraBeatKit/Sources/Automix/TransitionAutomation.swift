@@ -1,6 +1,6 @@
 /*
  * A plain-data model of a transition plan's gain and filter automation,
- * ported from BitChord's CrossfadeController (rideFilters, rideFilterSweep,
+ * ported from AuraBeat's CrossfadeController (rideFilters, rideFilterSweep,
  * rideBassSwap, rideVocalSeparation, entryHighPass, blendExitLowPass,
  * riseGain/fallGain). The app does not render from this: the ride the user
  * hears is Playback's TransitionFilterRide, which carries its own copy of

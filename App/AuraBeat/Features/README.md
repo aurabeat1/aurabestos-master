@@ -16,7 +16,7 @@ live in `Components/`; app-wide services such as `AppModel` and `PlayerControlle
 | Settings | Settings, equalizer, sources, app icon and language pickers | SettingsSheet.kt, EqualizerScreen.kt, SourcesScreen.kt |
 | Social | Listen Together and Replay | ListenTogether*.kt, ui/replay/ |
 
-Android paths are relative to `app/src/main/java/com/music/bitchord/` in the upstream Android
+Android paths are relative to `app/src/main/java/com/music/AURABEAT/` in the upstream Android
 app. Most Swift files name the Kotlin file they port in their first comment.
 
 ## How a screen is reached
@@ -39,4 +39,4 @@ Views read shared state from the environment: `AppModel`, `AppRouter`, `PlayerCo
   and sample data that open a screen in a known state, for screenshots, UI tests and manual checks.
 - `*.xcstrings` inside a folder: strings used only by that area.
 
-Tests for an area go in `App/BitChordTests/<Folder>`.
+Tests for an area go in `App/AURABEATTests/<Folder>`.

@@ -17,7 +17,7 @@ final class Media3SilenceSkipperReference {
     enum Arithmetic {
         /// Media3 1.11 verbatim, unit mix-ups included.
         case media3
-        /// Buffer and keep-limit measured in the frames BitChord's durations describe.
+        /// Buffer and keep-limit measured in the frames AuraBeat's durations describe.
         case intended
     }
 
@@ -62,7 +62,7 @@ final class Media3SilenceSkipperReference {
         return (frames / 2 / bytesPerFrame) * bytesPerFrame * 2
     }
 
-    /// The same buffer measured in frames, as BitChord's duration intends.
+    /// The same buffer measured in frames, as AuraBeat's duration intends.
     static func intendedBufferBytes(minimumSilence: Double, sampleRate: Int, channelCount: Int) -> Int {
         let frames = SilenceDetector.frames(for: minimumSilence, sampleRate: sampleRate)
         return (frames / 2) * 2 * channelCount * 2

@@ -1,9 +1,9 @@
-﻿import XCTest
+import XCTest
 import AuraBeatCore
 @testable import InnerTube
 
-/// The liked-music sync behind kushagrasinghx/BitChord#219 (Android's LikedMusicSyncTest): a liked collection
-/// larger than one page — or than the old ten-page cap — must still have every id recognised as
+/// The liked-music sync behind kushagrasinghx/AuraBeat#219 (Android's LikedMusicSyncTest): a liked collection
+/// larger than one page � or than the old ten-page cap � must still have every id recognised as
 /// liked, without holding the library page open, and a track menu that says nothing about a rating
 /// must never downgrade a LIKE already known.
 @MainActor
@@ -49,7 +49,7 @@ final class LikedMusicSyncTests: XCTestCase {
             "t1": YTMusicRepository.SongPage(songs: songs(3, 3), continuation: "t0"),
         ]
         let calls = Counter()
-        // "t0" → "t1" → "t0": without the repeat guard this spins forever.
+        // "t0" ? "t1" ? "t0": without the repeat guard this spins forever.
         await repository.syncLikedMusic(from: "t0") { token in
             await calls.increment()
             return pages[token]
@@ -129,7 +129,7 @@ final class LikedMusicSyncTests: XCTestCase {
             await repository.syncLikedMusic(from: "t0") { token in
                 guard token == "t1" else { return pages[token] }
                 signal.yield()
-                // Returns early once the sync is cancelled — with a page that must not be seeded.
+                // Returns early once the sync is cancelled � with a page that must not be seeded.
                 try? await Task.sleep(for: .seconds(10))
                 return YTMusicRepository.SongPage(songs: (3..<6).map { Song(videoId: "v\($0)", title: "t", artist: "a") }, continuation: "t2")
             }

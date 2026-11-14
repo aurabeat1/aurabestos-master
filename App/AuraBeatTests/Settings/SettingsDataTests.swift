@@ -1,10 +1,10 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Replay
 import SwiftUI
 import XCTest
 @testable import AuraBeat
 
-/// PORTING Â§2.11 "Backup and restore": settings and listening stats as JSON, credentials left out.
+/// PORTING §2.11 "Backup and restore": settings and listening stats as JSON, credentials left out.
 @MainActor
 final class SettingsBackupTests: XCTestCase {
     private func makeStats() -> ReplayListeningStats {
@@ -15,7 +15,7 @@ final class SettingsBackupTests: XCTestCase {
     }
 
     private func history() -> SearchHistory {
-        SearchHistory(defaults: UserDefaults(suiteName: "bitchord.settings.backup.\(UUID().uuidString)")!)
+        SearchHistory(defaults: UserDefaults(suiteName: "AuraBeat.settings.backup.\(UUID().uuidString)")!)
     }
 
     /// The done criterion: a file exported on one iPhone restores stats (and settings) on another.
@@ -54,7 +54,7 @@ final class SettingsBackupTests: XCTestCase {
         guard case .failure = result else { return XCTFail("a non-backup must be refused") }
         XCTAssertEqual(settings.crossfadeSeconds, 4)
         XCTAssertEqual(stats.exportAll().map(\.month), ["2026-07"])
-        XCTAssertEqual(SettingsBackup.importStatus(result.map { $0 }), L10n.importFailed("That doesn't look like a BitChord backup"))
+        XCTAssertEqual(SettingsBackup.importStatus(result.map { $0 }), L10n.importFailed("That doesn't look like a AuraBeat backup"))
     }
 
     func testTheRowsSayHowManyMonthsWent() {
@@ -69,7 +69,7 @@ final class SettingsBackupTests: XCTestCase {
     }
 }
 
-/// PORTING Â§2.11 "App language": sixteen languages; Hebrew mirrors the layout.
+/// PORTING §2.11 "App language": sixteen languages; Hebrew mirrors the layout.
 @MainActor
 final class AppLanguageTests: XCTestCase {
     override func tearDown() {

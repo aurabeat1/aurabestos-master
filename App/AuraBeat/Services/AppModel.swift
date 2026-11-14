@@ -1,4 +1,4 @@
-﻿import AudioCache
+import AudioCache
 import AudioDSP
 import Automix
 import AVFoundation
@@ -205,7 +205,7 @@ final class AppModel {
     @ObservationIgnored let automixRenditions: AudioCacheRenditions?
     /// Automix's planner behind the engine's transitions (the engine holds it weakly).
     @ObservationIgnored let automix: AutomixTransitionPlanner
-    /// Song ↔ music video alignment behind ``PlayerController/switchVersion()``.
+    /// Song ? music video alignment behind ``PlayerController/switchVersion()``.
     @ObservationIgnored let versionAlignment: VersionAlignmentService
     /// The second look for a better copy of a track that started below the request.
     @ObservationIgnored let qualityUpgrades: QualityUpgradeController
@@ -228,7 +228,7 @@ final class AppModel {
 
     /// Where Listen Together's party server lives unless the listener typed another (Android's
     /// `LISTEN_TOGETHER_SERVER` build default).
-    static let defaultPartyServer = "https://bitchord-listen-together.onrender.com"
+    static let defaultPartyServer = "https://AuraBeat-listen-together.onrender.com"
 
     @ObservationIgnored private var started = false
     @ObservationIgnored private var observers: [PlaybackEventObserver] = []
@@ -647,7 +647,7 @@ final class LockedValue<Value: Sendable>: @unchecked Sendable {
 }
 
 /// NetworkLibrary's SMB and WebDAV byte sources behind AudioCache's protocol ("the app adapts in
-/// one line" — NetworkLibrary report): the module can't import AudioCache, so the shapes meet here.
+/// one line" � NetworkLibrary report): the module can't import AudioCache, so the shapes meet here.
 struct NetworkShareAudioSource: AudioRangeDataSource {
     let contentInfoProvider: @Sendable () async throws -> RemoteContentInfo
     let reader: @Sendable (Range<Int64>) async throws -> Data
@@ -667,7 +667,7 @@ struct NetworkShareAudioSource: AudioRangeDataSource {
     }
 }
 
-/// Sources' track matcher as InnerTube's version matcher (song ↔ music video).
+/// Sources' track matcher as InnerTube's version matcher (song ? music video).
 struct TrackMatcherVersions: SongVersionMatching {
     func searchQueries(for song: Song) -> [String] {
         TrackMatcher.queries(TrackMatcher.targetOf(song))

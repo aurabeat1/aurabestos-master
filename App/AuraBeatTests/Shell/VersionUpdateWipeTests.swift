@@ -1,4 +1,4 @@
-﻿import AudioCache
+import AudioCache
 import Automix
 import AuraBeatCore
 import Downloads
@@ -11,7 +11,7 @@ import XCTest
 final class VersionUpdateWipeTests: XCTestCase {
     /// Settings on a throwaway suite whose device last launched `build`, or recorded none (0.9.0).
     private func settings(lastLaunched build: Int?) -> AppSettings {
-        let suite = "bitchord.version-wipe.tests.\(UUID().uuidString)"
+        let suite = "AuraBeat.version-wipe.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }

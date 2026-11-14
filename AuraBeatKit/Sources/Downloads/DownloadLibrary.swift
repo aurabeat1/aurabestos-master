@@ -1,9 +1,9 @@
-ï»¿import Foundation
+import Foundation
 import Observation
 import AuraBeatCore
 
 // Ports the record-keeping half of download/Downloads.kt (saved, savedMetadata, collections,
-// requested, getDownloadedSongs, getCollectionSongs, delete, â€¦) plus the imported-file side of
+// requested, getDownloadedSongs, getCollectionSongs, delete, …) plus the imported-file side of
 // data/LocalMediaRepository.kt.
 
 /// What deleting some downloads freed.
@@ -19,7 +19,7 @@ public struct DownloadDeletion: Hashable, Sendable {
     }
 }
 
-/// How much space the library takes, for the Downloads screen and Settings â†’ Storage.
+/// How much space the library takes, for the Downloads screen and Settings ? Storage.
 public struct DownloadStorageUsage: Hashable, Sendable {
     public var downloadedBytes: Int64
     public var downloadedCount: Int
@@ -57,12 +57,12 @@ public struct DownloadStorageUsage: Hashable, Sendable {
 public final class DownloadLibrary {
     public let store: DownloadStore
 
-    /// videoId â†’ the file saved for it, relative to the store root. One file can answer to more
+    /// videoId ? the file saved for it, relative to the store root. One file can answer to more
     /// than one id (see ``remember(asked:fetched:file:downloadFormat:artworkPath:)``).
     public private(set) var saved: [String: String] = [:] {
         didSet { shelfPlaylists = nil }
     }
-    /// videoId â†’ what the row said when it was saved.
+    /// videoId ? what the row said when it was saved.
     public private(set) var records: [String: SavedTrackRecord] = [:]
     /// The releases downloaded *as* releases, by the id they were asked for under.
     public private(set) var collections: [String: SavedCollection] = [:] {
@@ -105,18 +105,18 @@ public final class DownloadLibrary {
         }
     }
 
-    /// The app's library, in `Application Support/BitChord/Downloads`.
+    /// The app's library, in `Application Support/AuraBeat/Downloads`.
     public static func live() -> DownloadLibrary {
         DownloadLibrary(store: .applicationSupport())
     }
 
     // MARK: Asking
 
-    /// Whether the record says `videoId` is on the device. Unverified and cheap â€” for badges on
+    /// Whether the record says `videoId` is on the device. Unverified and cheap — for badges on
     /// rows. Use ``savedFileURL(for:)`` before playing.
     public func isDownloaded(_ videoId: String) -> Bool { saved[videoId] != nil }
 
-    /// The file saved for `videoId`, or nil â€” pruning the record if the file has been deleted from
+    /// The file saved for `videoId`, or nil — pruning the record if the file has been deleted from
     /// under it. What Playback should open instead of resolving a stream.
     public func savedFileURL(for videoId: String) -> URL? {
         guard let path = saved[videoId] else { return nil }
@@ -148,7 +148,7 @@ public final class DownloadLibrary {
     /// Files imports feed the same library as downloads).
     ///
     /// A downloaded track answering to two ids is one file, verified and listed once. Records whose
-    /// file is gone are pruned â€” every alias of them.
+    /// file is gone are pruned — every alias of them.
     public func songs(includeImported: Bool = true) -> [Song] {
         listing(Self.inspect(listedRecords(includeImported: includeImported), store: store))
     }
@@ -339,7 +339,7 @@ public final class DownloadLibrary {
         delete([videoId]).deletedFiles > 0
     }
 
-    /// Delete the files saved for `videoIds` â€” the Downloads page's multi-select delete â€” and
+    /// Delete the files saved for `videoIds` — the Downloads page's multi-select delete — and
     /// report the space freed, covers included once nothing else uses them.
     @discardableResult
     public func delete(_ videoIds: [String]) -> DownloadDeletion {
@@ -440,7 +440,7 @@ public final class DownloadLibrary {
         persist()
     }
 
-    /// Delete every file downloaded for release `id` and drop the record of it â€” the "delete
+    /// Delete every file downloaded for release `id` and drop the record of it — the "delete
     /// download" an album or playlist card offers.
     @discardableResult
     public func deleteCollection(_ id: String) -> DownloadDeletion? {
@@ -463,7 +463,7 @@ public final class DownloadLibrary {
         return id.isEmpty ? nil : id
     }
 
-    /// The playlists downloaded whole, in name order â€” what the Library page's On Device shelf
+    /// The playlists downloaded whole, in name order — what the Library page's On Device shelf
     /// draws. Prunes against `onDisk` (default: the record), which drops a playlist once its last
     /// file is gone and keeps it off the shelf between the tap that queues it and the first track
     /// landing. Albums aren't here: a downloaded album stamps its name on each track, so the Albums
@@ -490,7 +490,7 @@ public final class DownloadLibrary {
     /// list.
     ///
     /// Given the page's own songs rather than reading the disk itself, because the page has already
-    /// done that work â€” every row in it is a file that was there when it was taken â€” and a release
+    /// done that work — every row in it is a file that was there when it was taken — and a release
     /// is only worth drawing for the tracks that survived. The lookup also goes through ``saved``,
     /// because one file can answer to two ids.
     public func collectionsAmong(_ songs: [Song]) -> [DownloadedCollection] {

@@ -424,13 +424,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 waveColor: Color(0xFFFEDBB3),
               ),
               const SizedBox(width: 14),
-              Text(
-                'Aura Beat',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                  color: textPrimary,
+              Expanded(
+                child: Text(
+                  'Aura Beat',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.5,
+                    color: textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -463,9 +466,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     color: textPrimary,
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    isDark ? 'Beige Mode' : 'Espresso Dark',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                  Expanded(
+                    child: Text(
+                      isDark ? 'Beige Mode' : 'Espresso Dark',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -501,14 +507,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     : (isDark ? Colors.white60 : Colors.black54),
               ),
               const SizedBox(width: 14),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected
-                      ? (isDark ? Colors.black : const Color(0xFFFEDBB3))
-                      : (isDark ? Colors.white70 : Colors.black87),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected
+                        ? (isDark ? Colors.black : const Color(0xFFFEDBB3))
+                        : (isDark ? Colors.white70 : Colors.black87),
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -834,7 +843,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
   Widget _buildBottomPlayer(bool isDark) {
     return Container(
-      height: 94,
+      height: 104,
       decoration: BoxDecoration(
         color: Colors.black,
         boxShadow: [

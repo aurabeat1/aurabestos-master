@@ -38,7 +38,7 @@ public struct LoudnessReadout: Equatable, Sendable {
 /// `LoudnessEnhancer` is more than a multiply. AOSP's implementation
 /// (`EffectLoudnessEnhancer.cpp`, `dynamic_range_compression.cpp`) applies the
 /// gain on the input of a feed-forward compressor — knee at -8 dBFS for every
-/// gain BitChord can ask for, 7:1 ratio, 1 ms attack, 15 ms release, stereo
+/// gain AuraBeat can ask for, 7:1 ratio, 1 ms attack, 15 ms release, stereo
 /// linked — and hard-limits at ±32767/32768. This stage ports that compressor
 /// sample for sample, including its fast-log approximation, so a track lands
 /// at the level it lands at on Android. The compressor is reset whenever a

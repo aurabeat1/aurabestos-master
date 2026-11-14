@@ -1,4 +1,4 @@
-﻿import AudioCache
+import AudioCache
 import AVFoundation
 import AuraBeatCore
 import Foundation
@@ -14,7 +14,7 @@ import XCTest
 /// Settings on a throwaway defaults suite with credentials in memory.
 @MainActor
 func makeTestSettings() -> AppSettings {
-    let suite = "bitchord.shell.tests.\(UUID().uuidString)"
+    let suite = "AuraBeat.shell.tests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     defaults.removePersistentDomain(forName: suite)
     let settings = AppSettings(defaults: defaults, credentials: InMemoryCredentialStore())
@@ -332,7 +332,7 @@ func makeTestCache(in directory: URL, prefetchDelay: Duration = .seconds(8)) thr
 
 extension AudioStreamCache {
     /// A YouTube track's bytes written to disk in full, so the next open serves it from the cache
-    /// without resolving — the path the cached-track quality upgrade exists for.
+    /// without resolving � the path the cached-track quality upgrade exists for.
     @discardableResult
     func fillFullyCachedYouTube(_ videoId: String, from file: URL, mimeType: String = "audio/mp4") async -> Bool {
         await cacheCompletely(.youtube(videoId: videoId),

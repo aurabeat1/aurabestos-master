@@ -56,7 +56,7 @@ public struct CanvasArtwork: Codable, Hashable, Sendable {
     /// Title and artists must match exactly once punctuation, case and accents are stripped —
     /// a near miss here is a different song by the same artist, which is the one failure mode
     /// users notice. The album is only held to that standard when both sides know it:
-    /// BitChord resolves a track's album asynchronously after the player opens, and a track
+    /// AuraBeat resolves a track's album asynchronously after the player opens, and a track
     /// queued from search may never get one, so requiring it outright would mean no canvas
     /// at all for most of a session.
     public func matches(title wantTitle: String, artist wantArtist: String, album wantAlbum: String?) -> Bool {

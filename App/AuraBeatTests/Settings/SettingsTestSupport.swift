@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 import InnerTube
 import Sources
@@ -12,7 +12,7 @@ import XCTest
 /// Settings on a throwaway defaults suite with credentials in memory.
 @MainActor
 func makeSettingsTestSettings() -> AppSettings {
-    let suite = "bitchord.settings.tests.\(UUID().uuidString)"
+    let suite = "AuraBeat.settings.tests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     defaults.removePersistentDomain(forName: suite)
     return AppSettings(defaults: defaults, credentials: InMemoryCredentialStore())
@@ -29,7 +29,7 @@ func makeSettingsTestApp(settings: AppSettings) -> AppModel {
     return AppModel(
         settings: settings,
         likeState: LikeState(),
-        searchHistory: SearchHistory(defaults: UserDefaults(suiteName: "bitchord.settings.history.\(UUID().uuidString)")!),
+        searchHistory: SearchHistory(defaults: UserDefaults(suiteName: "AuraBeat.settings.history.\(UUID().uuidString)")!),
         network: NetworkMonitor(),
         innerTube: InnerTubeClient(),
         audioCache: nil,

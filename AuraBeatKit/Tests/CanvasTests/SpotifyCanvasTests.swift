@@ -1,4 +1,4 @@
-﻿import AuraBeatTestSupport
+import AuraBeatTestSupport
 import XCTest
 @testable import Canvas
 
@@ -432,7 +432,7 @@ final class SpotifyCanvasTests: XCTestCase {
         let script = CanvasSpotifyTokenStore.harvestHookScript(bridge: "TestBridge")
         XCTAssertTrue(script.contains("/api/token"))
         XCTAssertTrue(script.contains("TestBridge"))
-        XCTAssertTrue(script.contains("__bitchordTokenHook"))
+        XCTAssertTrue(script.contains("__AuraBeatTokenHook"))
     }
 }
 

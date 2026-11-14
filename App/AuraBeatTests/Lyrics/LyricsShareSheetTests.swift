@@ -1,10 +1,10 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import UIKit
 import XCTest
 @testable import AuraBeat
 
 /// Share lyrics: the sheet that draws the picked passage, and the two things you can
-/// do to the picture — save it to Photos, or hand it to the share sheet.
+/// do to the picture � save it to Photos, or hand it to the share sheet.
 @MainActor
 final class LyricsShareSheetTests: XCTestCase {
     private var savedOverride: String?
@@ -23,7 +23,7 @@ final class LyricsShareSheetTests: XCTestCase {
     }
 
     private let request = LyricsShareRequest(
-        song: Song(videoId: "share-sheet", title: "Lighthouse", artist: "BitChord"),
+        song: Song(videoId: "share-sheet", title: "Lighthouse", artist: "AuraBeat"),
         artworkUrl: nil,
         lines: [LyricsShareLine(text: "One line of the verse", subText: nil)]
     )

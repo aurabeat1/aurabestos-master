@@ -33,7 +33,7 @@ final class DiscordGatewayHandshakeTests: XCTestCase {
 
         let socket = makeSocket(url: server.url)
         await socket.sendActivity(
-            DiscordPresence(activities: [DiscordActivity(name: "BitChord", state: "A", details: "T")], status: "online")
+            DiscordPresence(activities: [DiscordActivity(name: "AuraBeat", state: "A", details: "T")], status: "online")
         )
 
         let deadline = Date().addingTimeInterval(10)
@@ -57,7 +57,7 @@ final class DiscordGatewayHandshakeTests: XCTestCase {
 
         let socket = makeSocket(url: server.url)
         await socket.sendActivity(
-            DiscordPresence(activities: [DiscordActivity(name: "BitChord", state: "A", details: "T")], status: "online")
+            DiscordPresence(activities: [DiscordActivity(name: "AuraBeat", state: "A", details: "T")], status: "online")
         )
 
         let deadline = Date().addingTimeInterval(10)
@@ -79,7 +79,7 @@ final class DiscordGatewayHandshakeTests: XCTestCase {
         let socket = makeSocket(url: server.url)
         await socket.sendActivity(
             DiscordPresence(
-                activities: [DiscordActivity(name: "BitChord", state: "A", details: "T")],
+                activities: [DiscordActivity(name: "AuraBeat", state: "A", details: "T")],
                 status: "online"
             )
         )
@@ -91,7 +91,7 @@ final class DiscordGatewayHandshakeTests: XCTestCase {
         XCTAssertTrue(server.receivedIdentify, "server must see an op-2 identify carrying the token")
         XCTAssertTrue(server.receivedHeartbeat, "server must see op-1 heartbeats")
         let presence = try XCTUnwrap(server.receivedPresence, "sendActivity must deliver an op-3 presence")
-        XCTAssertEqual(presence.activities?.first??.name, "BitChord")
+        XCTAssertEqual(presence.activities?.first??.name, "AuraBeat")
         let connected = await socket.isConnected()
         XCTAssertTrue(connected)
         await socket.close()

@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 import Observation
 import AuraBeatCore
 
@@ -14,7 +14,7 @@ import AuraBeatCore
 /// falls back to it. JioSaavn is present but off until the user accepts its catalogue-matching risk.
 ///
 /// UI state (``configs``) is main-actor; the resolver reads the same state from any thread through
-/// the nonisolated accessors (``active()``, ``instance(_:)``â€¦), which see a locked snapshot.
+/// the nonisolated accessors (``active()``, ``instance(_:)``…), which see a locked snapshot.
 @MainActor
 @Observable
 public final class SourceRegistry {
@@ -221,7 +221,7 @@ public final class SourceRegistry {
         case .moduleIndex(_, let indexUrl):
             guard var config = existing, config.kind == .customModule else {
                 throw AddonError.rejected(
-                    "That is a module index. Module sources are no longer supported â€” existing ones keep working, but new ones can't be added. Ask for an addon link instead."
+                    "That is a module index. Module sources are no longer supported — existing ones keep working, but new ones can't be added. Ask for an addon link instead."
                 )
             }
             // The index URL itself, not a base: a module index is the document.
@@ -234,7 +234,7 @@ public final class SourceRegistry {
 
     /// The configured source already pointing at `url`, compared after normalisation: an addon's root
     /// and its manifest, a trailing slash, a differently-cased host are all one source. The path is
-    /// not case-folded â€” it can carry a token. `exceptId` is the source being edited.
+    /// not case-folded — it can carry a token. `exceptId` is the source being edited.
     public nonisolated func duplicateOf(_ url: String, exceptId: String? = nil) -> SourceConfig? {
         let wanted = Self.canonicalUrl(url)
         guard !wanted.isEmpty else { return nil }
@@ -254,7 +254,7 @@ public final class SourceRegistry {
         return "\(scheme)://\(host)\(port)\(path)\(query)"
     }
 
-    /// Health-checks a config that hasn't been saved â€” the editor's Test button. Built fresh: the
+    /// Health-checks a config that hasn't been saved — the editor's Test button. Built fresh: the
     /// stored instance would report on the old address, which is what the user is correcting.
     public nonisolated func probeCandidate(_ config: SourceConfig) async -> SourceHealth {
         let source = factory(config, environment)
@@ -263,7 +263,7 @@ public final class SourceRegistry {
     }
 
     /// Test and Save ask the same question: identify, refuse a duplicate, then probe. `save` stores
-    /// a success â€” even when the probe was unhappy, since a server that is asleep is still worth
+    /// a success — even when the probe was unhappy, since a server that is asleep is still worth
     /// keeping, while a URL nothing can be made of is not.
     public func check(_ url: String, editing existing: SourceConfig? = nil, save: Bool) async -> SourceCheck {
         let found: SourceConfig
@@ -278,7 +278,7 @@ public final class SourceRegistry {
         let health = await probeCandidate(found)
         let message: String
         switch health {
-        case .ok(let detail): message = (["Connected", found.kind.label] + [detail].compactMap { $0 }).joined(separator: " Â· ")
+        case .ok(let detail): message = (["Connected", found.kind.label] + [detail].compactMap { $0 }).joined(separator: " · ")
         case .rejected(let reason), .unreachable(let reason): message = reason
         }
         if save {
@@ -309,7 +309,7 @@ public final class SourceRegistry {
         case .addon:
             return AddonSource(config: config, environment: environment)
         case .customModule, .module:
-            // Same protocol, same implementation â€” the kinds differ only in rank.
+            // Same protocol, same implementation — the kinds differ only in rank.
             return ModuleSource(config: config, environment: environment)
         case .jioSaavn:
             return JioSaavnSource(config: config, service: JioSaavnService(session: environment.session))
@@ -322,8 +322,8 @@ public final class SourceRegistry {
 
     // MARK: Track identity
 
-    /// A source-backed track's id as it travels through the queue, packed into ``Song/videoId`` â€”
-    /// the app's media id everywhere â€” rather than beside it, where every place that forgot a second
+    /// A source-backed track's id as it travels through the queue, packed into ``Song/videoId`` —
+    /// the app's media id everywhere — rather than beside it, where every place that forgot a second
     /// field would silently treat the track as YouTube's.
     public nonisolated static func trackKey(configId: String, trackId: String) -> String {
         "\(trackKeyPrefix)\(configId)\(trackKeySeparator)\(trackId)"
@@ -338,11 +338,11 @@ public final class SourceRegistry {
         return (String(body[..<cut.lowerBound]), String(body[cut.upperBound...]))
     }
 
-    /// `aurabeat://source?s=â€¦&t=â€¦` for a source-backed track (the same URI PlaybackPolicy's
+    /// `aurabeat://source?s=…&t=…` for a source-backed track (the same URI PlaybackPolicy's
     /// `PlaybackURI.source` builds, minus the match tail).
     public nonisolated static func trackURI(configId: String, trackId: String) -> String {
         var components = URLComponents()
-        components.scheme = "bitchord"
+        components.scheme = "AuraBeat"
         components.host = "source"
         components.queryItems = [URLQueryItem(name: "s", value: configId), URLQueryItem(name: "t", value: trackId)]
         return components.string ?? "aurabeat://source"
@@ -377,7 +377,7 @@ public struct SourceConfigStore: Sendable {
         }
 
         /// One entry at a time: an entry naming a kind this build no longer has must not take every
-        /// other entry â€” the user's working addon among them â€” down with it.
+        /// other entry — the user's working addon among them — down with it.
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: AnyCodingKey.self)
             let entries = (try? c.decodeIfPresent([LossyElement<SourceConfig>].self, forKey: AnyCodingKey("sources"))) ?? []

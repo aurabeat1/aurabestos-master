@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Downloads
 import SwiftUI
 
@@ -101,7 +101,7 @@ struct DownloadManagerList: View {
     }
 }
 
-/// The one line under the heading â€” what state the batch as a whole is in. Counts rather than a
+/// The one line under the heading — what state the batch as a whole is in. Counts rather than a
 /// percentage: the bar already draws the percentage, and what it can't say is that thirty-nine of
 /// forty arrived and one did not, which is the only outcome anybody needs to act on.
 enum DownloadManagerSummary {
@@ -111,7 +111,7 @@ enum DownloadManagerSummary {
         if state.finished > 0 { parts.append(L10n.downloadDoneCount(state.finished)) }
         if state.failed > 0 { parts.append(L10n.downloadFailedCount(state.failed)) }
         if parts.isEmpty { return L10n.nothingDownloading }
-        if state.busy || state.failed > 0 { return parts.joined(separator: " Â· ") }
+        if state.busy || state.failed > 0 { return parts.joined(separator: " · ") }
         return L10n.allSongsDownloaded(state.finished)
     }
 
@@ -121,7 +121,7 @@ enum DownloadManagerSummary {
         case .queued: return DownloadNotice.queuedRowLabel(waitingForWiFi: waitingForWiFi)
         case .running(let fraction):
             return fraction > 0 ? L10n.downloadingProgress(Int(fraction * 100)) : L10n.starting
-        // Android said "Saved to Music/BitChord"; iOS keeps downloads inside the app, where the
+        // Android said "Saved to Music/AURABEAT"; iOS keeps downloads inside the app, where the
         // Downloads folder is the place to find them.
         case .done: return L10n.savedToDownloads
         case .failed(let reason): return reason
@@ -183,7 +183,7 @@ struct DownloadManagerRow: View {
     private var credit: String {
         let parts = [item.song.artist.isEmpty ? nil : item.song.artist,
                      item.from.flatMap { $0.isEmpty || $0 == item.song.artist ? nil : $0 }].compactMap { $0 }
-        return parts.isEmpty ? L10n.unknownArtist : parts.joined(separator: " Â· ")
+        return parts.isEmpty ? L10n.unknownArtist : parts.joined(separator: " · ")
     }
 
     @ViewBuilder

@@ -1,11 +1,11 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Observation
 import SwiftUI
 import UIKit
 
-// Ports app/src/main/java/com/music/bitchord/ui/player/AndroidLyricsShareSheet.kt: the picked lines,
-// drawn, with the two things you can do to the picture. Built on the Replay's sheet â€” the same
-// preview, the same two buttons â€” because it is the same job: a card, saved to Photos or handed to
+// Ports app/src/main/java/com/music/AuraBeat/ui/player/AndroidLyricsShareSheet.kt: the picked lines,
+// drawn, with the two things you can do to the picture. Built on the Replay's sheet — the same
+// preview, the same two buttons — because it is the same job: a card, saved to Photos or handed to
 // the system share sheet.
 //
 // The iOS sheet adds one thing Android does not have: a story toggle. A card is only as tall as its
@@ -56,7 +56,7 @@ final class LyricsShareModel {
         }
     }
 
-    /// Redraws the passage in the other shape â€” the full 9:16 story, or back to the strip its lines
+    /// Redraws the passage in the other shape — the full 9:16 story, or back to the strip its lines
     /// make.
     func toggleStory() async {
         guard canToggleStory else { return }

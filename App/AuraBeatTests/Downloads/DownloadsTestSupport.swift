@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Downloads
 import Foundation
 import InnerTube
@@ -92,7 +92,7 @@ func makeTestDownloadLibrary(_ test: XCTestCase) -> DownloadLibrary {
     return DownloadLibrary(store: store)
 }
 
-/// Real, distinct audio files imported into `library` (a Files import — the Local Music path), so
+/// Real, distinct audio files imported into `library` (a Files import � the Local Music path), so
 /// rows have files with bytes behind them.
 @MainActor
 func importTones(_ count: Int, into library: DownloadLibrary, test: XCTestCase) async throws -> [Song] {
@@ -110,7 +110,7 @@ func importTones(_ count: Int, into library: DownloadLibrary, test: XCTestCase) 
 /// An app to host Downloads screens in, with `service` installed as its Downloads context.
 @MainActor
 func makeDownloadsTestModel(_ test: XCTestCase, service: FakeDownloadsService) -> (AppModel, DownloadsContext) {
-    let suite = "bitchord.downloads.tests.\(UUID().uuidString)"
+    let suite = "AuraBeat.downloads.tests.\(UUID().uuidString)"
     var launch = AppLaunchOptions()
     launch.restoresQueue = false
     launch.integratesWithSystem = false
@@ -140,7 +140,7 @@ enum DownloadsFixtures {
     }
 }
 
-/// An SMB share held in memory: display path → bytes.
+/// An SMB share held in memory: display path ? bytes.
 struct MemorySmbShare: SmbShareSession {
     let files: [String: Data]
 

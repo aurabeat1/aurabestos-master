@@ -1,4 +1,4 @@
-﻿import XCTest
+import XCTest
 @testable import InnerTube
 
 /// YouTube and YouTube Music links, shared text and voice queries turned into what the app should
@@ -53,7 +53,7 @@ final class MusicLinkTests: XCTestCase {
 
     func testASearchLinkShowsResultsRatherThanPlaying() {
         XCTAssertEqual(parse("https://music.youtube.com/search?q=daft+punk"), .search(query: "daft punk", play: false))
-        XCTAssertEqual(parse("https://music.youtube.com/search?q=caf%C3%A9%20tacvba"), .search(query: "café tacvba", play: false))
+        XCTAssertEqual(parse("https://music.youtube.com/search?q=caf%C3%A9%20tacvba"), .search(query: "caf� tacvba", play: false))
         XCTAssertNil(parse("https://music.youtube.com/search?q=%20"))
     }
 
@@ -101,7 +101,7 @@ final class MusicLinkTests: XCTestCase {
     func testThePlayerDeepLinkIsTheWidgetsURLOnly() {
         let link = PlayerDeepLink()
         XCTAssertTrue(PlayerDeepLink.isOpenPlayer(PlayerDeepLink.url))
-        XCTAssertTrue(PlayerDeepLink.isOpenPlayer(URL(string: "BitChord://Player")!))
+        XCTAssertTrue(PlayerDeepLink.isOpenPlayer(URL(string: "AuraBeat://Player")!))
         XCTAssertFalse(link.consume(url: URL(string: "https://music.youtube.com/watch?v=abcdefghijk")!))
         XCTAssertFalse(link.pending)
         XCTAssertTrue(link.consume(url: PlayerDeepLink.url))

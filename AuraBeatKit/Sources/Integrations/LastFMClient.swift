@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 
 /// Runtime configuration for the Last.fm / Libre.fm API (ports `LastFM.kt`'s
@@ -153,7 +153,7 @@ public struct LastFMSessionInfo: Hashable, Sendable {
 /// `updateNowPlaying` / `scrobble` require a session key and throw
 /// `LastFMError.missingSession` without one, mirroring `requireSessionKey()`.
 public actor LastFMClient {
-    public static let userAgent = "BitChord (https://github.com/kushagrasinghx/BitChord)"
+    public static let userAgent = "AuraBeat (https://github.com/kushagrasinghx/AuraBeat)"
 
     private var configuration: LastFMConfiguration
     private let session: URLSession
@@ -178,7 +178,7 @@ public actor LastFMClient {
 
     // MARK: - Auth
 
-    /// `auth.getToken` â€” the first step of browser login.
+    /// `auth.getToken` — the first step of browser login.
     public func requestToken() async throws -> String {
         guard configuration.isConfigured else { throw LastFMError.missingCredentials }
         let body: LastFMTokenResponse = try await postAndDecode(method: "auth.getToken")
@@ -198,14 +198,14 @@ public actor LastFMClient {
         return components?.url
     }
 
-    /// `auth.getSession` â€” the second step of browser login.
+    /// `auth.getSession` — the second step of browser login.
     public func fetchSession(token: String) async throws -> LastFMSessionInfo {
         guard configuration.isConfigured else { throw LastFMError.missingCredentials }
         let auth: LastFMAuthentication = try await postAndDecode(method: "auth.getSession", extra: ["token": token])
         return LastFMSessionInfo(username: auth.session.name, sessionKey: auth.session.key)
     }
 
-    /// `auth.getMobileSession` â€” username/password login.
+    /// `auth.getMobileSession` — username/password login.
     public func fetchMobileSession(username: String, password: String) async throws -> LastFMSessionInfo {
         guard configuration.isConfigured else { throw LastFMError.missingCredentials }
         let auth: LastFMAuthentication = try await postAndDecode(

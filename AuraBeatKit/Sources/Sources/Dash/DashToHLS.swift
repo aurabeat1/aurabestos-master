@@ -1,10 +1,10 @@
-ï»¿import CryptoKit
+import CryptoKit
 import Foundation
 import AuraBeatCore
 
 /// Turns an addon's DASH manifest into something AVFoundation plays.
 ///
-/// PORTING Â§4: `AVPlayer` has no DASH. Two shapes cover what addons serve:
+/// PORTING §4: `AVPlayer` has no DASH. Two shapes cover what addons serve:
 /// - **One file** (`SegmentBase`, or a representation with no segment information): the
 ///   representation's `BaseURL` is an ordinary progressive file and is played as one.
 /// - **Segments** (`SegmentTemplate`, with or without a `SegmentTimeline`, or `SegmentList`): the
@@ -18,7 +18,7 @@ import AuraBeatCore
 /// which answers the playlist request from the file; AVFoundation then fetches the (absolute,
 /// remote) init segment and media segments itself. A plain `file://` playlist is *not* an option:
 /// measured on macOS 14+/Xcode 27, AVFoundation refuses a local media playlist whose segments are
-/// remote (`-11800` / `-16913`) while playing the identical text served over HTTP â€” see
+/// remote (`-11800` / `-16913`) while playing the identical text served over HTTP — see
 /// `DashPlaybackTests`. A download can't be one HLS file: concatenating `EXT-X-MAP` and every
 /// segment in order yields a valid fragmented MP4 (``SourceManifestFiles/playlistText(for:)``
 /// gives the Downloads module the list).
@@ -41,7 +41,7 @@ public enum DashToHLS {
     /// Picks the audio representation to play and converts it.
     ///
     /// The highest-bandwidth representation wins, except that an E-AC-3 one is passed over on a
-    /// device without the decoder (``DeviceCodecs``) or when the listener turned Atmos off â€” the
+    /// device without the decoder (``DeviceCodecs``) or when the listener turned Atmos off — the
     /// same gate ``ModuleSource/unplayable(_:atmosAllowed:)`` applies to a whole stream.
     public static func convert(_ manifest: DashManifest, atmosAllowed: Bool) throws -> Conversion {
         guard !manifest.isDynamic else { throw DashManifestError.unsupported("a live (dynamic) presentation") }
@@ -117,15 +117,15 @@ public enum DashToHLS {
             case .progressive(let url, _):
                 converted.url = url
                 converted.mimeType = track.mimeType ?? "audio/mp4"
-                SourcesLog.d("\(label): DASH is one file â€” playing it progressively")
+                SourcesLog.d("\(label): DASH is one file — playing it progressively")
             case .playlist(let text, _):
                 converted.url = SourceManifestFiles.playlistURL(for: try environment.manifestFiles.write(text, for: manifestURL))
                 converted.mimeType = AddonTransport.hls.mimeType
-                SourcesLog.d("\(label): DASH â†’ HLS, \(track.segments.count) segments of \(track.codecs ?? "?")")
+                SourcesLog.d("\(label): DASH ? HLS, \(track.segments.count) segments of \(track.codecs ?? "?")")
             }
             return converted
         } catch {
-            SourcesLog.w("\(label): could not play the DASH manifest â€” \(error.localizedDescription)")
+            SourcesLog.w("\(label): could not play the DASH manifest — \(error.localizedDescription)")
             return nil
         }
     }
@@ -168,7 +168,7 @@ public struct SourceManifestFiles: Sendable {
         self.directory = directory
     }
 
-    /// `Caches/BitChord/SourceManifests`: re-derivable, never backed up.
+    /// `Caches/AuraBeat/SourceManifests`: re-derivable, never backed up.
     public static var standard: SourceManifestFiles {
         SourceManifestFiles(
             directory: URL.cachesDirectory
@@ -190,7 +190,7 @@ public struct SourceManifestFiles: Sendable {
     }
 
     /// The scheme ``SourcePlaylistLoader`` answers.
-    public static let playlistScheme = "bitchord-hls"
+    public static let playlistScheme = "AuraBeat-hls"
 
     /// `aurabeat-hls://playlist/<file name>` for a playlist file written here.
     public static func playlistURL(for file: URL) -> URL {
@@ -205,7 +205,7 @@ public struct SourceManifestFiles: Sendable {
         return directory.appending(path: name, directoryHint: .notDirectory)
     }
 
-    /// The playlist text behind a `aurabeat-hls://` URL â€” what a downloader walks to fetch the
+    /// The playlist text behind a `aurabeat-hls://` URL — what a downloader walks to fetch the
     /// init segment and media segments. Nil when the URL isn't one or the file has been swept.
     public func playlistText(for playlistURL: URL) -> String? {
         guard let file = file(for: playlistURL), let data = try? Data(contentsOf: file) else { return nil }

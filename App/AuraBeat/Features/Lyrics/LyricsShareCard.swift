@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Lyrics
 import UIKit
 
@@ -10,8 +10,8 @@ import UIKit
 // The same reason the Replay is. A screenshot of the lyrics panel carries the scrubber, the glow
 // falloff, whichever lines happened to be on screen and the status bar of that particular phone, so
 // two people sharing the same verse would send two different-looking pictures. A card laid out here
-// is the verse, the sleeve and this app's mark, and nothing else — and it is only as tall as that
-// verse needs, which holds it inside 1080×1920 (9:16): the shape a story or a chat head expects.
+// is the verse, the sleeve and this app's mark, and nothing else � and it is only as tall as that
+// verse needs, which holds it inside 1080�1920 (9:16): the shape a story or a chat head expects.
 // Keeping it there is the panel's job, by refusing more words at the pick rather than by shrinking
 // them here.
 //
@@ -20,7 +20,7 @@ import UIKit
 // A passage can be one line or twenty, so both the size and the height are chosen rather than
 // fixed: the layout is retried down a fixed ladder of sizes until the rows stop overflowing, and the
 // card is then grown to exactly the room those rows take. The bottom rung of that ladder is a floor
-// rather than a last resort — no card ever sets type smaller than it to squeeze a passage in, so a
+// rather than a last resort � no card ever sets type smaller than it to squeeze a passage in, so a
 // passage too long for the frame lengthens the card instead of being cut, or made small enough to
 // hold a phone at arm's length to read.
 
@@ -29,7 +29,7 @@ import UIKit
 enum LyricsShareCardLayout {
     static let width: CGFloat = 1080
 
-    /// 9:16 — a ceiling on the height, not the height itself. The card is grown to its passage and
+    /// 9:16 � a ceiling on the height, not the height itself. The card is grown to its passage and
     /// only ever comes out this tall when the passage demands it (or when it is drawn as a story).
     static let maxHeight: CGFloat = 1920
 
@@ -37,7 +37,7 @@ enum LyricsShareCardLayout {
     static let contentWidth: CGFloat = width - margin * 2
 
     static let logoGap: CGFloat = 20
-    static let brand = "BitChord"
+    static let brand = "AuraBeat"
 
     /// Baseline of the mark at the top right, and just under it where the passage starts.
     static let headerBaseline: CGFloat = 132
@@ -64,7 +64,7 @@ enum LyricsShareCardLayout {
     /// and reading as a mistake.
     static let fitLadder: [CGFloat] = [96, 88, 80, 72, 64, 56, 50, 44, 38, 32]
 
-    // ── The panel's type, as ratios ──────────────────────────────────────────────────────────────
+    // -- The panel's type, as ratios --------------------------------------------------------------
     // Every number here is one the lyrics panel uses, divided by the size it uses it at so it holds
     // at whatever size the ladder lands on.
 
@@ -87,7 +87,7 @@ enum LyricsShareCardLayout {
     /// How much room the passage has before the card would have to grow past 9:16.
     static var bodyRoom: CGFloat { maxHeight - footerThumb - footerPad - gapBelowBody - bodyStart }
 
-    /// The card's height: its own rows, plus the fixed header and footer, plus — in a story — the
+    /// The card's height: its own rows, plus the fixed header and footer, plus � in a story � the
     /// room left over up to 9:16, so the picture fills the frame it is going into.
     static func cardHeight(contentHeight: CGFloat, story: Bool) -> CGFloat {
         let spare = story ? max(bodyRoom - contentHeight, 0) : 0
@@ -130,7 +130,7 @@ enum LyricsShareCard {
         // No room is reserved for the words to sit in: they get their own height, and the card is
         // built down from that number. A chorus comes out a strip barely taller than its own text
         // instead of a 9:16 sheet with a paragraph floating in the middle of it, and the size comes
-        // down only as far as the ladder goes — past that the frame gives rather than the type does.
+        // down only as far as the ladder goes � past that the frame gives rather than the type does.
         let plan = fittest(content.request.lines)
         let cardHeight = layout.cardHeight(contentHeight: plan.content, story: content.story)
 
@@ -142,8 +142,8 @@ enum LyricsShareCard {
             let cg = context.cgContext
             ReplayPoster.drawBackdrop(cg, lead: content.cover, hue: 0, height: cardHeight)
 
-            // ── Header ────────────────────────────────────────────────────────────────────────
-            // The mark alone, at the top right — the same one the Replay carries, so two of these
+            // -- Header ------------------------------------------------------------------------
+            // The mark alone, at the top right � the same one the Replay carries, so two of these
             // cards still read as one family. Nothing else goes above the passage: the picture is
             // the verse, not a caption for it.
             let brandFont = ReplayPoster.heading(46)
@@ -155,7 +155,7 @@ enum LyricsShareCard {
                 baseline: layout.headerBaseline
             )
 
-            // ── The passage ───────────────────────────────────────────────────────────────────
+            // -- The passage -------------------------------------------------------------------
             // Every row that exists is drawn: the frame below is measured from wherever these rows
             // end, so there is never room to be short of and nothing that has to be cut to make it.
             var y = layout.bodyTop(contentHeight: plan.content, story: content.story)
@@ -172,8 +172,8 @@ enum LyricsShareCard {
                 y += row.gapBefore + row.height
             }
 
-            // ── Footer ────────────────────────────────────────────────────────────────────────
-            // Which song this is — which only the backdrop had been saying until now.
+            // -- Footer ------------------------------------------------------------------------
+            // Which song this is � which only the backdrop had been saying until now.
             let thumbY = cardHeight - layout.footerPad - layout.footerThumb
             ReplayPoster.drawArtwork(content.cover, fallback: content.request.song.title,
                                      x: layout.margin, y: thumbY, size: layout.footerThumb, circular: false)
@@ -198,7 +198,7 @@ enum LyricsShareCard {
         var height: CGFloat
         var gapBefore: CGFloat
         var isGap = false
-        /// Drawn centred rather than off the left edge — the gap marker.
+        /// Drawn centred rather than off the left edge � the gap marker.
         var centered = false
     }
 
@@ -227,7 +227,7 @@ enum LyricsShareCard {
 
     /// The rows at one `size`, set in the face the lyrics panel draws with: SF Pro Heavy with the
     /// panel's tight tracking and its line advance, carried over as the same ratios the panel's 34 pt
-    /// headline uses — so the card reads as a still of that panel rather than as a different app
+    /// headline uses � so the card reads as a still of that panel rather than as a different app
     /// quoting it.
     private static func plan(_ lines: [LyricsShareLine], size: CGFloat) -> Plan {
         let layout = LyricsShareCardLayout.self
@@ -238,7 +238,7 @@ enum LyricsShareCard {
         var rows: [Row] = []
         for (index, line) in lines.enumerated() {
             if line.isGap {
-                // The skipped lines, as "(...)" — the conventional editorial mark for an omission.
+                // The skipped lines, as "(...)" � the conventional editorial mark for an omission.
                 // Smaller and a dim grey, and its row kept compact so the marker follows the
                 // preceding lyric closely; the regular gap on the next lyric line provides the
                 // separation below it.
@@ -284,7 +284,7 @@ enum LyricsShareCard {
     /// Not a plain word-wrap: Japanese, Chinese and Korean lyrics carry no spaces at all, and a
     /// wrapper that only split on spaces would hand the whole verse to the drawing call and let it
     /// run off the card. The last character that fits is found first, and only then is the break
-    /// walked back to a space — so scripts that keep their words apart lose nothing, and scripts
+    /// walked back to a space � so scripts that keep their words apart lose nothing, and scripts
     /// that don't still get several lines.
     static func wrapped(_ text: String, font: UIFont, tracking: CGFloat, width: CGFloat) -> [String] {
         let source = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -300,7 +300,7 @@ enum LyricsShareCard {
                 break
             }
             // Walk back to the last space inside the fit, but only when something still has to
-            // follow it — otherwise the fit is the whole string and cutting at the space would drop
+            // follow it � otherwise the fit is the whole string and cutting at the space would drop
             // the final word.
             var space = -1
             var index = min(fit - 1, characters.count - 1)

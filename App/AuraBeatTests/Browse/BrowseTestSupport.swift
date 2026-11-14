@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 import InnerTube
 import SwiftUI
@@ -178,7 +178,7 @@ final class ScriptedCatalog: BrowseCatalog, @unchecked Sendable {
 }
 
 func shelf(_ title: String, _ ids: [String], subtitle: String = "") -> HomeShelf {
-    HomeShelf(title: title, items: ids.map { ShelfItem(title: "Song \($0)", subtitle: "Song • Artist \($0)", thumbnailUrl: nil, videoId: $0, browseId: nil) }, subtitle: subtitle)
+    HomeShelf(title: title, items: ids.map { ShelfItem(title: "Song \($0)", subtitle: "Song � Artist \($0)", thumbnailUrl: nil, videoId: $0, browseId: nil) }, subtitle: subtitle)
 }
 
 func track(_ id: String) -> SearchResult {
@@ -190,7 +190,7 @@ func track(_ id: String) -> SearchResult {
 func makeBrowseTestApp(repositoryRoutes: [InnerTubeStub.Route] = InnerTubeStub.standardRoutes()) -> AppModel {
     InnerTubeStub.install(repositoryRoutes)
     let client = InnerTubeClient(session: InnerTubeStub.session(), language: { "en" }, retryBaseDelay: .milliseconds(1))
-    let suite = "bitchord.browse.tests.\(UUID().uuidString)"
+    let suite = "AuraBeat.browse.tests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     defaults.removePersistentDomain(forName: suite)
     return AppModel(

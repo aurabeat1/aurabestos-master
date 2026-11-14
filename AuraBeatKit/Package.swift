@@ -1,11 +1,11 @@
-﻿// swift-tools-version: 5.10
+// swift-tools-version: 5.10
 import PackageDescription
 
-// Every non-UI piece of the BitChord iOS port lives here, one module per
+// Every non-UI piece of the AuraBeat iOS port lives here, one module per
 // subsystem of the Android app, so each can be built and tested on its own
 // (`swift test` on the Mac host, or through the app scheme on the simulator).
 //
-// Module → Android source it ports (paths under app/src/main/java/com/music/bitchord/):
+// Module ? Android source it ports (paths under app/src/main/java/com/music/AuraBeat/):
 //   AuraBeatCore      data/model, data/settings, data/Http.kt, data/TrackLog.kt, data/LikeState.kt
 //   InnerTube         data/innertube (API + parser), data/YtMusicRepository.kt, auth/*
 //   StreamResolution  data/innertube/{StreamResolver,PlayerClient,InnerTubeXResolver,potoken/*}

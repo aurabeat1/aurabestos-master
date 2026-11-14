@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 import Observation
 
 /// A parsed party invite: the code, plus the server it names when it names one.
@@ -18,15 +18,15 @@ public struct ParsedPartyInvite: Hashable, Sendable {
 /// Two shapes, matching Android byte-for-byte so an invite made on one platform opens
 /// on the other:
 /// 1. `aurabeat://party/<CODE>?server=<SERVER>`
-/// 2. `https://bitchord.kushagrasingh.in/invite/<CODE>?server=<SERVER>`
+/// 2. `https://AuraBeat.kushagrasingh.in/invite/<CODE>?server=<SERVER>`
 /// (Ports `JamInviteLink` in `data/listentogether/JamInviteLink.kt`. The Android
-/// `consume(Intent)` entry point is `PartyInviteInbox/consume(url:)` here â€” iOS delivers
+/// `consume(Intent)` entry point is `PartyInviteInbox/consume(url:)` here — iOS delivers
 /// deep links as `URL`, not intents.)
 public enum JamInviteLink {
-    public static let origin = "https://bitchord.kushagrasingh.in"
+    public static let origin = "https://AuraBeat.kushagrasingh.in"
 
-    private static let host = "bitchord.kushagrasingh.in"
-    private static let customScheme = "bitchord"
+    private static let host = "AuraBeat.kushagrasingh.in"
+    private static let customScheme = "AuraBeat"
     private static let customHost = "party"
 
     /// Returns the normalized party code only for the public invite URL shape.
@@ -50,7 +50,7 @@ public enum JamInviteLink {
             return ParsedPartyInvite(code: code, serverUrl: server)
         }
 
-        // 2. Official web domain: https://bitchord.kushagrasingh.in/invite/<CODE>
+        // 2. Official web domain: https://AuraBeat.kushagrasingh.in/invite/<CODE>
         // Matched entire against the raw string, like the Kotlin regex: Foundation's
         // `URL.path` normalizes a trailing slash away, so the raw path is what decides
         // whether "/invite/ABC123/" or "/invite/ABC123/extra" is an invite (it is not).
@@ -131,7 +131,7 @@ private extension String {
 ///
 /// The Android original is a `StateFlow` fed from `MainActivity`; here the app calls
 /// `consume(url:)` from its `onOpenURL` handler and the Listen Together screen observes
-/// `pending`. (PORTING.md Â§4: a `aurabeat://` scheme plus Universal Links replace intent
+/// `pending`. (PORTING.md §4: a `aurabeat://` scheme plus Universal Links replace intent
 /// filters; see also open question Q13.)
 @MainActor
 @Observable

@@ -2,16 +2,16 @@
 
 <br/>
 
-<img src=".github/assets/icon.png" alt="BitChord app icon" width="160" />
+<img src=".github/assets/icon.png" alt="AuraBeat app icon" width="160" />
 
 # AuraBeat for iOS
 
-### A YouTube Music client for iPhone and iPad, ported from BitChord for Android
+### A YouTube Music client for iPhone and iPad, ported from AuraBeat for Android
 
 <br/>
 
-[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fbitchord.hero154.com%2Fsource.json&query=%24.apps%5B0%5D.versions%5B0%5D.version&label=version&style=for-the-badge&labelColor=0d1117&color=e5404f)](#install)
-[![License](https://img.shields.io/github/license/maanya145/BitChord-iOS?style=for-the-badge&labelColor=0d1117)](LICENSE)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2FAuraBeat.hero154.com%2Fsource.json&query=%24.apps%5B0%5D.versions%5B0%5D.version&label=version&style=for-the-badge&labelColor=0d1117&color=e5404f)](#install)
+[![License](https://img.shields.io/github/license/maanya145/AuraBeat-iOS?style=for-the-badge&labelColor=0d1117)](LICENSE)
 [![Platform](https://img.shields.io/badge/iOS-17%2B-0d1117?style=for-the-badge)](#requirements)
 
 <br/>
@@ -27,7 +27,7 @@
 
 ## What this is
 
-This repository holds the iOS port of [BitChord](https://github.com/kushagrasinghx/BitChord), the open-source YouTube Music client for Android by [Kushagra Singh](https://github.com/kushagrasinghx). It is a native SwiftUI app for iPhone and iPad that follows the Android app screen for screen, currently tracking BitChord for Android 1.8.
+This repository holds the iOS port of [AuraBeat](https://github.com/kushagrasinghx/AuraBeat), the open-source YouTube Music client for Android by [Kushagra Singh](https://github.com/kushagrasinghx). It is a native SwiftUI app for iPhone and iPad that follows the Android app screen for screen, currently tracking AuraBeat for Android 1.8.
 
 Where iOS cannot do what Android does, the port uses the closest iOS equivalent or leaves the feature out. The [porting notes](docs/PORTING.md) list each feature, the Android source it comes from, and the tests that cover it. The Android app remains the upstream project. Bugs in the iOS app belong here; bugs in the Android app belong [upstream](https://github.com/kushagrasinghx/AuraBeat/issues).
 
@@ -87,7 +87,7 @@ Where iOS cannot do what Android does, the port uses the closest iOS equivalent 
 ## Requirements
 
 - iPhone or iPad running iOS 17 or later.
-- A sideloading tool such as AltStore or SideStore. BitChord is not on the App Store.
+- A sideloading tool such as AltStore or SideStore. AuraBeat is not on the App Store.
 
 ## Install
 
@@ -97,10 +97,10 @@ AuraBeat is distributed as an IPA through a sideloading source.
 2. Add this source:
 
    ```
-   https://bitchord.hero154.com/source.json
+   https://AuraBeat.hero154.com/source.json
    ```
 
-3. Install BitChord from the source.
+3. Install AuraBeat from the source.
 
 To update, install the new version over the old one. Downloads, library and settings carry over.
 
@@ -114,8 +114,8 @@ To update, install the new version over the old one. Downloads, library and sett
 ### Open the project
 
 ```sh
-git clone https://github.com/maanya145/BitChord-iOS.git bitchord-ios
-cd bitchord-ios
+git clone https://github.com/maanya145/AuraBeat-iOS.git AuraBeat-ios
+cd AuraBeat-ios
 open AuraBeat.xcworkspace
 ```
 
@@ -154,7 +154,7 @@ scripts/kit-test.sh                      # AuraBeatKit tests on the Mac, no simu
 scripts/kit-test.sh --filter LyricsTests # one module's tests
 scripts/kit-build-ios.sh                 # compile AuraBeatKit for the iOS Simulator
 scripts/app-build.sh                     # compile the app, extensions and test bundles
-scripts/sim-test.sh                      # run the BitChord test plan on the "iPhone 16" simulator
+scripts/sim-test.sh                      # run the AuraBeat test plan on the "iPhone 16" simulator
 scripts/make-ipa.sh                      # build an unsigned Release IPA in build/
 scripts/verify-ipa.sh build/<file>.ipa   # check an IPA's signature and app-group entitlements
 ```
@@ -205,7 +205,7 @@ scripts/                  build, test and packaging scripts
 docs/PORTING.md           feature checklist and porting decisions
 ```
 
-The top of `AuraBeatKit/Package.swift` lists the Android source each module ports. Android paths in code comments are relative to `app/src/main/java/com/music/bitchord/` in the [upstream repository](https://github.com/kushagrasinghx/BitChord).
+The top of `AuraBeatKit/Package.swift` lists the Android source each module ports. Android paths in code comments are relative to `app/src/main/java/com/music/AuraBeat/` in the [upstream repository](https://github.com/kushagrasinghx/AuraBeat).
 
 ## Contributing
 
@@ -213,11 +213,11 @@ Contributions are welcome. Read the [contributing guide](CONTRIBUTING.md) and th
 
 ## Credits
 
-### BitChord for Android
+### AuraBeat for Android
 
-This app is a port of [BitChord](https://github.com/kushagrasinghx/BitChord) by [Kushagra Singh](https://github.com/kushagrasinghx), licensed under GPL-3.0. The design, the features and most of the behaviour come from that project, and the Android source is the reference for every module here. If you like the app, support the [upstream project](https://github.com/kushagrasinghx/BitChord).
+This app is a port of [AuraBeat](https://github.com/kushagrasinghx/AuraBeat) by [Kushagra Singh](https://github.com/kushagrasinghx), licensed under GPL-3.0. The design, the features and most of the behaviour come from that project, and the Android source is the reference for every module here. If you like the app, support the [upstream project](https://github.com/kushagrasinghx/AuraBeat).
 
-Thanks also to the [contributors to BitChord for Android](https://github.com/kushagrasinghx/AuraBeat/graphs/contributors).
+Thanks also to the [contributors to AuraBeat for Android](https://github.com/kushagrasinghx/AuraBeat/graphs/contributors).
 
 ### Credited by the Android project
 
@@ -229,13 +229,13 @@ Thanks also to the [contributors to BitChord for Android](https://github.com/kus
 
 - [AMSMB2](https://github.com/amosavian/AMSMB2), which wraps libsmb2 (LGPL-2.1), for SMB shares.
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime-swift-package-manager) (MIT) to run the Automix models.
-- [Orchard](https://github.com/SFG5453/Orchard) by SFG545. The Automix analyzer and several Automix files are ported from Orchard through BitChord for Android and stay under AGPL-3.0.
+- [Orchard](https://github.com/SFG5453/Orchard) by SFG545. The Automix analyzer and several Automix files are ported from Orchard through AuraBeat for Android and stay under AGPL-3.0.
 - The Beat This! beat model by CPJKU and the Open-Unmix vocals model by Inria and SigSep.
 - Stream resolution follows NewPipe Extractor, InnerTubeX and zemer-cipher; the Discord integration ports Kizzy; the artwork colours port AndroidX Palette and ColorUtils.
 
 ### Services
 
-Lyrics come from LRCLIB, Musixmatch, Genius, KuGou, PaxSenix, BetterLyrics, BiniLyrics, LyricsPlus, SimpMusic, Unison, Megalobiz and YouTube Music. Animated covers come from Apple Music, Tidal, Spotify and a community canvas index. Listen Together uses the BitChord Listen Together backend from the Android project. Thanks to the people who run these services.
+Lyrics come from LRCLIB, Musixmatch, Genius, KuGou, PaxSenix, BetterLyrics, BiniLyrics, LyricsPlus, SimpMusic, Unison, Megalobiz and YouTube Music. Animated covers come from Apple Music, Tidal, Spotify and a community canvas index. Listen Together uses the AuraBeat Listen Together backend from the Android project. Thanks to the people who run these services.
 
 ## Disclaimer and legal notice
 
@@ -244,8 +244,8 @@ AuraBeat for iOS is an independent, community-driven third-party audio player an
 - **No media hosting.** AuraBeat does not host, upload or store copyrighted music. It plays files you import, files on your own network shares, and streams from public or user-authenticated APIs.
 - **Fair use and API usage.** This software is made for personal research, education and fair use. You are responsible for making sure your use complies with your local copyright laws and the YouTube Terms of Service.
 - **No guarantee of service.** AuraBeat does not guarantee that any third-party platform will keep working with it.
-- **Copyleft.** BitChord is free software under GPL-3.0. Anyone may sell or redistribute copies, but every distribution must come with the corresponding source under the same license.
+- **Copyleft.** AuraBeat is free software under GPL-3.0. Anyone may sell or redistribute copies, but every distribution must come with the corresponding source under the same license.
 
 ## License
 
-AuraBeat for iOS is licensed under the [GNU General Public License v3.0](LICENSE). It is a port of BitChord for Android, which is GPL-3.0, so the port carries the same license. The files ported from Orchard remain under the [GNU Affero General Public License v3.0](LICENSES/AGPL-3.0.txt), as their headers state. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full list.
+AuraBeat for iOS is licensed under the [GNU General Public License v3.0](LICENSE). It is a port of AuraBeat for Android, which is GPL-3.0, so the port carries the same license. The files ported from Orchard remain under the [GNU Affero General Public License v3.0](LICENSES/AGPL-3.0.txt), as their headers state. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full list.

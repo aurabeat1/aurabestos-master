@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports playback/LastPlayed.kt onto Core's JSONFileStore.
@@ -25,7 +25,7 @@ public struct LastPlayedSnapshot: Hashable, Sendable {
 /// kept, whatever the size of the live queue.
 ///
 /// Writes mirror SharedPreferences' `apply`/`commit`: the ordinary saves are encoded on the caller
-/// and written in order on a background queue; the `…Immediately` ones return once the data is on
+/// and written in order on a background queue; the `�Immediately` ones return once the data is on
 /// disk. Reads wait for pending writes, so a load always sees the last save.
 ///
 /// The write queue belongs to the directory, not to the instance: every store opened on the same
@@ -65,7 +65,7 @@ public final class LastPlayedStore: @unchecked Sendable {
         }
     }
 
-    /// The store the app uses: `Application Support/BitChord/Playback`.
+    /// The store the app uses: `Application Support/AuraBeat/Playback`.
     public static func standard() -> LastPlayedStore {
         LastPlayedStore(store: .applicationSupport("Playback"))
     }

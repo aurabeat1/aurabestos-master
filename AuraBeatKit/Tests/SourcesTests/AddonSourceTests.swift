@@ -1,10 +1,10 @@
-ï»¿import XCTest
+import XCTest
 import AuraBeatCore
 import AuraBeatTestSupport
 @testable import Sources
 
 /// A tiny addon server over `URLProtocolStub`: per-path answers set by each test, 404 for anything
-/// else, and every request recorded â€” the same shape as Android's MockWebServer dispatcher.
+/// else, and every request recorded — the same shape as Android's MockWebServer dispatcher.
 final class FakeAddonServer: @unchecked Sendable {
     static let base = "https://addon.test"
     let stub = URLProtocolStub()
@@ -44,7 +44,7 @@ final class FakeAddonServer: @unchecked Sendable {
     }
 }
 
-/// The addon protocol end to end: what BitChord puts on the wire and what it does with what comes
+/// The addon protocol end to end: what AuraBeat puts on the wire and what it does with what comes
 /// back. Ported from Android's AddonSourceTest (which ran a real MockWebServer); every payload in
 /// the "real addon" section is the verbatim capture from a live multi-backend addon (Sept 2026).
 /// iOS-specific: DASH answers are converted (see `DashToHLSTests` for the conversion itself).
@@ -128,7 +128,7 @@ final class AddonSourceTests: XCTestCase {
         server.route("/manifest.json", manifest())
         _ = await source().health()
         let agent = server.requests(to: "/manifest.json").first?.value(forHTTPHeaderField: "User-Agent")
-        XCTAssertEqual(agent, "BitChord/v1.8")
+        XCTAssertEqual(agent, "AuraBeat/v1.8")
     }
 
     /// Rejected, not unreachable: retrying will never change it.
@@ -148,7 +148,7 @@ final class AddonSourceTests: XCTestCase {
     func testAnAddonWithNoManifestIsHealthyWhenItsSearchEndpointAnswers() async {
         server.route("/search", .json(#"{"tracks":[{"id":"t1","title":"S","artist":"A"}]}"#))
         let health = await source().health()
-        XCTAssertEqual(health, .ok(detail: "No manifest Â· search works"))
+        XCTAssertEqual(health, .ok(detail: "No manifest · search works"))
     }
 
     func testAURLThatAnswersWithSomethingOtherThanAManifestIsRejected() async {
@@ -294,8 +294,8 @@ final class AddonSourceTests: XCTestCase {
     func testTheQueryIsEncodedSoPunctuationSurvives() async throws {
         server.route("/manifest.json", manifest())
         server.route("/search", .json(#"{"tracks":[]}"#))
-        _ = try await source().search("Rock & Roll + SÃ£o Paulo", limit: 5)
-        XCTAssertEqual(server.query("q", of: "/search"), "Rock & Roll + SÃ£o Paulo")
+        _ = try await source().search("Rock & Roll + São Paulo", limit: 5)
+        XCTAssertEqual(server.query("q", of: "/search"), "Rock & Roll + São Paulo")
     }
 
     // MARK: Immersive audio
@@ -362,7 +362,7 @@ final class AddonSourceTests: XCTestCase {
             let atmos = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "atmos" }?.value
             if atmos == "auto" {
                 return .json("""
-                {"url":"https://cdn.example.com/dash/tidal-atmos","format":"dash","quality":"Tidal Â· Dolby Atmos",
+                {"url":"https://cdn.example.com/dash/tidal-atmos","format":"dash","quality":"Tidal · Dolby Atmos",
                  "streamQuality":"[Tidal] DOLBY_ATMOS","codec":"eac3_joc","container":"mp4",
                  "manifest":"dash","sampleRate":48000,"atmos":true,"encrypted":false}
                 """)
@@ -378,8 +378,8 @@ final class AddonSourceTests: XCTestCase {
         XCTAssertTrue(stream.format.isDolbyAtmos)
         XCTAssertEqual(stream.format.summary, "Dolby Atmos")
         XCTAssertEqual(stream.format.isLossless, false)
-        // DASH â†’ an HLS playlist over the E-AC-3 representation, served by SourcePlaylistLoader.
-        XCTAssertEqual(stream.url.scheme, "bitchord-hls")
+        // DASH ? an HLS playlist over the E-AC-3 representation, served by SourcePlaylistLoader.
+        XCTAssertEqual(stream.url.scheme, "AuraBeat-hls")
         XCTAssertTrue(stream.isHLS)
         let playlist = try XCTUnwrap(SourceManifestFiles(directory: manifestDirectory).playlistText(for: stream.url))
         XCTAssertTrue(playlist.contains("https://cdn.example.com/tidal/527739156/eac3/init.mp4"), playlist)
@@ -608,13 +608,13 @@ final class AddonSourceTests: XCTestCase {
 
     // MARK: Against what a real addon actually sends
 
-    /// A Hi-Res FLAC over DASH whose only statement that it is a manifest is `format: "dash"` â€” no
+    /// A Hi-Res FLAC over DASH whose only statement that it is a manifest is `format: "dash"` — no
     /// `manifest`, no codec, no `.mpd`. On iOS the MPD is fetched and becomes a local HLS playlist.
     func testARealTidalHiResAnswerIsConvertedFromDashToHLS() async throws {
         let url = "https://im-fa.manifest.tidal.com/1/manifests/Egk0MTc1OTQ2NzEYAigBMAJY3onUY2CHaGoIUExBWUJBQ0s"
         server.route("/manifest.json", manifest())
         server.route("/stream/t1", .json("""
-        {"url":"\(url)","format":"dash","quality":"Tidal Â· Hi-Res FLAC (DASH)",
+        {"url":"\(url)","format":"dash","quality":"Tidal · Hi-Res FLAC (DASH)",
          "streamQuality":"[Tidal] HI_RES_LOSSLESS","provider":"Tidal","expiresAt":1788633325}
         """))
         server.route("im-fa.manifest.tidal.com/1/manifests/Egk0MTc1OTQ2NzEYAigBMAJY3onUY2CHaGoIUExBWUJBQ0s",
@@ -645,7 +645,7 @@ final class AddonSourceTests: XCTestCase {
 
     func testA200CarryingAnErrorAndNoURLIsAMiss() async throws {
         server.route("/manifest.json", manifest())
-        server.route("/stream/t1", .json(#"{"error":"Deezer ARL required â€” set it in the setup page"}"#))
+        server.route("/stream/t1", .json(#"{"error":"Deezer ARL required — set it in the setup page"}"#))
         let stream = try await source().stream(trackId: "t1", tier: .lossless)
         XCTAssertNil(stream)
     }
@@ -691,7 +691,7 @@ final class AddonSourceTests: XCTestCase {
         let registry = SourceRegistry(store: nil, environment: environment())
         let tested = await registry.check(FakeAddonServer.base + "/manifest.json", save: false)
         XCTAssertTrue(tested.isGood)
-        XCTAssertEqual(tested.message, "Connected Â· Addon Â· Test Addon v2.1.0")
+        XCTAssertEqual(tested.message, "Connected · Addon · Test Addon v2.1.0")
         XCTAssertFalse(registry.configs.contains { $0.kind == .addon })
 
         let saved = await registry.check(FakeAddonServer.base, save: true)

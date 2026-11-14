@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import AuraBeatTestSupport
 import Foundation
 import XCTest
@@ -50,7 +50,7 @@ final class DiscordGatewayPayloadTests: XCTestCase {
         let presence = DiscordPresence(
             activities: [
                 DiscordActivity(
-                    name: "BitChord",
+                    name: "AuraBeat",
                     state: "Anitta",
                     details: "Envolver",
                     type: DiscordActivityType.listening.rawValue,
@@ -129,8 +129,8 @@ final class DiscordPresenceBuildingTests: XCTestCase {
         let built = await presence()
         let activity = try XCTUnwrap(built.activities?.first ?? nil)
         let stamps = try XCTUnwrap(activity.timestamps)
-        // now=1_700_000_000_000 ms, position 64 s → start 64 s earlier;
-        // remaining 127 s → end 127 s later.
+        // now=1_700_000_000_000 ms, position 64 s ? start 64 s earlier;
+        // remaining 127 s ? end 127 s later.
         XCTAssertEqual(stamps.start, 1_700_000_000_000 - 64_000)
         XCTAssertEqual(stamps.end, 1_700_000_000_000 + 127_000)
         XCTAssertEqual(activity.details, "Envolver")
@@ -148,9 +148,9 @@ final class DiscordPresenceBuildingTests: XCTestCase {
     }
 
     func testButtonsResolveVariablesAndCarryURLs() async throws {
-        let built = await presence(options: DiscordPresenceOptions(button1Text: "♥ {song_name}"))
+        let built = await presence(options: DiscordPresenceOptions(button1Text: "? {song_name}"))
         let activity = try XCTUnwrap(built.activities?.first ?? nil)
-        XCTAssertEqual(activity.buttons, ["♥ Envolver", "Visit BitChord"])
+        XCTAssertEqual(activity.buttons, ["? Envolver", "Visit AuraBeat"])
         XCTAssertEqual(
             activity.metadata?.buttonUrls,
             ["https://music.youtube.com/watch?v=abc123", DiscordPresenceClient.projectURL]
@@ -181,10 +181,10 @@ final class DiscordPresenceBuildingTests: XCTestCase {
     }
 
     func testAudioQualityRidesAsLargeText() async throws {
-        let options = DiscordPresenceOptions(audioQuality: "Hi-Res Lossless · FLAC")
+        let options = DiscordPresenceOptions(audioQuality: "Hi-Res Lossless � FLAC")
         let built = await presence(options: options)
         let activity = try XCTUnwrap(built.activities?.first ?? nil)
-        XCTAssertEqual(activity.assets?.largeText, "Hi-Res Lossless · FLAC")
+        XCTAssertEqual(activity.assets?.largeText, "Hi-Res Lossless � FLAC")
     }
 }
 

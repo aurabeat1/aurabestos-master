@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import InnerTube
 import ListenTogether
 import Observation
@@ -121,7 +121,7 @@ func makeSocialApp() -> AppModel {
     launch.restoresQueue = false
     launch.integratesWithSystem = false
     launch.isUITest = true
-    let suite = "bitchord.social.tests.\(UUID().uuidString)"
+    let suite = "AuraBeat.social.tests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     let settings = AppSettings(defaults: defaults, credentials: InMemoryCredentialStore())
     return AppModel(settings: settings, likeState: LikeState(),
@@ -166,7 +166,7 @@ func assertSocialRendered<V: View>(_ host: UIHostingController<V>, file: StaticS
 
 /// Writes what `host` drew to `$UI_SNAPSHOT_DIR/<name>.png` when that is set, so a UI change
 /// can be looked at as images after a test run.
-/// Locally, pass `TEST_RUNNER_UI_SNAPSHOT_DIR=…` to xcodebuild. Does nothing when unset.
+/// Locally, pass `TEST_RUNNER_UI_SNAPSHOT_DIR=�` to xcodebuild. Does nothing when unset.
 @MainActor
 func uiSnapshot<V: View>(_ host: UIHostingController<V>, _ name: String) {
     guard let dir = ProcessInfo.processInfo.environment["UI_SNAPSHOT_DIR"], !dir.isEmpty else { return }

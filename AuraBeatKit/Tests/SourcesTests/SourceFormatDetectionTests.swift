@@ -1,4 +1,4 @@
-ï»¿import XCTest
+import XCTest
 import AuraBeatCore
 import AuraBeatTestSupport
 @testable import Sources
@@ -19,7 +19,7 @@ final class SourceFormatDetectionTests: XCTestCase {
     /// Captured from a live addon.
     func testARealAddonManifestIsRecognisedAndItsNameRead() {
         let body = """
-        {"id":"com.unified.music.quality","name":"Unified Â· Quality First","version":"1.0.0",
+        {"id":"com.unified.music.quality","name":"Unified · Quality First","version":"1.0.0",
          "description":"Tidal + Qobuz + YouTube Music + JioSaavn in one addon.",
          "icon":"https://unified-addon.netlify.app/icon.png",
          "resources":["search","stream","catalog"],
@@ -28,7 +28,7 @@ final class SourceFormatDetectionTests: XCTestCase {
         guard case .addon(let manifest, let baseUrl) = SourceFormats.detect(body, url: "https://host/tok/quality/manifest.json") else {
             return XCTFail("expected an addon")
         }
-        XCTAssertEqual(manifest.displayName, "Unified Â· Quality First")
+        XCTAssertEqual(manifest.displayName, "Unified · Quality First")
         // The manifest filename comes off; the token-bearing path does not.
         XCTAssertEqual(baseUrl, "https://host/tok/quality")
     }
@@ -92,7 +92,7 @@ final class SourceFormatDetectionTests: XCTestCase {
         """
         let text = reason(SourceFormats.detect(body, url: "https://host/registry.json"))
         XCTAssertTrue(text.contains("extensions"), text)
-        XCTAssertTrue(text.contains("not a format BitChord reads"), text)
+        XCTAssertTrue(text.contains("not a format AuraBeat reads"), text)
     }
 
     func testAnObjectWithNothingInItListsWhatItDidHold() {

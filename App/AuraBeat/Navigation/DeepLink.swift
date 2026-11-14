@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 import InnerTube
 import ListenTogether
@@ -20,7 +20,7 @@ enum DeepLink: Hashable {
     case player
     /// Join a Listen Together party.
     case party(code: String, server: String?)
-    /// A screen of the app itself (`aurabeat://settings`, `aurabeat://downloads`, â€¦).
+    /// A screen of the app itself (`aurabeat://settings`, `aurabeat://downloads`, …).
     case route(AppRoute)
 
     /// Reads a URL from `onOpenURL`, a Universal Link or the Share Extension. Nil for a link the
@@ -30,13 +30,13 @@ enum DeepLink: Hashable {
         if let invite = JamInviteLink.parseInvite(url.absoluteString) {
             return .party(code: invite.code, server: invite.serverUrl)
         }
-        if url.scheme?.lowercased() == "bitchord" {
+        if url.scheme?.lowercased() == "AuraBeat" {
             return parseAppScheme(url)
         }
         return MusicLink.parse(url).map(DeepLink.init(request:))
     }
 
-    /// A link in shared text ("Listen to X on YouTube Music: https://â€¦").
+    /// A link in shared text ("Listen to X on YouTube Music: https://…").
     static func parse(sharedText: String) -> DeepLink? {
         if let invite = JamInviteLink.parseInvite(sharedText.trimmingCharacters(in: .whitespacesAndNewlines)) {
             return .party(code: invite.code, server: invite.serverUrl)
@@ -55,7 +55,7 @@ enum DeepLink: Hashable {
     }
 
     /// `aurabeat://` links the app writes itself: the widget, the Share Extension handing a link
-    /// over (`aurabeat://open?url=â€¦`), shortcuts to screens.
+    /// over (`aurabeat://open?url=…`), shortcuts to screens.
     private static func parseAppScheme(_ url: URL) -> DeepLink? {
         let host = url.host(percentEncoded: false)?.lowercased() ?? ""
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -65,7 +65,7 @@ enum DeepLink: Hashable {
         let path = url.path(percentEncoded: false).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         switch host {
         case "open":
-            if let raw = query("url"), let inner = URL(string: raw), inner.scheme?.lowercased() != "bitchord" { return parse(inner) }
+            if let raw = query("url"), let inner = URL(string: raw), inner.scheme?.lowercased() != "AuraBeat" { return parse(inner) }
             if let text = query("text") { return parse(sharedText: text) }
             return nil
         case "watch", "track", "play":

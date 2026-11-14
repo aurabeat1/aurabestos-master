@@ -1,4 +1,4 @@
-﻿import XCTest
+import XCTest
 import AuraBeatTestSupport
 @testable import AuraBeatCore
 
@@ -46,7 +46,7 @@ final class DiagnosticLogTests: XCTestCase {
         let log = try makeLog()
         log.record(.debug, category: "C", track: nil, message: String(repeating: "x", count: 2_500))
         log.waitUntilWritten()
-        XCTAssertTrue(text(log.fileURL).hasSuffix(String(repeating: "x", count: 2_000) + "…(500 more)\n"))
+        XCTAssertTrue(text(log.fileURL).hasSuffix(String(repeating: "x", count: 2_000) + "�(500 more)\n"))
     }
 
     func testPastTheCapTheFileMovesAsideAndReplacesTheOlderOne() throws {
@@ -131,7 +131,7 @@ final class DiagnosticLogTests: XCTestCase {
 
     func testTheOpeningLineNamesTheBuildTheDeviceAndTheTimeZone() {
         let header = DiagnosticLog.launchHeader()
-        XCTAssertTrue(header.contains("BitChord"))
+        XCTAssertTrue(header.contains("AuraBeat"))
         XCTAssertTrue(header.contains(TimeZone.current.identifier))
         XCTAssertTrue(header.contains(ProcessInfo.processInfo.operatingSystemVersionString))
     }

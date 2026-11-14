@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import AuraBeatTestSupport
 import Foundation
 import XCTest
@@ -32,7 +32,7 @@ final class ListenBrainzPayloadTests: XCTestCase {
         let info = try XCTUnwrap(meta["additional_info"] as? [String: Any])
         XCTAssertEqual(info["position_ms"] as? Int, 64_000)
         XCTAssertEqual(info["duration_ms"] as? Int, 227_000)
-        XCTAssertEqual(info["submission_client"] as? String, "BitChord")
+        XCTAssertEqual(info["submission_client"] as? String, "AuraBeat")
     }
 
     func testPlayingNowPrimaryArtistOnly() throws {

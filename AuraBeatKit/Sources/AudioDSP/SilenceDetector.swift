@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 
 /// How "skip silence" decides what counts as silence and how much of it to keep.
 ///
@@ -6,7 +6,7 @@
 /// passes to Media3's `SilenceSkippingAudioProcessor`: its stock retention
 /// ratio, maximum kept silence and threshold, with the minimum raised from
 /// Media3's 100 ms to a second. The stock threshold eats the breaths, rests and
-/// pre-chorus beats *inside* a song â€” the setting reads as "make the music
+/// pre-chorus beats *inside* a song — the setting reads as "make the music
 /// sound rushed" rather than "trim dead air". A second-long floor leaves musical
 /// pauses alone and still collapses the run-in and run-out of a track.
 public struct SilenceSkipConfiguration: Equatable, Sendable {
@@ -33,9 +33,9 @@ public struct SilenceSkipConfiguration: Equatable, Sendable {
         self.silenceThresholdLevel = silenceThresholdLevel
     }
 
-    /// BitChord's configuration (`MIN_SILENCE_US` = 1 s, Media3 defaults otherwise).
+    /// AuraBeat's configuration (`MIN_SILENCE_US` = 1 s, Media3 defaults otherwise).
     public static let auraBeat = SilenceSkipConfiguration()
-    public static var bitChord: SilenceSkipConfiguration { auraBeat }
+    public static var AuraBeat: SilenceSkipConfiguration { auraBeat }
 
     /// Media3's stock `SilenceSkippingAudioProcessor()`: a 100 ms minimum.
     public static let media3Default = SilenceSkipConfiguration(minimumSilenceDuration: 0.1)
@@ -63,7 +63,7 @@ public struct SilenceSpan: Equatable, Sendable {
     public let startFrame: Int64
 
     /// First frame after the silence (exclusive): where sound resumed, the end
-    /// of the stream, or â€” for an in-progress event â€” the frame just analysed.
+    /// of the stream, or — for an in-progress event — the frame just analysed.
     public let endFrame: Int64
 
     /// Silence kept before the cut: the fade-out padding plus what the retention ratio keeps.
@@ -151,11 +151,11 @@ public enum SilencePhase: Int, Sendable {
 /// cannot shorten the item's timeline, so on iOS this reports instead, and
 /// Playback moves the player:
 ///
-/// - **Ahead of time** â€” for audio that can be decoded before it plays (a
+/// - **Ahead of time** — for audio that can be decoded before it plays (a
 ///   download, a cached file), feed it through a detector (or `scan`) and seek
 ///   over each span's `skipRange` when playback reaches it. This matches
 ///   Android exactly: the same frames are heard.
-/// - **Live**, from the tap â€” watch `nextEvent()` / `phase`. On `.started` the
+/// - **Live**, from the tap — watch `nextEvent()` / `phase`. On `.started` the
 ///   silence is confirmed; on `.discarding` Android would be dropping
 ///   everything, so call `expectSeek(toFrame:)` and seek ahead (or advance to
 ///   the next item if this is the run-out); on `.ended` sound is back. Telling
@@ -263,10 +263,10 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
         // Half the minimum on each side of the cut, as Media3 splits its
         // "maybe silence" buffer. Media3 1.11 mixes frames and bytes twice:
         // it sizes that buffer in bytes from a count of frames (so for 16-bit
-        // stereo its floor is 250 ms, not the second BitChord asked for), and
+        // stereo its floor is 250 ms, not the second AuraBeat asked for), and
         // its keep-limit subtracts that byte length from a frame count (so a
         // long silence stops at about 1.6 s kept, not 2 s). The iOS port uses
-        // the durations BitChord configured â€” the Kotlin comment on
+        // the durations AuraBeat configured — the Kotlin comment on
         // MIN_SILENCE_US says a one-second floor is the point of the setting.
         // SilenceDetectionTests.testWhatAnAndroidPhoneActuallySkips measures the gap.
         let minimumFrames = Self.frames(for: configuration.minimumSilenceDuration, sampleRate: rate)
@@ -510,7 +510,7 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
         if phaseWord.load() != value { phaseWord.store(value) }
     }
 
-    /// Media3's `durationUsToFrames`: whole microseconds Ã— rate / 1e6, truncated.
+    /// Media3's `durationUsToFrames`: whole microseconds × rate / 1e6, truncated.
     static func frames(for duration: TimeInterval, sampleRate: Int) -> Int {
         let microseconds = Int64((duration * 1_000_000).rounded())
         return Int(microseconds * Int64(sampleRate) / 1_000_000)
@@ -519,7 +519,7 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
     // ---- Offline -----------------------------------------------------------
 
     /// Every span "skip silence" would shorten in a whole decoded stream of
-    /// interleaved Float32 samples â€” for audio decoded before it plays. Spans
+    /// interleaved Float32 samples — for audio decoded before it plays. Spans
     /// Media3 fades but keeps whole (a silence exactly the minimum long) have
     /// nothing to seek over and are left out.
     public static func scan(interleaved samples: UnsafeBufferPointer<Float>,

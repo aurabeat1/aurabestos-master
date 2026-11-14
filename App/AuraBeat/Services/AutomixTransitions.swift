@@ -1,4 +1,4 @@
-ï»¿import Automix
+import Automix
 import AuraBeatCore
 import Foundation
 import Observation
@@ -27,7 +27,7 @@ struct AutomixPairStatus: Hashable {
     var nextId: String
     var current: AutomixAnalysisState
     var next: AutomixAnalysisState
-    /// The planner's last verdict ("before-smart-duration", "smart-analysis-fallback", â€¦).
+    /// The planner's last verdict ("before-smart-duration", "smart-analysis-fallback", …).
     var reason: String
     var style: TransitionStyle
     var isRealMix: Bool
@@ -36,7 +36,7 @@ struct AutomixPairStatus: Hashable {
 /// Automix's planner behind Playback's ``TransitionPlanning``.
 ///
 /// Before analysis lands, or when the evidence supports nothing better, the planner answers with
-/// the plain equal-power fade of the fallback length â€” the crossfade stays the floor. A pair
+/// the plain equal-power fade of the fallback length — the crossfade stays the floor. A pair
 /// involving a video row never reaches here (the engine keeps those to the plain crossfade).
 @MainActor
 @Observable
@@ -108,7 +108,7 @@ final class AutomixTransitionPlanner: TransitionPlanning {
     ///
     /// The scrubber marker waits for the outgoing track's whole-track pass (a head-only result has
     /// no mix-out anchors, so the window would slide once it lands) but only for the incoming
-    /// track's head â€” its tempo and cue are exactly what a head pass measures.
+    /// track's head — its tempo and cue are exactly what a head pass measures.
     static func spec(for plan: TransitionPlan, currentState: AutomixAnalysisState, nextState: AutomixAnalysisState) -> TransitionSpec? {
         guard !plan.blocked, plan.fadeSeconds > 0 else { return nil }
         let markable = plan.markerVisible && currentState == .analysed && (nextState == .analysed || nextState == .refining)
@@ -148,14 +148,14 @@ final class AutomixTransitionPlanner: TransitionPlanning {
     // MARK: Identity
 
     /// The URI the analyzer reads a row by: a device file as itself; a source-backed row as a
-    /// `aurabeat://source?â€¦` URI carrying what the catalogue match needs (the analyzer resolves it
+    /// `aurabeat://source?…` URI carrying what the catalogue match needs (the analyzer resolves it
     /// to YouTube's copy, since analysis always reads YouTube's own rendition); anything else as
     /// YouTube's watch URI.
     static func analysisURI(for song: Song) -> URL {
         if let local = PlaybackSourceFactory.localFileURL(of: song) { return local }
         if SourceRegistry.parseTrackKey(song.videoId) != nil {
             var components = URLComponents()
-            components.scheme = "bitchord"
+            components.scheme = "AuraBeat"
             components.host = "source"
             components.queryItems = [
                 URLQueryItem(name: "id", value: song.videoId),

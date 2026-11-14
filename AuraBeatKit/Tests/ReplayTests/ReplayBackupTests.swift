@@ -1,4 +1,4 @@
-﻿import XCTest
+import XCTest
 import AuraBeatTestSupport
 import AuraBeatCore
 @testable import Replay
@@ -85,21 +85,21 @@ final class ReplayBackupTests: XCTestCase {
 
     func testRefusals() {
         XCTAssertThrowsError(try ReplayBackup.decode(Data("not json".utf8))) { error in
-            XCTAssertEqual(error as? ReplayBackupError, .notABitChordBackup)
+            XCTAssertEqual(error as? ReplayBackupError, .notAAuraBeatBackup)
         }
         XCTAssertThrowsError(try ReplayBackup.decode(Data("{}".utf8))) { error in
-            XCTAssertEqual(error as? ReplayBackupError, .notABitChordBackup)
+            XCTAssertEqual(error as? ReplayBackupError, .notAAuraBeatBackup)
         }
         XCTAssertThrowsError(try ReplayBackup.decode(Data(#"{"app":"otherapp"}"#.utf8))) { error in
             XCTAssertEqual(error as? ReplayBackupError, .foreignBackup(app: "otherapp"))
         }
-        XCTAssertThrowsError(try ReplayBackup.decode(Data(#"{"app":"bitchord","version":99,"versionName":"9.9","exportedAt":"now"}"#.utf8))) { error in
+        XCTAssertThrowsError(try ReplayBackup.decode(Data(#"{"app":"AuraBeat","version":99,"versionName":"9.9","exportedAt":"now"}"#.utf8))) { error in
             XCTAssertEqual(error as? ReplayBackupError, .newerSchema(version: 99))
         }
     }
 
     func testUnknownSettingTypesSurviveAsUnsupported() throws {
-        let data = Data(#"{"app":"bitchord","version":1,"versionName":"x","exportedAt":"y","settings":{"mystery":{"type":"double","value":"1.5"}}}"#.utf8)
+        let data = Data(#"{"app":"AuraBeat","version":1,"versionName":"x","exportedAt":"y","settings":{"mystery":{"type":"double","value":"1.5"}}}"#.utf8)
         let backup = try ReplayBackup.decode(data)
         XCTAssertEqual(backup.settings["mystery"], .unsupported(type: "double"))
     }
@@ -107,7 +107,7 @@ final class ReplayBackupTests: XCTestCase {
     func testSuggestedName() {
         XCTAssertEqual(
             ReplayBackup.suggestedName(on: replayUTCDate(2026, 8, 14), calendar: replayUTCCalendar()),
-            "bitchord-backup-2026-08-14.json"
+            "AuraBeat-backup-2026-08-14.json"
         )
     }
 }

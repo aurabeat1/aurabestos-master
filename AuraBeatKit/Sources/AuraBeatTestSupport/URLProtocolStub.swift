@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 import AuraBeatCore
 
 /// Canned HTTP responses for tests, without a network.
@@ -7,7 +7,7 @@ import AuraBeatCore
 /// let stub = URLProtocolStub()
 /// stub.register(host: "music.youtube.com", path: "/youtubei/v1/search", response: .json(fixtureText))
 /// let client = InnerTubeClient(session: stub.makeSession())
-/// â€¦ exercise the client â€¦
+/// … exercise the client …
 /// XCTAssertEqual(stub.requests.first?.httpMethod, "POST")
 /// ```
 ///
@@ -53,7 +53,7 @@ public final class URLProtocolStub: @unchecked Sendable {
             Response(statusCode: code)
         }
 
-        /// A transport failure (timeout, offline, â€¦).
+        /// A transport failure (timeout, offline, …).
         public static func failure(_ code: URLError.Code) -> Response {
             Response(error: URLError(code))
         }
@@ -67,7 +67,7 @@ public final class URLProtocolStub: @unchecked Sendable {
         let respond: Responder
     }
 
-    fileprivate static let routingHeader = "X-BitChord-URLProtocolStub"
+    fileprivate static let routingHeader = "X-AuraBeat-URLProtocolStub"
     private static let registryLock = NSLock()
     private static var registry: [String: WeakStub] = [:]
 

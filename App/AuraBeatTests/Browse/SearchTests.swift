@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import InnerTube
 import PlaybackQueue
 import SwiftUI
@@ -102,8 +102,8 @@ final class SearchTests: XCTestCase {
         }
         XCTAssertEqual(browseId, album.browseId)
         search.onQueryChange("")
-        XCTAssertNil(search.results, "back on the empty fieldâ€¦")
-        XCTAssertEqual(app.searchHistory.recent.first?.id, album.browseId, "â€¦the album leads the recent searches")
+        XCTAssertNil(search.results, "back on the empty field…")
+        XCTAssertEqual(app.searchHistory.recent.first?.id, album.browseId, "…the album leads the recent searches")
         XCTAssertEqual(app.searchHistory.recent.first?.entityType, .album)
 
         // Opening it again from the recents doesn't re-record it.
@@ -270,7 +270,7 @@ final class SearchTests: XCTestCase {
     }
 
     func testRecentSearchesKeepTwentyNewestFirstAndCanBeRemoved() {
-        let suite = "bitchord.browse.history.\(UUID().uuidString)"
+        let suite = "AuraBeat.browse.history.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         let history = SearchHistory(defaults: defaults)

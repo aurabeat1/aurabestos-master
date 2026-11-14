@@ -1,4 +1,4 @@
-﻿import CryptoKit
+import CryptoKit
 import Foundation
 
 /// The lyrics last found for each track, kept on disk so a track still has them with no
@@ -14,7 +14,7 @@ public final class LyricsDiskStore: Sendable {
         self.directory = directory
     }
 
-    /// `Application Support/BitChord/Lyrics`, kept out of device backups: everything in it can be
+    /// `Application Support/AuraBeat/Lyrics`, kept out of device backups: everything in it can be
     /// fetched again.
     public static var standard: LyricsDiskStore {
         LyricsDiskStore(directory: URL.applicationSupportDirectory.appending(path: "AuraBeat", directoryHint: .isDirectory)

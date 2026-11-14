@@ -1,4 +1,4 @@
-ï»¿import AVFoundation
+import AVFoundation
 import XCTest
 import AuraBeatCore
 import AuraBeatTestSupport
@@ -111,7 +111,7 @@ final class Mp4TaggerTests: XCTestCase {
     }
 
     /// iOS-specific: an existing `udta` is merged, not joined by a second one (AVFoundation reads
-    /// only the first), and its items this rewrite doesn't own â€” the gapless `iTunSMPB` â€” survive.
+    /// only the first), and its items this rewrite doesn't own — the gapless `iTunSMPB` — survive.
     func testAnExistingUdtaIsMergedAndItsOtherItemsKept() throws {
         let smpb = box("----", box("mean", [0, 0, 0, 0] + Array("com.apple.iTunes".utf8))
             + box("name", [0, 0, 0, 0] + Array("iTunSMPB".utf8))
@@ -217,7 +217,7 @@ final class FlacTaggerTests: XCTestCase {
         // Little-endian lengths, and no framing bit after the last field.
         let comment = blocks[2].1
         let vendorLength = le32(comment, 0)
-        XCTAssertEqual(String(decoding: comment[4..<(4 + vendorLength)], as: UTF8.self), "BitChord")
+        XCTAssertEqual(String(decoding: comment[4..<(4 + vendorLength)], as: UTF8.self), "AuraBeat")
         var at = 4 + vendorLength
         let count = le32(comment, at)
         at += 4
@@ -314,7 +314,7 @@ final class FlacTaggerTests: XCTestCase {
     }
 }
 
-/// The tagged files as AVFoundation reads them â€” what the player, the lock screen and a Files
+/// The tagged files as AVFoundation reads them — what the player, the lock screen and a Files
 /// import see. Also covers EmbeddedArtTest's MP4 `covr` and FLAC `PICTURE` cases for the files the
 /// taggers write.
 final class TagRoundTripTests: XCTestCase {

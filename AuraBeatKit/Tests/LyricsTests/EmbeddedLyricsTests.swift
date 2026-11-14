@@ -1,4 +1,4 @@
-ï»¿import XCTest
+import XCTest
 @testable import Lyrics
 
 /// The reader has to agree with what the download taggers write (ported from Android's
@@ -137,7 +137,7 @@ final class EmbeddedLyricsTests: XCTestCase {
         XCTAssertNil(EmbeddedLyrics.read(file))
     }
 
-    /// `ftyp`, then `audio` in an `mdat`, then `moov` â€” the tagger's `ftyp` is its first 12 bytes.
+    /// `ftyp`, then `audio` in an `mdat`, then `moov` — the tagger's `ftyp` is its first 12 bytes.
     private func moovAfterMdat(_ tagged: Data, audio: Data) -> Data {
         let size = UInt32(8 + audio.count)
         let header = Data([UInt8(size >> 24 & 0xFF), UInt8(size >> 16 & 0xFF), UInt8(size >> 8 & 0xFF), UInt8(size & 0xFF)])
@@ -159,13 +159,13 @@ final class EmbeddedLyricsTests: XCTestCase {
 /// The byte layouts Android's three download taggers write, just enough to test the reader.
 enum TestTagger {
 
-    // MARK: MP4 (Mp4Tagger): moov gains udta/meta/ilst with Â©nam Â©ART Â©lyr ---- covr
+    // MARK: MP4 (Mp4Tagger): moov gains udta/meta/ilst with ©nam ©ART ©lyr ---- covr
 
     static func mp4(lyrics: String?, wordLyrics: String? = nil, cover: Data? = nil) -> Data {
         var items = [Data]()
-        items.append(textItem("Â©nam", "t"))
-        items.append(textItem("Â©ART", "a"))
-        if let lyrics, !lyrics.isEmpty { items.append(textItem("Â©lyr", lyrics)) }
+        items.append(textItem("©nam", "t"))
+        items.append(textItem("©ART", "a"))
+        if let lyrics, !lyrics.isEmpty { items.append(textItem("©lyr", lyrics)) }
         if let wordLyrics, !wordLyrics.isEmpty {
             let mean = box("mean", Data(count: 4) + Data("com.music.aurabeat".utf8))
             let name = box("name", Data(count: 4) + Data(LRCFormat.wordLyricsField.utf8))
@@ -183,7 +183,7 @@ enum TestTagger {
     private static func box(_ type: String, _ payload: Data) -> Data {
         let size = UInt32(8 + payload.count)
         var out = Data([UInt8(size >> 24 & 0xFF), UInt8(size >> 16 & 0xFF), UInt8(size >> 8 & 0xFF), UInt8(size & 0xFF)])
-        // ISO-8859-1, so the Â© of the iTunes item names is the single byte 0xA9.
+        // ISO-8859-1, so the © of the iTunes item names is the single byte 0xA9.
         out.append(contentsOf: type.unicodeScalars.map { UInt8($0.value & 0xFF) })
         return out + payload
     }
@@ -206,7 +206,7 @@ enum TestTagger {
         if let wordLyrics { fields.append(LRCFormat.wordLyricsField + "=" + wordLyrics) }
         var comment = Data()
         func le(_ value: Int) { comment.append(contentsOf: [UInt8(value & 0xFF), UInt8(value >> 8 & 0xFF), UInt8(value >> 16 & 0xFF), UInt8(value >> 24 & 0xFF)]) }
-        let vendor = Data("BitChord".utf8)
+        let vendor = Data("AuraBeat".utf8)
         le(vendor.count)
         comment.append(vendor)
         le(fields.count)

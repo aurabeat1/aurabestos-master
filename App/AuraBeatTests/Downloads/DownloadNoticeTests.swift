@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Downloads
 import Foundation
 import InnerTube
@@ -53,7 +53,7 @@ final class FakeNetworkStatusProvider: NetworkStatusProviding, @unchecked Sendab
 final class DownloadNoticeTests: XCTestCase {
     /// A real app over a hand-driven connection, its engine shut down when the test ends.
     func makeModel(_ test: XCTestCase, network: FakeNetworkStatusProvider) -> AppModel {
-        let suite = "bitchord.notice.tests.\(UUID().uuidString)"
+        let suite = "AuraBeat.notice.tests.\(UUID().uuidString)"
         var launch = AppLaunchOptions()
         launch.restoresQueue = false
         launch.integratesWithSystem = false
@@ -77,7 +77,7 @@ final class DownloadNoticeTests: XCTestCase {
     }
 
     /// Wi-Fi only on (the default) and nothing but metered in hand: tapping Download holds the
-    /// download and says so â€” as a notice where the tap was, and as the held row's own label. A
+    /// download and says so — as a notice where the tap was, and as the held row's own label. A
     /// silent "Queued" ring that never moves is exactly the "downloads don't work" report.
     func testATapOnAMeteredConnectionHoldsAndSaysWhy() async throws {
         let network = FakeNetworkStatusProvider(.cellular)
@@ -127,7 +127,7 @@ final class DownloadNoticeTests: XCTestCase {
         XCTAssertTrue(model.downloads.isWaitingForWiFi)
     }
 
-    /// What each kind of tap turns into, in Android's words â€” driven through the same `make` the
+    /// What each kind of tap turns into, in Android's words — driven through the same `make` the
     /// wiring calls, so the table and the wiring cannot drift apart.
     func testTheNoticeFollowsTheTapAndTheOutcome() {
         // A hold speaks first, whatever the count.
@@ -148,7 +148,7 @@ final class DownloadNoticeTests: XCTestCase {
         XCTAssertNil(DownloadNotice.make(for: DownloadRequestOutcome(queued: 1), requested: 1))
         XCTAssertNil(DownloadNotice.make(for: DownloadRequestOutcome(alreadyQueued: 1), requested: 1))
         // A repeat tap onto a queue already held: nothing new was queued, but the hold is still
-        // what the tap means â€” not a phantom "Downloading N songs" over a queue that isn't moving.
+        // what the tap means — not a phantom "Downloading N songs" over a queue that isn't moving.
         XCTAssertEqual(DownloadNotice.make(for: DownloadRequestOutcome(alreadyQueued: 3), requested: 3,
                                            queueHoldingForWiFi: true),
                        DownloadNotice.Line(message: L10n.wifiOnlyDownloadRefusal, symbol: "wifi.slash"))

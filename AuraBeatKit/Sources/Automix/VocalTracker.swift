@@ -1,12 +1,12 @@
-﻿/*
+/*
  * Ported from Orchard (https://github.com/SFG5453/Orchard).
  *
  * Copyright (C) 2026 SFG545 (original Orchard implementation)
- * Copyright (C) 2026 Kushagra Singh (BitChord adaptation)
+ * Copyright (C) 2026 Kushagra Singh (AuraBeat adaptation)
  *
  * Orchard's original source is licensed under the GNU Affero General Public
  * License, version 3 or later. Per AGPLv3 section 13, this file is combined
- * here into BitChord -- a work licensed under the GNU General Public
+ * here into AuraBeat -- a work licensed under the GNU General Public
  * License, version 3 or later -- and remains itself governed by the AGPLv3
  * as part of that combination.
  *
@@ -22,14 +22,14 @@
 import Foundation
 import os
 
-/// Vocal-presence tracking with open-unmix's "vocals" target (Stöter & Liutkus, Inria/SigSep).
+/// Vocal-presence tracking with open-unmix's "vocals" target (St�ter & Liutkus, Inria/SigSep).
 ///
 /// The transition policy uses this to avoid mixing two vocals over each other: a blend where both
 /// tracks are singing is the one case that reliably sounds wrong however well the beats line up.
 ///
 /// Chosen because its **weights** are MIT. Meta's htdemucs separates better but releases its
 /// pretrained weights under CC-BY-NC-4.0, which a distributed application cannot ship. Only the
-/// vocals target is used: BitChord needs to know how much vocal content is present at an instant,
+/// vocals target is used: AuraBeat needs to know how much vocal content is present at an instant,
 /// not to reconstruct four stems.
 final class VocalTracker: @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.music.aurabeat", category: "Automix")

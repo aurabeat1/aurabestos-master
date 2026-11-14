@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports data/stats/ListeningStats.kt: what this device has listened to, kept on this device.
@@ -9,21 +9,21 @@ import AuraBeatCore
 // also the shape that grows without bound on a phone nobody is going to garbage-collect. So the
 // addition happens on the way in: a track's total is a counter that goes up while it plays, and
 // reading the Replay is a merge of a handful of already finished sums. The cost is what any
-// aggregate costs â€” the raw plays are gone, so a question nobody thought of in advance cannot be
+// aggregate costs — the raw plays are gone, so a question nobody thought of in advance cannot be
 // answered later. Every question Replay asks is here.
 //
 // ## One file per month
 //
 // Buckets are calendar months in the device's own time zone, one JSON file each, under
-// Application Support/BitChord/Replay/Listening. That is what makes "this year" and "all time"
+// Application Support/AuraBeat/Replay/Listening. That is what makes "this year" and "all time"
 // the same operation on different numbers of files. A month is also the granularity below which
 // nothing on the Replay page asks a question; days are still counted, as a total per day inside
 // the bucket, which is enough for "your biggest day" without a file per day to get there.
 //
 // ## Storage: JSON files, not SQLite
 //
-// A full bucket is capped at 600 tracks and 400 artists/albums each â€” well under a hundred
-// kilobytes â€” and at most 36 are kept. The only reads are "load whole month" and "list months",
+// A full bucket is capped at 600 tracks and 400 artists/albums each — well under a hundred
+// kilobytes — and at most 36 are kept. The only reads are "load whole month" and "list months",
 // the only writes are whole-month rewrites every few samples. SQLite would add a schema, a query
 // planner and a migration story for a workload that is a dozen small JSON files; Core's
 // `JSONFileStore` (atomic write-to-temp-then-rename, so a kill mid-write leaves the previous
@@ -32,7 +32,7 @@ import AuraBeatCore
 // ## Threading
 //
 // All methods are synchronous and serialized on an internal lock; call them off the main thread.
-// `record` never touches the disk â€” `flush` writes the dirty months â€” and `summary` flushes first
+// `record` never touches the disk — `flush` writes the dirty months — and `summary` flushes first
 // so the page agrees with what has just been playing.
 
 /// The sink `ReplayListeningRecorder` writes through. `ReplayListeningStats` conforms; tests use a spy.
@@ -47,7 +47,7 @@ public final class ReplayListeningStats: ReplayListeningSink, @unchecked Sendabl
     /// Three years, which is longer than "all time" means to most people.
     public static let keepMonths = 36
     /// Per-month caps: generous enough that nobody reaches them by listening, tight enough that a
-    /// bucket stays well under a hundred kilobytes. Eviction is by time played, not recency â€” a
+    /// bucket stays well under a hundred kilobytes. Eviction is by time played, not recency — a
     /// track heard once in passing is the first thing out, and it was never going to appear on any
     /// page this data exists to draw.
     public static let maxTracks = 600
@@ -75,7 +75,7 @@ public final class ReplayListeningStats: ReplayListeningSink, @unchecked Sendabl
             for entry in stored.tracks { tracks[entry.id] = entry }
             // Re-keyed on the lead artist, so entries a previous build filed under a whole credit
             // fold into the person on read instead of sitting beside them forever. Two entries
-            // that now share a key add together rather than overwriting â€” `associateByTo` would
+            // that now share a key add together rather than overwriting — `associateByTo` would
             // silently drop one of their totals.
             for entry in stored.artists {
                 var copy = entry
@@ -284,10 +284,10 @@ public final class ReplayListeningStats: ReplayListeningSink, @unchecked Sendabl
     /// in every month that holds the track.
     ///
     /// The player asks this same question while its screen is up, but most listening happens with
-    /// the phone in a pocket â€” exactly the listening that would otherwise go uncredited on the
+    /// the phone in a pocket — exactly the listening that would otherwise go uncredited on the
     /// album chart. The app calls this when its track-links lookup resolves. Totals are untouched;
     /// only missing metadata fills in, and a track whose album arrives late contributes the
-    /// minutes it already banked to that album's row â€” as if the album had been known when they
+    /// minutes it already banked to that album's row — as if the album had been known when they
     /// played. Calling twice is a no-op: only nil fields fill.
     public func noteMetadata(_ song: Song) {
         lock.withLock {
@@ -380,7 +380,7 @@ public final class ReplayListeningStats: ReplayListeningSink, @unchecked Sendabl
 
     /// The Replay for `period`, merged off disk. Flushes first so the page agrees with what has
     /// just been playing. Results are cached on every input to the merge (period, stored version,
-    /// artist-facts revision, and â€” because "this month" and "this year" are relative â€” the day),
+    /// artist-facts revision, and — because "this month" and "this year" are relative — the day),
     /// since the Library tab asks for this often and usually for an unchanged answer.
     public func summary(for period: ReplayPeriod, today todayDate: Date? = nil) -> ReplaySummary {
         flush()

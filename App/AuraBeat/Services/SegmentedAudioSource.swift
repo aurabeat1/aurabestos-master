@@ -1,4 +1,4 @@
-ï»¿import AudioCache
+import AudioCache
 import AuraBeatCore
 import Downloads
 import Foundation
@@ -14,7 +14,7 @@ import Foundation
 /// file (what Downloads saves a package as). This lays that file out without fetching it: the init
 /// segment in hand, and for every media segment its size and where its `moof` starts, learned from
 /// one small ranged request each. The cache then asks for byte ranges of the file, each range is
-/// fetched from the segment it falls in, and what arrives is written to disk as the track plays â€”
+/// fetched from the segment it falls in, and what arrives is written to disk as the track plays —
 /// once. From the next play on the track is on disk: at once, at this quality, offline too.
 ///
 /// A segment's bytes go on as they arrive. AVPlayer reads every fragment's `moof` across the file
@@ -55,7 +55,7 @@ struct SegmentedAudioSource: AudioRangeDataSource {
     let stallTimer: StallTimer
     /// The whole length, from the playlist: AVFoundation can't tell it from a fragmented file's
     /// opening (neither `mehd`, a `sidx` nor an edit list moves it: measured on CI), so it
-    /// knows only the fragments it has read â€” 0:24 of a 3:07 song still arriving. The player
+    /// knows only the fragments it has read — 0:24 of a 3:07 song still arriving. The player
     /// shows this instead meanwhile.
     let knownDuration: TimeInterval?
     /// The length the cache recorded for the entry being filled (``expectContentLength(_:)``):
@@ -103,7 +103,7 @@ struct SegmentedAudioSource: AudioRangeDataSource {
     static let headBytes: Int64 = 1_024
     /// How many segments are sized at once. High on purpose: the requests are a kilobyte each and
     /// share one HTTP/2 connection, so a four-minute track's sixty-odd segments are sized in about
-    /// a round trip rather than eight â€” the start waits on this.
+    /// a round trip rather than eight — the start waits on this.
     static let concurrency = 64
     /// How long a segment's read gets to show progress. A new request gets past a stuck answer (one
     /// segment sat at 1.75 MB of 2.54 MB for five minutes while the next arrived in under a second),
@@ -124,7 +124,7 @@ struct SegmentedAudioSource: AudioRangeDataSource {
 
     /// Whether `stream` is a playlist rather than one file.
     static func handles(_ stream: ResolvedStream) -> Bool {
-        stream.isHLS || stream.url.scheme == "bitchord-hls"
+        stream.isHLS || stream.url.scheme == "AuraBeat-hls"
     }
 
     /// Lays `stream` out. Throws for a playlist that isn't fMP4 segments at whole URLs (MPEG-TS,
@@ -584,7 +584,7 @@ final class SegmentedSources: @unchecked Sendable {
         // to tell a rewrite from the one laid out, and handed to the layout so it isn't read twice.
         // A remote playlist is keyed by its URL alone, which a fresh resolution signs anew.
         let playlistText = self.playlistText
-        let text = stream.url.scheme == "bitchord-hls" ? try? await playlistText(stream.url, stream.headers) : nil
+        let text = stream.url.scheme == "AuraBeat-hls" ? try? await playlistText(stream.url, stream.headers) : nil
         let layout = Layout(url: stream.url, playlist: text)
         let task: Task<SegmentedAudioSource?, Never> = lock.withLock {
             let now = self.now()

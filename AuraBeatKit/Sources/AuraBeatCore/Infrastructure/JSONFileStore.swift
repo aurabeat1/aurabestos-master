@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 
 /// Codable values as JSON files in one directory: the persistence for data (queues, download
 /// records, listening stats, caches), as `UserDefaults` is for settings.
@@ -15,7 +15,7 @@ public struct JSONFileStore: Sendable {
         self.directory = directory
     }
 
-    /// A store in `Application Support/BitChord/<subdirectory>`, the app's default for data.
+    /// A store in `Application Support/AuraBeat/<subdirectory>`, the app's default for data.
     /// Pass `excludedFromBackup: true` for re-fetchable caches.
     public static func applicationSupport(_ subdirectory: String, excludedFromBackup: Bool = false) -> JSONFileStore {
         var url = URL.applicationSupportDirectory

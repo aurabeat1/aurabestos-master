@@ -1,13 +1,13 @@
-ï»¿import CoreAudio
+import CoreAudio
 import os
 
-/// BitChord's audio processors in their canonical order, run in place on Float32 PCM:
+/// AuraBeat's audio processors in their canonical order, run in place on Float32 PCM:
 ///
-///     spatial widening â†’ equaliser â†’ transition filter â†’ [silence detection] â†’ loudness normalization
+///     spatial widening ? equaliser ? transition filter ? [silence detection] ? loudness normalization
 ///
 /// Transition filtering comes last of the three filters: widening is a property
 /// of the track, and a bass swap that ran before it would have its own low end
-/// fed back in by the cross-feed â€” or by whatever the listener's low band was
+/// fed back in by the cross-feed — or by whatever the listener's low band was
 /// set to. The equaliser sits between them for the same reason: it belongs to
 /// the listener and the whole session, while the transition filter belongs to
 /// one handoff and has to have the last word on it.
@@ -26,7 +26,7 @@ import os
 /// ## Use from a processing tap
 ///
 /// `configure` from the tap's prepare callback, `process(bufferList:...)` from
-/// its process callback, `reset` from unprepare â€” or let
+/// its process callback, `reset` from unprepare — or let
 /// `makeAudioProcessingTap()` do that wiring. Settings (`apply`, and each
 /// stage's own setters) are safe from any thread at any time.
 public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
@@ -149,7 +149,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         loudness.process(channels)
     }
 
-    /// Runs the chain over Float32 samples in an `AudioBufferList` â€” what an
+    /// Runs the chain over Float32 samples in an `AudioBufferList` — what an
     /// `MTAudioProcessingTap` delivers. Returns false, leaving the audio
     /// untouched, when the layout isn't one `DSPChannels` understands.
     @discardableResult
@@ -194,7 +194,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
     }
 }
 
-/// The listener settings the chain renders â€” Android's `AppSettings` fields
+/// The listener settings the chain renders — Android's `AppSettings` fields
 /// for the equaliser, spatial audio, loudness normalization and skip silence,
 /// with Android's defaults.
 public struct AudioDSPSettings: Equatable, Sendable {
@@ -229,11 +229,11 @@ public enum DSPStage: String, CaseIterable, Sendable {
 }
 
 /// Whether decoded samples reach the output unaltered, and what is altering
-/// them when they aren't â€” the verdict row of the audio pipeline readout.
+/// them when they aren't — the verdict row of the audio pipeline readout.
 ///
 /// Every stage is a filter or a gain, and none of them can run and leave the
 /// output bit-exact. Stages are listed in the order Android's readout names
-/// them â€” loudness normalization, then the equaliser, then spatial audio â€” so
+/// them — loudness normalization, then the equaliser, then spatial audio — so
 /// `primaryStage` is the one the readout should name, which is also the first
 /// thing a listener chasing an untouched signal would switch off. The
 /// transition filter, which Android's readout doesn't mention because it only

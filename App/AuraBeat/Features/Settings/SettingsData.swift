@@ -1,4 +1,4 @@
-ï»¿import AudioCache
+import AudioCache
 import AuraBeatCore
 import Foundation
 import Replay
@@ -28,7 +28,7 @@ enum SongCacheLimit {
         Int64(min(max(mb, minMB), maxMB)) * bytesPerMB
     }
 
-    /// "512 MB", "2 GB", "2.5 GB" â€” whichever reads more naturally at that size.
+    /// "512 MB", "2 GB", "2.5 GB" — whichever reads more naturally at that size.
     static func format(megabytes mb: Int) -> String {
         if mb < 1_024 { return "\(mb) MB" }
         let gb = Double(mb) / 1_024
@@ -42,7 +42,7 @@ enum SongCacheLimit {
     }
 }
 
-/// The two "Clear â€¦ cache" rows (Android: `AudioCache.clear`, Coil's memory and disk caches).
+/// The two "Clear … cache" rows (Android: `AudioCache.clear`, Coil's memory and disk caches).
 enum SettingsStorage {
     /// Empties the song cache. Returns the bytes freed, which is what the cache reported holding.
     @discardableResult
@@ -115,7 +115,7 @@ struct SettingsBackup {
 
     // MARK: What the rows say afterwards
 
-    /// "3 months of listening" â€” the unit a backup is actually measured in.
+    /// "3 months of listening" — the unit a backup is actually measured in.
     static func countOfMonths(_ months: Int) -> String {
         months == 0 ? L10n.noListeningHistory : L10n.listeningMonthCount(months)
     }
@@ -138,9 +138,9 @@ struct SettingsBackup {
     private static func message(of error: Error) -> String {
         if let backup = error as? ReplayBackupError {
             switch backup {
-            case .notABitChordBackup: return "That doesn't look like a BitChord backup"
+            case .notAAuraBeatBackup: return "That doesn't look like a AuraBeat backup"
             case .foreignBackup: return "That backup is from another app"
-            case .newerSchema: return "That backup was written by a newer version of BitChord"
+            case .newerSchema: return "That backup was written by a newer version of AuraBeat"
             }
         }
         let text = error.localizedDescription

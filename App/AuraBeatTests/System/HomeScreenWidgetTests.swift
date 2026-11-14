@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import SwiftUI
 import XCTest
 @testable import AuraBeat
@@ -29,8 +29,8 @@ final class HomeScreenWidgetTests: XCTestCase {
 
     func testTheEndsOfTheQueueAreDimmedAndABlankArtistIsHidden() {
         let face = WidgetFace(snapshot(artist: "  ", hasPrevious: false, hasNext: true))
-        XCTAssertNil(face.artist, "the 4Ã—2 hides a blank artist line")
-        XCTAssertEqual(face.pillTitle, "Get Lucky", "the 4Ã—1 shows the title alone")
+        XCTAssertNil(face.artist, "the 4×2 hides a blank artist line")
+        XCTAssertEqual(face.pillTitle, "Get Lucky", "the 4×1 shows the title alone")
         XCTAssertEqual(face.opacity(.previous), WidgetFace.disabledOpacity, accuracy: 0.001)
         XCTAssertEqual(face.opacity(.next), WidgetFace.enabledOpacity)
         XCTAssertEqual(face.opacity(.togglePlayPause), WidgetFace.enabledOpacity)
@@ -67,8 +67,8 @@ final class HomeScreenWidgetTests: XCTestCase {
     /// The widget can't read the app's defaults, so the in-app language is mirrored into the App
     /// Group, once per change.
     func testTheInAppLanguageIsMirroredForTheWidget() throws {
-        let appSuite = "bitchord.system.lang.app.\(UUID().uuidString)"
-        let groupSuite = "bitchord.system.lang.group.\(UUID().uuidString)"
+        let appSuite = "AuraBeat.system.lang.app.\(UUID().uuidString)"
+        let groupSuite = "AuraBeat.system.lang.group.\(UUID().uuidString)"
         let app = try XCTUnwrap(UserDefaults(suiteName: appSuite))
         let group = try XCTUnwrap(UserDefaults(suiteName: groupSuite))
         addTeardownBlock {
@@ -87,7 +87,7 @@ final class HomeScreenWidgetTests: XCTestCase {
 
     /// Play/pause, next, previous, like and shuffle, as the widget's buttons run them in the app.
     func testTheWidgetsButtonsDriveThePlayer() async throws {
-        let suite = "bitchord.system.widget.\(UUID().uuidString)"
+        let suite = "AuraBeat.system.widget.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let harness = PlayerHarness(test: self)
@@ -116,13 +116,13 @@ final class HomeScreenWidgetTests: XCTestCase {
 
         WidgetTransport.perform(.shuffle, player: harness.player, defaults: defaults, reloadWidgets: false)
         XCTAssertTrue(harness.player.shuffleEnabled)
-        XCTAssertEqual(NowPlayingSnapshot.load(from: defaults)?.shuffleEnabled, true, "shuffle is written for the 4Ã—1's button")
+        XCTAssertEqual(NowPlayingSnapshot.load(from: defaults)?.shuffleEnabled, true, "shuffle is written for the 4×1's button")
     }
 
     /// Shuffle toggled inside the app (Now Playing's button, not the widget's) still reaches the
     /// widget: it isn't a playback event, so the snapshot observer watches the queue for it.
     func testShuffleToggledInTheAppIsPublishedToTheWidget() async throws {
-        let suite = "bitchord.system.widget.\(UUID().uuidString)"
+        let suite = "AuraBeat.system.widget.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let harness = PlayerHarness(test: self)
@@ -178,12 +178,12 @@ final class HomeScreenWidgetTests: XCTestCase {
         let art = SystemWidgetGallery.sampleArt
         XCTAssertNotNil(art)
         let playing = snapshot()
-        assertRendered(hostAndLayOut(CompactWidgetView(snapshot: playing, art: art, canvas: .inline).frame(width: 158, height: 158)), "2Ã—2")
-        assertRendered(hostAndLayOut(CompactWidgetView(snapshot: nil, art: nil, canvas: .inline).frame(width: 158, height: 158)), "2Ã—2 empty")
-        assertRendered(hostAndLayOut(WideWidgetView(snapshot: playing, art: art, canvas: .inline).frame(width: 338, height: 158)), "4Ã—2")
-        assertRendered(hostAndLayOut(WideWidgetView(snapshot: nil, art: nil, canvas: .inline).frame(width: 338, height: 158)), "4Ã—2 empty")
-        assertRendered(hostAndLayOut(PillWidgetView(snapshot: playing, art: art, canvas: .inline).frame(width: 338, height: 158)), "4Ã—1")
-        assertRendered(hostAndLayOut(PillWidgetView(snapshot: nil, art: nil, canvas: .inline).frame(width: 338, height: 158)), "4Ã—1 empty")
+        assertRendered(hostAndLayOut(CompactWidgetView(snapshot: playing, art: art, canvas: .inline).frame(width: 158, height: 158)), "2×2")
+        assertRendered(hostAndLayOut(CompactWidgetView(snapshot: nil, art: nil, canvas: .inline).frame(width: 158, height: 158)), "2×2 empty")
+        assertRendered(hostAndLayOut(WideWidgetView(snapshot: playing, art: art, canvas: .inline).frame(width: 338, height: 158)), "4×2")
+        assertRendered(hostAndLayOut(WideWidgetView(snapshot: nil, art: nil, canvas: .inline).frame(width: 338, height: 158)), "4×2 empty")
+        assertRendered(hostAndLayOut(PillWidgetView(snapshot: playing, art: art, canvas: .inline).frame(width: 338, height: 158)), "4×1")
+        assertRendered(hostAndLayOut(PillWidgetView(snapshot: nil, art: nil, canvas: .inline).frame(width: 338, height: 158)), "4×1 empty")
         assertRendered(hostAndLayOut(SystemWidgetGallery().environment(\.layoutDirection, .rightToLeft).dynamicTypeSize(.accessibility3)), "RTL, large type")
     }
 }

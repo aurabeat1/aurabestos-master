@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import PlaybackQueue
 import XCTest
 @testable import AuraBeat
@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class WidgetSnapshotTests: XCTestCase {
     func testPlayingWritesWhatTheWidgetShows() async throws {
-        let suite = "bitchord.shell.widget.\(UUID().uuidString)"
+        let suite = "AuraBeat.shell.widget.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let harness = PlayerHarness(test: self)
@@ -34,7 +34,7 @@ final class WidgetSnapshotTests: XCTestCase {
     }
 
     func testTheSnapshotRoundTripsAndIgnoresAnUnknownVersion() throws {
-        let suite = "bitchord.shell.widget.\(UUID().uuidString)"
+        let suite = "AuraBeat.shell.widget.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         var snapshot = NowPlayingSnapshot(videoId: "v", title: "t", artist: "a", isPlaying: true, isLiked: false, shuffleEnabled: false,

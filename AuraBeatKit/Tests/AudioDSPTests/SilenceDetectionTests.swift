@@ -1,4 +1,4 @@
-ï»¿import XCTest
+import XCTest
 @testable import AudioDSP
 
 /// "Skip silence": which silences Android's Media3 processor would shorten, by
@@ -22,8 +22,8 @@ final class SilenceDetectionTests: XCTestCase {
         XCTAssertEqual(detector.phase, .sound)
     }
 
-    /// A run exactly the minimum long is faded out and back in â€” Media3 still
-    /// treats it as silence â€” but every frame is kept, so there is nothing to seek over.
+    /// A run exactly the minimum long is faded out and back in — Media3 still
+    /// treats it as silence — but every frame is kept, so there is nothing to seek over.
     func testExactlyTheMinimumIsFadedButNothingIsSkipped() {
         let signal = Signal().loud(100).silent(8_000).loud(100)
         let (events, _) = detect(signal)
@@ -34,7 +34,7 @@ final class SilenceDetectionTests: XCTestCase {
     }
 
     /// Two seconds: half a second of fade-out, 20% of each following half
-    /// second, and half a second of fade-in â€” 1.2 s kept, 0.8 s skipped.
+    /// second, and half a second of fade-in — 1.2 s kept, 0.8 s skipped.
     func testTwoSecondsOfSilenceKeepsOnePointTwo() {
         let signal = Signal().loud(500).silent(16_000).loud(500)
         let span = endedSpans(signal).first
@@ -97,7 +97,7 @@ final class SilenceDetectionTests: XCTestCase {
 
     func testMedia3sStockMinimumShortensBriefGaps() {
         let signal = Signal().loud(100).silent(2_400).loud(100) // 0.3 s
-        XCTAssertEqual(endedSpans(signal), [], "BitChord's one-second floor leaves a 0.3 s rest alone")
+        XCTAssertEqual(endedSpans(signal), [], "AuraBeat's one-second floor leaves a 0.3 s rest alone")
         let spans = endedSpans(signal, configuration: .media3Default)
         XCTAssertEqual(spans.count, 1)
         XCTAssertGreaterThan(spans.first?.skippedFrames ?? 0, 0)
@@ -105,11 +105,11 @@ final class SilenceDetectionTests: XCTestCase {
 
     // ---- Equivalence with Media3 ---------------------------------------------------
 
-    /// Randomised material â€” runs of silence and sound of every length, loud
-    /// frames on one channel or both, levels right at the threshold â€” fed in
+    /// Randomised material — runs of silence and sound of every length, loud
+    /// frames on one channel or both, levels right at the threshold — fed in
     /// random-sized chunks to both the detector and a literal port of Media3's
     /// byte-level processor, with Media3's two frame/byte mix-ups converted to
-    /// the units BitChord's durations describe (`Arithmetic.intended`). The
+    /// the units AuraBeat's durations describe (`Arithmetic.intended`). The
     /// frames that processor drops must be exactly the frames the detector says
     /// to skip. `testWhatAnAndroidPhoneActuallySkips` covers the verbatim arithmetic.
     func testSkipsExactlyWhatMedia3Drops() {
@@ -143,7 +143,7 @@ final class SilenceDetectionTests: XCTestCase {
     /// Why the port measures its buffer in frames: Media3 sizes its "maybe
     /// silence" buffer by passing a frame count through a byte-alignment helper,
     /// so for 16-bit stereo its effective floor is a quarter of the configured
-    /// minimum â€” 250 ms where BitChord asked for a second.
+    /// minimum — 250 ms where AuraBeat asked for a second.
     func testMedia3sOwnSizingWouldShrinkTheOneSecondFloor() {
         let media3 = Media3SilenceSkipperReference.mediaThreeBufferBytes(minimumSilence: 1, sampleRate: 44_100, channelCount: 2)
         XCTAssertEqual(media3 / 4, 11_024, "frames: about 0.25 s at 44.1 kHz")
@@ -151,11 +151,11 @@ final class SilenceDetectionTests: XCTestCase {
         XCTAssertEqual(intended / 4, 44_100)
     }
 
-    /// The deviation, measured: Media3 1.11 verbatim, as BitChord configures it,
+    /// The deviation, measured: Media3 1.11 verbatim, as AuraBeat configures it,
     /// on 48 kHz 16-bit stereo. Its buffer sizing makes the floor 250 ms rather
     /// than a second, so a half-second rest inside a song is shortened; and its
     /// keep-limit arithmetic stops a long silence at about 1.6 s kept rather than
-    /// 2 s. The detector follows the durations BitChord asked for instead.
+    /// 2 s. The detector follows the durations AuraBeat asked for instead.
     func testWhatAnAndroidPhoneActuallySkips() {
         let rate = 48_000
         func android(_ signal: Signal) -> (skipped: Int, heard: Int) {
@@ -188,7 +188,7 @@ final class SilenceDetectionTests: XCTestCase {
         let keptOnAndroid = android(gap).heard - 9_600
         XCTAssertEqual(Double(keptOnAndroid) / Double(rate), 1.625, accuracy: 0.01,
                        "Android keeps about 1.6 s of a long silence")
-        XCTAssertEqual(detector(gap).first?.keptFrames, 96_000, "the detector keeps the 2 s BitChord configured")
+        XCTAssertEqual(detector(gap).first?.keptFrames, 96_000, "the detector keeps the 2 s AuraBeat configured")
     }
 
     func testChunkingDoesNotChangeWhatIsReported() {

@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 import Integrations
 import Playback
@@ -99,7 +99,7 @@ enum DiscordCard {
         return connected(settings) ? L10n.discordAccount : L10n.tapToSignInDiscord
     }
 
-    /// The preview's small caps heading: "LISTENING TO BITCHORD".
+    /// The preview's small caps heading: "LISTENING TO AURABEAT".
     static func heading(_ settings: AppSettings) -> String {
         let name = settings.discordActivityName.isEmpty ? appName : settings.discordActivityName
         let verb = DiscordActivityKind(stored: settings.discordActivityType).verb
@@ -114,7 +114,7 @@ enum DiscordCard {
         return DiscordPresenceClient.resolveVariables(chosen, song: song)
     }
 
-    /// The quality line, from what the engine measured â€” only premium formats earn one.
+    /// The quality line, from what the engine measured — only premium formats earn one.
     static func audioQualityLine(_ stats: PlaybackStats?, enabled: Bool) -> String? {
         guard enabled else { return nil }
         return discordAudioQualityLine(snapshot(stats))
@@ -153,7 +153,7 @@ enum DiscordCard {
     }
 }
 
-/// When the in-app Discord login has left the sign-in flow â€” the moment the token is in
+/// When the in-app Discord login has left the sign-in flow — the moment the token is in
 /// `localStorage` and worth reading (auth/DiscordLoginScreen.kt `isSignedIn`). Deliberately not a
 /// match on one path: a completed login lands on `/app` or `/channels/@me` depending on how the
 /// session was established.

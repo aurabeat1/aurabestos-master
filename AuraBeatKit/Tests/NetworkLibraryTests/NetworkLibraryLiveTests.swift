@@ -1,4 +1,4 @@
-ï»¿// These live end-to-end tests launch local servers with Process, which only exists on the
+// These live end-to-end tests launch local servers with Process, which only exists on the
 // Mac host; on the iOS Simulator they compile out (they could never start a server there).
 #if os(macOS)
 import Foundation
@@ -74,14 +74,14 @@ final class NetworkLibraryLiveTests: XCTestCase {
         }
         XCTAssertEqual(streamed, local)
 
-        // Embedded art comes out over share offsetsâ€¦
+        // Embedded art comes out over share offsets…
         let embedded = await RemoteArtReader.picture(
             url: flac.localUri ?? "", isSmb: true,
             session: .shared, smbClient: client, smbShare: live.smb.share
         )
         XCTAssertEqual(embedded?.mime, "image/png")
         XCTAssertEqual(embedded?.bytes, LiveMedia.png)
-        // â€¦and the sidecar loads byte-identical.
+        // …and the sidecar loads byte-identical.
         let loader = SmbArtworkLoader(client: client)
         XCTAssertTrue(loader.supports(flac.thumbnailUrl ?? ""))
         let sidecar = try await loader.load(flac.thumbnailUrl ?? "")
@@ -116,7 +116,7 @@ final class NetworkLibraryLiveTests: XCTestCase {
         let head = try await source.read(0..<1024)
         XCTAssertEqual(head, local.prefix(1024))
 
-        // Embedded art over HTTP rangesâ€¦
+        // Embedded art over HTTP ranges…
         let embedded = await RemoteArtReader.picture(
             url: fileUrl, isSmb: false,
             session: .shared, smbClient: nil, smbShare: "",
@@ -124,7 +124,7 @@ final class NetworkLibraryLiveTests: XCTestCase {
         )
         XCTAssertEqual(embedded?.mime, "image/png")
         XCTAssertEqual(embedded?.bytes, LiveMedia.png)
-        // â€¦while the row prefers the sidecar filed beside the music.
+        // …while the row prefers the sidecar filed beside the music.
         XCTAssertTrue(flac.thumbnailUrl?.hasSuffix("Album/cover.jpg") ?? false)
 
         // Upload a local file, then read it back.
@@ -178,7 +178,7 @@ private final class LiveServers {
                 throw XCTSkip("Missing \(binary) in \(venv)")
             }
         }
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("bitchord-netlib-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("AuraBeat-netlib-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("Album"), withIntermediateDirectories: true)
         try LiveMedia.writeLibrary(to: directory)
 
@@ -279,10 +279,10 @@ private final class LiveServers {
 
 /// A FLAC and an m4a with real embedded pictures, plus a sidecar cover.
 private enum LiveMedia {
-    /// A 1Ã—1 PNG used as the embedded picture.
+    /// A 1×1 PNG used as the embedded picture.
     static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!
     /// Sidecar bytes with a JPEG magic, so loaders sniff the right type.
-    static let sidecarJpeg = Data([0xFF, 0xD8, 0xFF, 0xE0]) + Data("bitchord-sidecar".utf8)
+    static let sidecarJpeg = Data([0xFF, 0xD8, 0xFF, 0xE0]) + Data("AuraBeat-sidecar".utf8)
 
     static func writeLibrary(to directory: URL) throws {
         let album = directory.appendingPathComponent("Album")

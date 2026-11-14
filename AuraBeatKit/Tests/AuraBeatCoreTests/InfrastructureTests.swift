@@ -1,4 +1,4 @@
-ï»¿import XCTest
+import XCTest
 import AuraBeatTestSupport
 @testable import AuraBeatCore
 
@@ -43,7 +43,7 @@ final class JSONFileStoreTests: XCTestCase {
 
     func testTheDefaultLocationIsApplicationSupport() {
         let store = JSONFileStore.applicationSupport("Queue")
-        XCTAssertTrue(store.directory.path(percentEncoded: false).contains("Application Support/BitChord/Queue"))
+        XCTAssertTrue(store.directory.path(percentEncoded: false).contains("Application Support/AuraBeat/Queue"))
     }
 }
 
@@ -64,7 +64,7 @@ final class URLProtocolStubTests: XCTestCase {
         let recorded = try XCTUnwrap(stub.requests.first)
         XCTAssertEqual(recorded.httpMethod, "POST")
         XCTAssertEqual(recorded.httpBody.map { String(decoding: $0, as: UTF8.self) }, #"{"query":"daft punk"}"#, "the body is readable")
-        XCTAssertNil(recorded.value(forHTTPHeaderField: "X-BitChord-URLProtocolStub"), "the routing header is hidden")
+        XCTAssertNil(recorded.value(forHTTPHeaderField: "X-AuraBeat-URLProtocolStub"), "the routing header is hidden")
         XCTAssertEqual(stub.requests(toPath: "/youtubei/v1/search").count, 1)
     }
 
@@ -139,7 +139,7 @@ final class URLProtocolStubTests: XCTestCase {
         XCTAssertEqual(String(decoding: b, as: UTF8.self), "second")
         XCTAssertEqual(first.requests.count, 1)
         XCTAssertEqual(second.requests.count, 1)
-        XCTAssertNil(shared.httpAdditionalHeaders?["X-BitChord-URLProtocolStub"], "the caller's configuration is left alone")
+        XCTAssertNil(shared.httpAdditionalHeaders?["X-AuraBeat-URLProtocolStub"], "the caller's configuration is left alone")
     }
 
     func testResetForgetsRoutesAndRequests() async throws {
@@ -261,9 +261,9 @@ final class TrackLogTests: XCTestCase {
         log.log(.warning, "Resolver", "resolving B", about: "B")
         times.advance(1)
 
-        let text = log.forTrack(song("A"), context: ["playing: aac Â· 128 kbps"])
-        XCTAssertTrue(text.contains("BitChord log â€” Title A â€” Artist"))
-        XCTAssertTrue(text.contains("playing: aac Â· 128 kbps"))
+        let text = log.forTrack(song("A"), context: ["playing: aac · 128 kbps"])
+        XCTAssertTrue(text.contains("AuraBeat log — Title A — Artist"))
+        XCTAssertTrue(text.contains("playing: aac · 128 kbps"))
         XCTAssertTrue(text.contains("resolving A"))
         XCTAssertTrue(text.contains("general line"))
         XCTAssertFalse(text.contains("resolving B"))
@@ -315,7 +315,7 @@ final class TrackLogTests: XCTestCase {
     func testTheBufferIsBoundedBySizeAndLongLinesAreCut() {
         let log = TrackLog(maxHeldCharacters: 100, maxLineCharacters: 30)
         log.log(.info, "X", String(repeating: "a", count: 50), about: nil)
-        XCTAssertTrue(log.heldLines[0].text.hasSuffix("â€¦(20 more)"))
+        XCTAssertTrue(log.heldLines[0].text.hasSuffix("…(20 more)"))
         for index in 0..<10 { log.log(.info, "X", "line \(index) padded out", about: nil) }
         XCTAssertLessThanOrEqual(log.heldLines.reduce(0) { $0 + $1.text.count }, 100)
         XCTAssertEqual(log.heldLines.last?.text, "line 9 padded out")

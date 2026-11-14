@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 import InnerTube
 import SwiftUI
@@ -11,7 +11,7 @@ import XCTest
 /// Settings on a throwaway defaults suite with credentials in memory.
 @MainActor
 func makeAccountTestSettings() -> AppSettings {
-    let suite = "bitchord.account.tests.\(UUID().uuidString)"
+    let suite = "AuraBeat.account.tests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     defaults.removePersistentDomain(forName: suite)
     return AppSettings(defaults: defaults, credentials: InMemoryCredentialStore())
@@ -28,7 +28,7 @@ func makeAccountTestApp(settings: AppSettings? = nil) -> AppModel {
     return AppModel(
         settings: settings ?? makeAccountTestSettings(),
         likeState: LikeState(),
-        searchHistory: SearchHistory(defaults: UserDefaults(suiteName: "bitchord.account.history.\(UUID().uuidString)")!),
+        searchHistory: SearchHistory(defaults: UserDefaults(suiteName: "AuraBeat.account.history.\(UUID().uuidString)")!),
         network: NetworkMonitor(),
         innerTube: InnerTubeClient(session: makeAccountOfflineSession()),
         audioCache: nil,
@@ -52,7 +52,7 @@ final class AccountOfflineURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-/// Two Google logins â€” the first with a Personal and a Brand profile â€” as the account store holds
+/// Two Google logins — the first with a Personal and a Brand profile — as the account store holds
 /// them.
 func makeAccountTestSessions() -> [GoogleAccountSession] {
     let personal = YouTubeProfile(profileId: "p-personal", name: "Maya", handle: "@maya", dataSyncId: "ds-personal")

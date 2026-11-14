@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 
 // Ports data/Http.kt: one HTTP stack for the whole app.
 
@@ -17,7 +17,7 @@ public enum AuraBeatHTTP {
     public static let requestTimeout: TimeInterval = 30
 
     /// Parallel connections to one host. OkHttp's stock 5 queued a resolve behind a playing
-    /// track's chunk downloads, invisibly — a request stuck in a queue and a slow server look the
+    /// track's chunk downloads, invisibly � a request stuck in a queue and a slow server look the
     /// same. Sized well past anything this app drives at once.
     public static let maxConnectionsPerHost = 16
 
@@ -53,12 +53,12 @@ public enum AuraBeatHTTP {
         /// The plain app name, which Genius is sent.
         public static let app = "AuraBeat"
 
-        /// What add-ons are sent: the string Android 1.8 sends (`BitChord/v` + its version name),
+        /// What add-ons are sent: the string Android 1.8 sends (`AuraBeat/v` + its version name),
         /// so an add-on that accepts the Android app accepts this one with no change to its
         /// allow-list. Not this app's own version on purpose.
         public static let addon = "AuraBeat/v1.8"
 
-        /// `BitChord/<version>` for services that ask callers to identify themselves (MusicBrainz,
+        /// `AuraBeat/<version>` for services that ask callers to identify themselves (MusicBrainz,
         /// ListenBrainz). `version` defaults to the main bundle's short version.
         public static func versioned(_ version: String? = nil) -> String {
             let resolved = version

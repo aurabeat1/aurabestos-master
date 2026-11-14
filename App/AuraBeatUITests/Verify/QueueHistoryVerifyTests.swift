@@ -1,9 +1,9 @@
-﻿import XCTest
+import XCTest
 
-/// Verifies the queue's "Previously played" history (Android v1.8.1, kushagrasinghx/BitChord#167),
+/// Verifies the queue's "Previously played" history (Android v1.8.1, kushagrasinghx/AuraBeat#167),
 /// driven the way a user does it, with a screenshot per step. Run it from the folder that holds
 /// `AuraBeat.xcworkspace`:
-/// `xcodebuild test -workspace AuraBeat.xcworkspace -scheme BitChord -testPlan BitChordE2E
+/// `xcodebuild test -workspace AuraBeat.xcworkspace -scheme AuraBeat -testPlan AuraBeatE2E
 /// -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:AuraBeatUITests/QueueHistoryVerifyTests`.
 /// The history builds from what the drive plays: two songs, so a skip leaves one played row.
 /// Streaming on a simulator sometimes never starts; the queue still moves on `next`, so the drive

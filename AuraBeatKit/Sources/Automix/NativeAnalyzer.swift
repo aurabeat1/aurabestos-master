@@ -1,12 +1,12 @@
-ï»¿/*
+/*
  * Ported from Orchard (https://github.com/SFG5453/Orchard).
  *
  * Copyright (C) 2026 SFG545 (original Orchard implementation)
- * Copyright (C) 2026 Kushagra Singh (BitChord adaptation)
+ * Copyright (C) 2026 Kushagra Singh (AuraBeat adaptation)
  *
  * Orchard's original source is licensed under the GNU Affero General Public
  * License, version 3 or later. Per AGPLv3 section 13, this file is combined
- * here into BitChord -- a work licensed under the GNU General Public
+ * here into AuraBeat -- a work licensed under the GNU General Public
  * License, version 3 or later -- and remains itself governed by the AGPLv3
  * as part of that combination.
  *
@@ -32,7 +32,7 @@ import os
 /// (`AutomixAnalyzer/analyzer/audio_analysis.cpp`).
 ///
 /// This answers "where does the music actually end, where can a transition enter and leave, how
-/// loud is it there, and is anyone singing" â€” plus a beat grid from autocorrelation, which the
+/// loud is it there, and is anyone singing" — plus a beat grid from autocorrelation, which the
 /// model pass refines where it can.
 enum TrackFeatures {
     private static let logger = Logger(subsystem: "com.music.aurabeat", category: "Automix")
@@ -177,7 +177,7 @@ enum AutomixResampler {
 ///
 /// Every constant is dictated by the trained network rather than chosen: torchaudio's
 /// MelSpectrogram at 22,050 Hz, n_fft 1024, hop 441 (exactly 50 frames per second), 128 Slaney
-/// mel bands from 30 Hz to 11 kHz, and `log1p(1000 Â· magnitude)`. Audio at any other rate is
+/// mel bands from 30 Hz to 11 kHz, and `log1p(1000 · magnitude)`. Audio at any other rate is
 /// refused rather than resampled here, because resampling belongs upstream where full-bandwidth
 /// samples still exist.
 enum MelSpectrogram {
@@ -231,7 +231,7 @@ enum VocalSpectrogram {
     }
 
     /// Nil when the rate is wrong, the channels differ in length, or the input is shorter than one
-    /// padded frame â€” all of which mean "no mask available" rather than an error.
+    /// padded frame — all of which mean "no mask available" rather than an error.
     static func compute(left: [Float], right: [Float], sampleRate: Double = VocalSpectrogram.sampleRate) -> Spectrogram? {
         if left.isEmpty || left.count != right.count { return nil }
         var frames = 0

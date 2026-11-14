@@ -1,10 +1,10 @@
-ï»¿import Foundation
+import Foundation
 import UniformTypeIdentifiers
 
-/// How a link shared into BitChord reaches the app (Android's `ACTION_SEND` into MainActivity).
+/// How a link shared into AURABEAT reaches the app (Android's `ACTION_SEND` into MainActivity).
 ///
-/// The Share Extension wraps what it was given in the app's own scheme â€” `aurabeat://open?url=â€¦`
-/// for a link, `aurabeat://open?text=â€¦` for text â€” which the app's `DeepLink` reads like any other
+/// The Share Extension wraps what it was given in the app's own scheme — `aurabeat://open?url=…`
+/// for a link, `aurabeat://open?text=…` for text — which the app's `DeepLink` reads like any other
 /// link, and opens it. If the system refuses to open the app from the extension, the link is left
 /// in the App Group instead and served the next time the app comes to the front.
 enum SharedLinkHandoff {

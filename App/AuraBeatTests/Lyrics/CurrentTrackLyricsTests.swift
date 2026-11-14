@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Lyrics
 import PlaybackQueue
 import SwiftUI
@@ -54,8 +54,8 @@ final class CurrentTrackLyricsTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(300))
     }
 
-    /// A track starts with the player closed: its lyrics are looked up then, once â€” the duration
-    /// landing a beat later doesn't look them up again â€” and the player, opened afterwards, shows
+    /// A track starts with the player closed: its lyrics are looked up then, once — the duration
+    /// landing a beat later doesn't look them up again — and the player, opened afterwards, shows
     /// the loaded lines on its first frame, with no placeholder.
     func testStartingATrackWithThePlayerClosedLooksItUpOnceAndThePlayerOpensOnTheLines() async throws {
         let settings = oneSourceSettings()
@@ -92,7 +92,7 @@ final class CurrentTrackLyricsTests: XCTestCase {
         let settings = oneSourceSettings()
         let counter = Counter()
         let holder = makeHolder(counter: counter)
-        let song = Song(videoId: "lyr-b", title: "Lighthouse", artist: "BitChord", durationText: "3:20")
+        let song = Song(videoId: "lyr-b", title: "Lighthouse", artist: "AuraBeat", durationText: "3:20")
         holder.update(song: song, playerDuration: 200, settings: settings)
         await waitUntil("loaded") { holder.session.isChecked }
         let loaded = holder.session
@@ -132,7 +132,7 @@ final class CurrentTrackLyricsTests: XCTestCase {
     }
 
     /// No length anywhere yet (not the player's, not the catalogue's): the lookup waits, and the
-    /// duration's arrival starts it â€” once.
+    /// duration's arrival starts it — once.
     func testALateDurationStartsTheLookupOnce() async {
         let settings = oneSourceSettings()
         let counter = Counter()

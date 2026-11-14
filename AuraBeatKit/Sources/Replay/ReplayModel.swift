@@ -1,12 +1,12 @@
-ï»¿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports the data side of ui/replay/*: ReplayModel.kt fully, and the computations inside
-// ReplayCard.kt, ReplayStories.kt, ReplayPoster.kt and ReplayShareSheet.kt â€” not the drawing.
+// ReplayCard.kt, ReplayStories.kt, ReplayPoster.kt and ReplayShareSheet.kt — not the drawing.
 //
 // Everything here is a pure function over a `ReplaySummary`: rankings, the 8 story cards' content,
 // the poster's content, and the "Play your Replay" queue. The app (SwiftUI) draws them; the share
-// sheet renders them into an image with `ShareLink`/`PHPhotoLibrary` (see PORTING.md Â§4).
+// sheet renders them into an image with `ShareLink`/`PHPhotoLibrary` (see PORTING.md §4).
 //
 // Strings are English, matching res/values/strings.xml. The app localizes them; the sentence
 // shapes (which run is emphasised, what a card carries) live here because the on-screen card and
@@ -47,7 +47,7 @@ public let replayStoryPageDurationMs = 14_000
 /// How far a card's palette is turned around the colour wheel.
 ///
 /// The mesh is sampled from artwork, and a Replay is frequently four covers by two artists with
-/// the same art direction â€” a run of eight cards in one shade of blue. Rotating the hue per card
+/// the same art direction — a run of eight cards in one shade of blue. Rotating the hue per card
 /// is what makes the story *look* like a story; only the hue moves, so the saturation and
 /// lightness the mesh was tuned for are untouched and no card comes out muddy or blown out. The
 /// steps are irregular rather than an even eighth of the wheel: an even walk reads as a
@@ -89,8 +89,8 @@ public func replayStoryArtwork(for summary: ReplaySummary, page: ReplayStoryPage
 
 /// One run of a card's headline, and whether it is the emphasised part.
 ///
-/// The sentence lives here rather than in the story that draws it because it is drawn twice â€”
-// once on screen and once into the picture the share button produces â€” and a card that says
+/// The sentence lives here rather than in the story that draws it because it is drawn twice —
+// once on screen and once into the picture the share button produces — and a card that says
 /// something different in the version people send is worse than no picture at all.
 public struct ReplayHeadlineRun: Hashable, Sendable {
     public var text: String
@@ -140,7 +140,7 @@ public func replayStoryHeadline(for summary: ReplaySummary, page: ReplayStoryPag
 /// One line of one chart, with the four categories flattened onto a common shape.
 ///
 /// `rank` is carried on the row rather than derived from its index because the same row is drawn
-/// in three places â€” the page, a story, the shared poster â€” and only one of them has an index to
+/// in three places — the page, a story, the shared poster — and only one of them has an index to
 /// hand.
 public struct ReplayRow: Hashable, Sendable {
     public var key: String
@@ -164,7 +164,7 @@ public struct ReplayRow: Hashable, Sendable {
 
 /// How far down a chart a story card goes, and how far the Replay page goes: five. Ten was the
 /// first guess and it made the page a scroll of forty rows whose second half nobody has an opinion
-/// about â€” a top five is a result, and a top ten is a list.
+/// about — a top five is a result, and a top ten is a list.
 public let replayStoryRowCount = 5
 
 public func replaySongRows(for summary: ReplaySummary, limit: Int = replayStoryRowCount) -> [ReplayRow] {
@@ -258,7 +258,7 @@ public func replayHeroCards(
         ReplayHeroCard(
             label: labels.minutesListened,
             value: replayFormatMinutes(summary.totalMs),
-            detail: "\(replayCount(summary.totalPlays, one: "play", other: "plays")) Â· \(summary.label)",
+            detail: "\(replayCount(summary.totalPlays, one: "play", other: "plays")) · \(summary.label)",
             artworkUrl: summary.songs.first?.song.thumbnailUrl,
             page: .minutes
         ),
@@ -266,21 +266,21 @@ public func replayHeroCards(
     if let top = summary.songs.first {
         cards.append(ReplayHeroCard(
             label: labels.topSong, value: top.song.title,
-            detail: "\(top.song.artist) Â· \(replayCount(top.plays, one: "play", other: "plays"))",
+            detail: "\(top.song.artist) · \(replayCount(top.plays, one: "play", other: "plays"))",
             artworkUrl: top.song.thumbnailUrl, page: .songs
         ))
     }
     if let top = summary.artists.first {
         cards.append(ReplayHeroCard(
             label: labels.topArtist, value: top.title,
-            detail: "\(replayFormatListening(top.ms)) Â· \(replayCount(top.plays, one: "play", other: "plays"))",
+            detail: "\(replayFormatListening(top.ms)) · \(replayCount(top.plays, one: "play", other: "plays"))",
             artworkUrl: top.artworkUrl, page: .artists
         ))
     }
     if let top = summary.albums.first {
         cards.append(ReplayHeroCard(
             label: labels.topAlbum, value: top.title,
-            detail: [top.subtitle, replayFormatListening(top.ms)].compactMap { $0 }.joined(separator: " Â· "),
+            detail: [top.subtitle, replayFormatListening(top.ms)].compactMap { $0 }.joined(separator: " · "),
             artworkUrl: top.artworkUrl, page: .albums
         ))
     }
@@ -291,11 +291,11 @@ public func replayHeroCards(
 
 /// The subline under the minutes headline: hours when there is at least one ("That's 0 hours" is
 /// what an unconditional hours line says for the first afternoon of listening, and it reads as the
-/// page failing to count), otherwise the plays alone â€” plus the peak hour when one exists.
+/// page failing to count), otherwise the plays alone — plus the peak hour when one exists.
 ///
 /// Note: Android concatenates these pieces without the joining words ("21 hours12 plays. ,
-/// mostly around â€¦"). That is reproduced here as the evidently intended sentence ("21 hours
-/// across 12 plays, mostly around â€¦") instead; every element is the same.
+/// mostly around …"). That is reproduced here as the evidently intended sentence ("21 hours
+/// across 12 plays, mostly around …") instead; every element is the same.
 public func replayMinutesDetail(for summary: ReplaySummary) -> String {
     var text: String
     if summary.hours >= 1 {
@@ -382,7 +382,7 @@ public func replayRecapLines(for summary: ReplaySummary, labels: ReplaySectionLa
 
 // MARK: Poster content
 
-/// The shared picture is 1080 Ã— 1920: exactly the 9:16 the story cards are held to, so what gets
+/// The shared picture is 1080 × 1920: exactly the 9:16 the story cards are held to, so what gets
 /// shared is the shape of what was being looked at, and the size every messaging app and story
 /// surface expects.
 public let replayPosterWidth = 1080
@@ -431,16 +431,16 @@ public func replayPosterTitle(periodLabel label: String) -> String {
     if label.count == 4 && label.allSatisfy(\.isNumber) {
         return "Replay'\(label.suffix(2))"
     }
-    return "Replay Â· \(label)"
+    return "Replay · \(label)"
 }
 
-/// "HOLDER Â· Member since MM/YY", uppercased â€” the cardholder line that makes the card *yours*.
+/// "HOLDER · Member since MM/YY", uppercased — the cardholder line that makes the card *yours*.
 /// Falls back to the listener label when there is no signed-in account to name.
 public func replayPosterCredit(holder: String, memberSince: String?) -> String {
-    let name = holder.isEmpty ? "BitChord listener" : holder
+    let name = holder.isEmpty ? "AuraBeat listener" : holder
     var parts = [name]
     if let memberSince { parts.append("Member since \(memberSince)") }
-    return parts.joined(separator: " Â· ").uppercased()
+    return parts.joined(separator: " · ").uppercased()
 }
 
 public func replayPosterContent(
@@ -448,15 +448,15 @@ public func replayPosterContent(
     holder: String,
     memberSince: String?,
     minutesLabel: String = "Minutes listened",
-    footer: String = "Counted on this device with BitChord"
+    footer: String = "Counted on this device with AuraBeat"
 ) -> ReplayPosterContent {
     ReplayPosterContent(
         title: replayPosterTitle(periodLabel: summary.label),
         creditLine: replayPosterCredit(holder: holder, memberSince: memberSince),
         minutesValue: replayFormatMinutes(summary.totalMs),
         minutesLabel: minutesLabel,
-        totalsLine: "\(replayCount(summary.totalPlays, one: "play", other: "plays")) Â· "
-            + "\(replayCount(summary.distinctSongs, one: "song", other: "songs")) Â· "
+        totalsLine: "\(replayCount(summary.totalPlays, one: "play", other: "plays")) · "
+            + "\(replayCount(summary.distinctSongs, one: "song", other: "songs")) · "
             + "\(replayCount(summary.distinctArtists, one: "artist", other: "artists"))",
         songs: replaySongRows(for: summary, limit: replayPosterSongRows),
         artists: replayArtistRows(for: summary, limit: replayPosterSongRows),
@@ -468,7 +468,7 @@ public func replayPosterContent(
 
 /// One story card's share picture: the same sentence, the same hero, the same four runners-up, in
 /// the same order as the card on screen. Somebody who sends a card and somebody who saw it are
-/// looking at the same facts. (A card's share button sends the card â€” the whole-Replay picture is
+/// looking at the same facts. (A card's share button sends the card — the whole-Replay picture is
 /// what the Replay page's own button produces.)
 public enum ReplayPosterCard: Hashable, Sendable {
     /// The scatter of covers (squares) and faces (circles) the opening cards are built around.
@@ -567,7 +567,7 @@ public func replayFormatMinutes(_ ms: Int64) -> String {
     replayGrouped(ms / 60_000)
 }
 
-/// "3 PM", "midnight" â€” an hour of the day said the way anyone would say it.
+/// "3 PM", "midnight" — an hour of the day said the way anyone would say it.
 public func replayFormatHour(_ hour: Int) -> String {
     switch hour {
     case 0: return "midnight"

@@ -1,18 +1,18 @@
-ï»¿import Foundation
+import Foundation
 import Observation
 
 // Ports playback/MusicLink.kt and playback/PlayerDeepLink.kt.
 
 /// What a link, a share or a voice request from outside the app turned out to be asking for.
 public enum MusicLinkRequest: Hashable, Sendable {
-    /// A song, by video id â€” `watch?v=`, a `youtu.be` short link, a Short.
+    /// A song, by video id — `watch?v=`, a `youtu.be` short link, a Short.
     case track(videoId: String)
     /// An album, playlist or artist page, by browse id.
     case page(browseId: String)
     /// Words rather than an id: "play Blinding Lights", or a shared search URL.
     ///
-    /// `play` separates the two. A spoken request is an instruction â€” it should start the best
-    /// match, not leave a list on screen for someone whose phone is in their pocket â€” while a search
+    /// `play` separates the two. A spoken request is an instruction — it should start the best
+    /// match, not leave a list on screen for someone whose phone is in their pocket — while a search
     /// *link* is a page somebody meant to show you.
     case search(query: String, play: Bool)
     /// "Play music", with nothing said about what.
@@ -53,14 +53,14 @@ public enum MusicLink {
             // A Short and an embed are both a bare id in the path.
             return segments.element(at: 1).flatMap(track)
         case "channel", "browse":
-            // `channel/UCâ€¦` is an artist; `browse/MPREbâ€¦` is a release. Both are browse ids already.
+            // `channel/UC…` is an artist; `browse/MPREb…` is a release. Both are browse ids already.
             guard let id = segments.element(at: 1), !id.isBlankText else { return nil }
             return .page(browseId: id)
         case "search":
             guard let query = queryParameter("q", in: url)?.trimmedText, !query.isEmpty else { return nil }
             return .search(query: query, play: false)
         default:
-            // A link to nothing in particular â€” music.youtube.com itself, an account page. Opening
+            // A link to nothing in particular — music.youtube.com itself, an account page. Opening
             // the app is the right answer, and that has already happened.
             return list.isEmpty ? nil : playlist(list)
         }
@@ -93,7 +93,7 @@ public enum MusicLink {
     }
 
     /// A playlist id as the browse id its page is fetched under. `VL` is the prefix every playlist
-    /// browse carries â€” an album's `OLAK5uy_â€¦` share id included, which is the shape a "share this
+    /// browse carries — an album's `OLAK5uy_…` share id included, which is the shape a "share this
     /// album" link out of YT Music actually has.
     private static func playlist(_ listId: String) -> MusicLinkRequest? {
         guard !listId.isEmpty else { return nil }
@@ -119,7 +119,7 @@ public enum MusicLink {
 
 /// Holds a link request until the part of the app that can act on it is ready.
 ///
-/// What has to happen â€” start a queue, push a page, run a search â€” lives in the app's navigation and
+/// What has to happen — start a queue, push a page, run a search — lives in the app's navigation and
 /// player, which may not exist yet when a cold launch delivers the URL. The request is cleared by
 /// whoever acted on it (``handled()``), not by whoever set it.
 @MainActor
@@ -161,7 +161,7 @@ public final class MusicLinkRelay {
     }
 }
 
-/// A request from outside the app to open the full player â€” tapping a widget's artwork should land
+/// A request from outside the app to open the full player — tapping a widget's artwork should land
 /// on Now Playing.
 ///
 /// On iOS the widget carries ``url`` as its `widgetURL`; `onOpenURL` hands it to ``consume(url:)``,
@@ -182,7 +182,7 @@ public final class PlayerDeepLink {
 
     /// Whether `url` asks for the player.
     public nonisolated static func isOpenPlayer(_ url: URL) -> Bool {
-        url.scheme?.lowercased() == "bitchord" && url.host()?.lowercased() == "player"
+        url.scheme?.lowercased() == "AuraBeat" && url.host()?.lowercased() == "player"
     }
 
     /// Reads an incoming URL, and reports whether it asked for the player.

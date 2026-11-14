@@ -1,9 +1,9 @@
-Ôªøimport AuraBeatCore
+import AuraBeatCore
 import Intents
 import XCTest
 @testable import AuraBeat
 
-/// PORTING.md "Voice ‚Äúplay X‚Äù": a spoken request plays the best match; a bare "play music" resumes
+/// PORTING.md "Voice ìplay Xî": a spoken request plays the best match; a bare "play music" resumes
 /// (MusicLink.kt `MEDIA_PLAY_FROM_SEARCH`, MainActivity's `LinkRequest.Search(play = true)`).
 @MainActor
 final class VoicePlayTests: XCTestCase {
@@ -52,7 +52,7 @@ final class VoicePlayTests: XCTestCase {
         XCTAssertEqual(router.pendingSearch, AppRouter.PendingSearch(query: "zzzz", play: false))
     }
 
-    /// "Hey Siri, play Get Lucky by Daft Punk in BitChord" arrives as a SiriKit media search.
+    /// "Hey Siri, play Get Lucky by Daft Punk in AuraBeat" arrives as a SiriKit media search.
     func testSirisMediaSearchBecomesTheQuery() async {
         let named = INPlayMediaIntent(mediaSearch: INMediaSearch(mediaType: .song, mediaName: "Get Lucky", artistName: "Daft Punk"))
         XCTAssertEqual(PlayMediaIntentHandler.query(of: named), "Get Lucky Daft Punk")
@@ -82,7 +82,7 @@ final class VoicePlayTests: XCTestCase {
         _ = try await PlayMusicIntent().perform()
         _ = try await PlayMusicIntent(query: "Daft Punk").perform()
         XCTAssertEqual(RecordingIntentHandler.requests, [nil, "Daft Punk"])
-        XCTAssertEqual(BitChordShortcuts.appShortcuts.count, 2)
+        XCTAssertEqual(AuraBeatShortcuts.appShortcuts.count, 2)
     }
 
     func testTheAppShortcutsFailWhenNothingPlays() async {

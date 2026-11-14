@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 import InnerTube
 
@@ -172,7 +172,7 @@ final class CarLibrary {
     }
 
     /// The car's search (onSearch / onGetSearchResult): songs first, then albums, artists and
-    /// playlists as folders. On CarPlay this answers Siri ("play â€¦ in BitChord"): audio apps get no
+    /// playlists as folders. On CarPlay this answers Siri ("play … in AuraBeat"): audio apps get no
     /// on-screen search template.
     func search(_ query: String) async -> [CarNode] {
         let safe = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxSearchQueryCharacters))
@@ -212,7 +212,7 @@ final class CarLibrary {
         return songs.map(CarNode.song)
     }
 
-    /// A library playlist card as a folder (shelfToGridPlaylistItem): `VLâ€¦` ids open as playlists,
+    /// A library playlist card as a folder (shelfToGridPlaylistItem): `VL…` ids open as playlists,
     /// anything else (an album, a podcast) through its browse id.
     static func playlistFolder(_ item: ShelfItem) -> CarNode {
         let browseId = item.browseId ?? "VL\(item.videoId ?? "")"

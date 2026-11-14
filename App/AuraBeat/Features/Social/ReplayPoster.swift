@@ -1,13 +1,13 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Replay
 import SwiftUI
 import Theming
 import UIKit
 
-// Ports ui/replay/ReplayPoster.kt: the Replay as one 1080 Ã— 1920 picture, drawn rather than
+// Ports ui/replay/ReplayPoster.kt: the Replay as one 1080 × 1920 picture, drawn rather than
 // screenshotted. A story card is one fact and a screenshot would carry the status bar and the
 // progress segments; the poster is the whole year (or, from a card's share button, that card),
-// laid out at fixed positions on a canvas â€” so it is drawn with Core Graphics at Android's own
+// laid out at fixed positions on a canvas — so it is drawn with Core Graphics at Android's own
 // coordinates, text placed by its baseline as Android's `drawText` places it.
 
 enum ReplayPoster {
@@ -136,14 +136,14 @@ enum ReplayPoster {
 
     private static func drawHeader(_ content: Content) -> CGFloat {
         text(ReplayText.title(periodLabel: content.periodLabel), x: margin, baseline: 132, font: heading(46), color: .white)
-        let brand = "BitChord"
+        let brand = "AuraBeat"
         let brandFont = heading(46)
         text(brand, x: width - margin, baseline: 132, font: brandFont, color: white(0xE6), alignRight: true)
         // The mark to the left of the word, as the story header and the card carry it.
         let wordWidth = measure(brand, font: brandFont)
         drawLogo(right: width - margin - wordWidth - 20, baseline: 132)
         let credit = [content.holder.isEmpty ? L10n.defaultReplayHolder : content.holder,
-                      content.memberSince.map(L10n.memberSinceValue)].compactMap { $0 }.joined(separator: " Â· ")
+                      content.memberSince.map(L10n.memberSinceValue)].compactMap { $0 }.joined(separator: " · ")
         text(credit.uppercased(with: ReplayText.locale), x: margin, baseline: 182, font: label(24), color: white(0x8C), tracking: 0.10)
         return 300
     }
@@ -151,7 +151,7 @@ enum ReplayPoster {
     private static func drawTotals(_ summary: ReplaySummary, top: CGFloat) -> CGFloat {
         text(ReplayText.minutes(summary.totalMs), x: margin, baseline: top + 120, font: heading(148), color: .white)
         text(L10n.minutesListened.uppercased(with: ReplayText.locale), x: margin, baseline: top + 176, font: label(30), color: white(0xB3), tracking: 0.14)
-        let totals = "\(ReplayText.plays(summary.totalPlays)) Â· \(ReplayText.songs(summary.distinctSongs)) Â· \(ReplayText.artists(summary.distinctArtists))"
+        let totals = "\(ReplayText.plays(summary.totalPlays)) · \(ReplayText.songs(summary.distinctSongs)) · \(ReplayText.artists(summary.distinctArtists))"
         text(totals, x: margin, baseline: top + 232, font: body(30), color: white(0x99))
         return top + 320
     }
@@ -180,7 +180,7 @@ enum ReplayPoster {
         let titleFont = body(30, bold: true)
         text(ellipsised(row.title, font: titleFont, width: textWidth), x: textX, baseline: y + 36, font: titleFont, color: .white)
         let subFont = body(25)
-        let detail = [row.subtitle, ReplayText.listening(row.ms)].compactMap { $0 }.joined(separator: " Â· ")
+        let detail = [row.subtitle, ReplayText.listening(row.ms)].compactMap { $0 }.joined(separator: " · ")
         text(ellipsised(detail, font: subFont, width: textWidth), x: textX, baseline: y + 72, font: subFont, color: white(0x99))
     }
 
@@ -220,12 +220,12 @@ enum ReplayPoster {
     }
 
     private static func drawFooter() {
-        text(L10n.countedOnDeviceWithBitchord, x: margin, baseline: height - 64, font: label(24), color: white(0x73), tracking: 0.08)
+        text(L10n.countedOnDeviceWithAuraBeat, x: margin, baseline: height - 64, font: label(24), color: white(0x73), tracking: 0.08)
     }
 
     // MARK: One story card
 
-    /// The card's content under its headline â€” the same sentence, hero and runners-up as on screen.
+    /// The card's content under its headline — the same sentence, hero and runners-up as on screen.
     private static func drawCard(_ page: ReplayStoryPage, content: Content, top: CGFloat) {
         let summary = content.summary
         switch page {
@@ -253,7 +253,7 @@ enum ReplayPoster {
             y += 62
             text(ellipsised(subtitle, font: subFont, width: textWidth), x: textX, baseline: y, font: subFont, color: white(0xB3))
         }
-        text("\(ReplayText.listening(lead.ms)) Â· \(ReplayText.plays(lead.plays))", x: textX, baseline: y + 62, font: body(44), color: white(0x8C))
+        text("\(ReplayText.listening(lead.ms)) · \(ReplayText.plays(lead.plays))", x: textX, baseline: y + 62, font: body(44), color: white(0x8C))
 
         var rowY = top + hero + 90
         for row in rows.dropFirst() {
@@ -414,7 +414,7 @@ enum ReplayPoster {
     static func ellipsised(_ string: String, font: UIFont, width: CGFloat) -> String {
         if measure(string, font: font) <= width { return string }
         var end = string.count
-        while end > 1, measure(String(string.prefix(end)) + "â€¦", font: font) > width { end -= 1 }
-        return String(string.prefix(end)).trimmingCharacters(in: .whitespaces) + "â€¦"
+        while end > 1, measure(String(string.prefix(end)) + "…", font: font) > width { end -= 1 }
+        return String(string.prefix(end)).trimmingCharacters(in: .whitespaces) + "…"
     }
 }

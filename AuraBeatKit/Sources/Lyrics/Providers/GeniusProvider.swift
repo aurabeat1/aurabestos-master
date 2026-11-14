@@ -1,10 +1,10 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Foundation
 
 /// Web scraper for Genius.com lyrics.
 ///
 /// Used strictly as a last-resort fallback when none of the time-synced providers have
-/// lyrics for a track — `LyricsRepository` starts it lazily and only if every higher
+/// lyrics for a track � `LyricsRepository` starts it lazily and only if every higher
 /// priority source missed. Genius has no timestamps, but carries an immense catalogue:
 ///  1. Search Genius's open multi-search endpoint (no API key required).
 ///  2. Match the best candidate song and take its page URL.
@@ -17,8 +17,8 @@ public struct GeniusProvider: LyricsProvider {
     /// Genius sits behind Cloudflare, and Cloudflare challenges a browser-claiming
     /// User-Agent whose TLS fingerprint and `sec-ch-ua` headers do not back the claim:
     /// measured in September 2026, a Chrome UA is answered `403` with a bot-challenge page
-    /// and a plain one `200`. And the cost of a 403 is invisible — it reads as "no lyrics".
-    private static let userAgent = "BitChord"
+    /// and a plain one `200`. And the cost of a 403 is invisible � it reads as "no lyrics".
+    private static let userAgent = "AuraBeat"
     private static let deadline: TimeInterval = 8
 
     private let http: LyricsHTTP
@@ -154,7 +154,7 @@ public struct GeniusProvider: LyricsProvider {
             // Penalise translations / instrumentals / reviews unless specifically requested.
             let path = item["path"]?.content ?? ""
             if path.kContains("translation", ignoreCase: true) && !wantedTitle.kContains("translation") { score -= 30 }
-            if path.kContains("türkçe", ignoreCase: true) || path.kContains("polskie-tlumaczenie", ignoreCase: true) { score -= 40 }
+            if path.kContains("t�rk�e", ignoreCase: true) || path.kContains("polskie-tlumaczenie", ignoreCase: true) { score -= 40 }
             if path.kContains("tracklist", ignoreCase: true) || path.kContains("album-art", ignoreCase: true) { score -= 50 }
             return score > 0 ? (item, score) : nil
         }
@@ -249,8 +249,8 @@ public struct GeniusProvider: LyricsProvider {
         )
     }
 
-    private static let titleSeparator = LyricsRegex(javaSpace + "*[-–—:]" + javaSpace + "*")
-    private static let decorativeChars = LyricsRegex(#"[♪♫★☆【】《》「」~_]"#)
+    private static let titleSeparator = LyricsRegex(javaSpace + "*[-��:]" + javaSpace + "*")
+    private static let decorativeChars = LyricsRegex(#"[??????��??~_]"#)
     private static let producerTags = LyricsRegex(#"(?i)\b(?:prod(?:uced)?\.?(?:"# + javaSpace + #"+by)?)"# + javaSpace + "+.*$")
     private static let noise = LyricsRegex(
         javaSpace + #"*[(\[]"# + javaSpace

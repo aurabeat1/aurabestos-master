@@ -1,4 +1,4 @@
-﻿import CryptoKit
+import CryptoKit
 import AuraBeatCore
 import Foundation
 import os
@@ -8,7 +8,7 @@ import os
 /// Translation models are deliberately not installed on the device: a model for every
 /// language would cost tens of megabytes each, and translated lyric text is normally a few
 /// kilobytes. Requests go to Google's lightweight web translation endpoint (`sl=auto`, no
-/// key); the compact result is kept in a bounded cache — 12 entries in memory and at most
+/// key); the compact result is kept in a bounded cache � 12 entries in memory and at most
 /// 2 MiB on disk under Caches, where the system may reclaim it.
 ///
 /// **Timing survives translation.** Every translated line keeps its `timeMs`,
@@ -46,7 +46,7 @@ public final class LyricsTranslator: Sendable {
     static let maxParallelRequests = 2
     /// Requests have a 12-second call deadline.
     static let deadline: TimeInterval = 12
-    private static let agent = "BitChord/1.5.2"
+    private static let agent = "AuraBeat/1.5.2"
 
     /// Input Tools changes ASCII digits to the destination script, so match the private-use
     /// wrapper rather than assuming the counter remains ASCII.
@@ -122,7 +122,7 @@ public final class LyricsTranslator: Sendable {
 
     // MARK: Romanization
 
-    /// `lines` in Latin script ("Shizuka na minato ni…"), with the same timing guarantees as
+    /// `lines` in Latin script ("Shizuka na minato ni�"), with the same timing guarantees as
     /// `translate`. `targetLanguage` is still sent as `tl` because the endpoint requires it,
     /// but is not part of the cache key: changing "translate to" cannot change how the source
     /// language is pronounced.
@@ -227,7 +227,7 @@ public final class LyricsTranslator: Sendable {
         return "\u{E000}" + String(repeating: "0", count: max(0, 4 - digits.count)) + digits + "\u{E001}"
     }
 
-    /// Batches answered at most `maxParallelRequests` at a time — two short requests keep a
+    /// Batches answered at most `maxParallelRequests` at a time � two short requests keep a
     /// long lyric fast without competing with playback for every connection. Nil if any
     /// batch failed: a partial answer is discarded, and the original stays on screen.
     private func answers(for batches: [Batch], _ request: @escaping @Sendable (Batch) async throws -> BatchAnswer?) async -> [BatchAnswer]? {
@@ -374,7 +374,7 @@ public final class LyricsTranslator: Sendable {
     }
 
     /// The base language of a tag, lowercased, with Java's legacy aliases folded
-    /// (`iw`→`he`, `in`→`id`, `ji`→`yi`). Empty for something that is not a language tag.
+    /// (`iw`?`he`, `in`?`id`, `ji`?`yi`). Empty for something that is not a language tag.
     static func canonicalLanguage(_ tag: String) -> String {
         let base = String(tag.replacingOccurrences(of: "_", with: "-").split(separator: "-", omittingEmptySubsequences: false).first ?? "")
         let lower = base.lowercased()
@@ -394,7 +394,7 @@ public final class LyricsTranslator: Sendable {
 
     // MARK: Rebuilding
 
-    /// The original lines with the translated text dropped in — timing untouched. An
+    /// The original lines with the translated text dropped in � timing untouched. An
     /// unmapped slot keeps its original text.
     static func rebuild(_ original: [LyricLine], slots: [TextSlot], translated: [String]) -> [LyricLine] {
         var byLine = [Int: [(TextSlot, String)]]()

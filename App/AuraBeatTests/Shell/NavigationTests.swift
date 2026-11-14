@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import PlaybackQueue
 import StreamResolution
 import SwiftUI
@@ -36,7 +36,7 @@ final class DeepLinkRoutingTests: XCTestCase {
     func testAPartyInviteOpensListenTogetherWithTheCodeWaiting() throws {
         let router = AppRouter()
         router.selectedTab = .explore
-        let link = try XCTUnwrap(DeepLink.parse(URL(string: "https://bitchord.kushagrasingh.in/invite/ABC234")!))
+        let link = try XCTUnwrap(DeepLink.parse(URL(string: "https://AuraBeat.kushagrasingh.in/invite/ABC234")!))
         XCTAssertEqual(link, .party(code: "ABC234", server: nil))
 
         router.handle(link, player: nil) { _ in nil }
@@ -183,8 +183,8 @@ final class TabNavigationTests: XCTestCase {
         XCTAssertEqual(AppRoute.browse(LocalBrowseID.downloads), .downloads)
     }
 
-    /// A device folder's own browse id opens the route carrying that folder: browse id → route →
-    /// folder is one mapping (`LocalFolder.browseId`) instead of two that can drift apart again —
+    /// A device folder's own browse id opens the route carrying that folder: browse id ? route ?
+    /// folder is one mapping (`LocalFolder.browseId`) instead of two that can drift apart again �
     /// the drift behind the Local music card opening Downloads.
     func testEveryDeviceFolderOpensTheRouteCarryingThatFolder() {
         for folder in LocalFolder.allCases {

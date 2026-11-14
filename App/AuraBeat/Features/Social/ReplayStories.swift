@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Observation
 import Replay
 import SwiftUI
@@ -16,7 +16,7 @@ final class ReplayStoryPlayer {
     let pages: [ReplayStoryPage]
     /// The card on screen.
     private(set) var current: Int
-    /// How far through the current card's hold, 0â€¦1.
+    /// How far through the current card's hold, 0…1.
     private(set) var progress: Double = 0
     /// A finger is down.
     var held = false
@@ -25,7 +25,7 @@ final class ReplayStoryPlayer {
     var paused = false
     /// Nobody is watching the clock run: the app is in the background, or VoiceOver is reading the
     /// card (a card that turns itself mid-sentence can't be listened to). Android gets the first for
-    /// free â€” its progress is a frame animation, and no frames are drawn in the background.
+    /// free — its progress is a frame animation, and no frames are drawn in the background.
     var suspended = false
 
     let pageDuration: TimeInterval
@@ -49,7 +49,7 @@ final class ReplayStoryPlayer {
     /// The share of the width that means "back": the left edge, as everywhere else.
     static let backZone = 0.32
 
-    /// Whether a touch at `point` on a card of `size` landed on one of the card's own buttons â€” the
+    /// Whether a touch at `point` on a card of `size` landed on one of the card's own buttons — the
     /// cross (top trailing) or the share button (bottom trailing). Android's tap detector never sees
     /// those (the button consumes the touch); here the story's press gesture runs alongside the
     /// buttons, so a tap on Share would otherwise also turn the page behind the share sheet.
@@ -82,7 +82,7 @@ final class ReplayStoryPlayer {
         progress = 0
     }
 
-    /// Advances the clock by `seconds` of real time. A card that runs out moves on â€” except the
+    /// Advances the clock by `seconds` of real time. A card that runs out moves on — except the
     /// last, which fills and holds.
     func tick(_ seconds: TimeInterval) {
         guard isRunning, pageDuration > 0, seconds > 0 else { return }
@@ -120,14 +120,14 @@ struct ReplayStories: View {
         ZStack {
             Color.black.ignoresSafeArea()
             // Fitted rather than filled: whichever of width and height runs out first sets the
-            // size, and the rest is black â€” cropping would take the headline or the share button
+            // size, and the rest is black — cropping would take the headline or the share button
             // off the edge on exactly the phones most likely to run this.
             GeometryReader { proxy in
                 let fitted = Self.fittedSize(in: proxy.size)
                 let scale = Self.canvasScale(forWidth: fitted.width)
                 // A story is a fixed canvas (Android's StoryFrame): its type sizes, the collage and
                 // the room each band gets are set against one phone-width card. On a frame
-                // narrower than that â€” a phone on its side, where the 9:16 card is ~220 pt wide â€”
+                // narrower than that — a phone on its side, where the 9:16 card is ~220 pt wide —
                 // it is drawn at that width and shrunk to fit, rather than laid out again in a
                 // column its contents overflow into the share button.
                 stage
@@ -160,7 +160,7 @@ struct ReplayStories: View {
     /// phone in portrait draws it at its own size and only a sideways one shrinks it.
     static let canvasWidth: CGFloat = 360
 
-    /// The largest 9:16 box that fits in `size` â€” letterboxed rather than cropped.
+    /// The largest 9:16 box that fits in `size` — letterboxed rather than cropped.
     static func fittedSize(in size: CGSize) -> CGSize {
         guard size.width > 0, size.height > 0 else { return .zero }
         let width = min(size.width, size.height * 9 / 16)
@@ -201,7 +201,7 @@ struct ReplayStories: View {
                 .simultaneousGesture(pressGesture(size: proxy.size))
 
                 // Handed the player rather than its progress: the clock ticks 30 times a second, and
-                // only the segments read it â€” reading it here would rebuild every card on each tick.
+                // only the segments read it — reading it here would rebuild every card on each tick.
                 ReplayStoryChrome(title: ReplayText.title(periodLabel: periodLabel), player: player, onClose: onClose)
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: page)
@@ -211,7 +211,7 @@ struct ReplayStories: View {
     }
 
     /// Down: hold the clock. Up quickly without travelling: a tap, which steps by where it landed.
-    /// Up after the long-press timeout: only the hold ending â€” without that line, holding to pause
+    /// Up after the long-press timeout: only the hold ending — without that line, holding to pause
     /// would turn the page the moment the finger came off.
     private func pressGesture(size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
@@ -254,7 +254,7 @@ struct ReplayStories: View {
 
 // MARK: - Chrome
 
-/// The cross, the run of progress segments, and the two words saying what this is â€” over the
+/// The cross, the run of progress segments, and the two words saying what this is — over the
 /// pager, so they stay put while the cards slide under them.
 private struct ReplayStoryChrome: View {
     let title: String
@@ -304,7 +304,7 @@ private struct ReplayStoryChrome: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ReplayLogo(height: 17)
                     .opacity(0.9)
-                Text(verbatim: "BitChord")
+                Text(verbatim: "AuraBeat")
                     .font(.headline.weight(.bold))
                     .foregroundStyle(.white.opacity(0.9))
                     .lineLimit(1)
@@ -409,7 +409,7 @@ private struct ReplayStoryCard: View {
                             .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
                     }
-                    Text("\(ReplayText.listening(lead.ms)) Â· \(ReplayText.plays(lead.plays))")
+                    Text("\(ReplayText.listening(lead.ms)) · \(ReplayText.plays(lead.plays))")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.55))
                         .padding(.top, 4)

@@ -1,11 +1,11 @@
-ï»¿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports data/sources/addon/AddonClient.kt.
 
 /// Why an addon call didn't produce an answer. The split mirrors ``SourceHealth``: a rejection is
 /// something retrying won't fix, unavailability is a server having a bad minute, and not-found is
-/// the protocol's way of saying "I don't hold that" â€” a miss, not a fault.
+/// the protocol's way of saying "I don't hold that" — a miss, not a fault.
 public enum AddonError: LocalizedError, Hashable, Sendable {
     /// Android `AddonException`: the addon or its URL is wrong in a way retrying won't fix.
     case rejected(String)
@@ -72,7 +72,7 @@ final class AddonClient: @unchecked Sendable {
     /// the Sources screen can say so while the user is still looking at the URL they pasted.
     func manifest() async -> Result<AddonManifest, Error> {
         let base = baseUrl
-        return await manifests.get(base, describe: { "â–¶ addon manifest(\(Self.redact(base)))" }) { [self] in
+        return await manifests.get(base, describe: { "? addon manifest(\(Self.redact(base)))" }) { [self] in
             let fetched: Result<AddonManifest, Error> = await fetch(Self.manifestURL(base), as: AddonManifest.self)
             switch fetched {
             case .success(let manifest):
@@ -81,7 +81,7 @@ final class AddonClient: @unchecked Sendable {
                 }
                 if !manifest.isPlayable {
                     let declared = manifest.resources.joined(separator: ", ")
-                    return .failure(AddonError.rejected("This addon declares \(declared) â€” BitChord needs search"))
+                    return .failure(AddonError.rejected("This addon declares \(declared) — AuraBeat needs search"))
                 }
                 return .success(manifest)
             case .failure(AddonError.notFound):
@@ -93,7 +93,7 @@ final class AddonClient: @unchecked Sendable {
         }
     }
 
-    /// Whether `/search` answers, asked without reference to a manifest â€” the second opinion for
+    /// Whether `/search` answers, asked without reference to a manifest — the second opinion for
     /// an addon that never published one. Returns the row count; zero is a success.
     func probeSearch() async -> Result<Int, Error> {
         guard let url = endpoint(["search"], [("q", Self.probeQuery)]) else {
@@ -118,7 +118,7 @@ final class AddonClient: @unchecked Sendable {
         // different quality is a different question.
         return await searches.get(
             sharedCallKey(trimmed, Self.describe(params)),
-            describe: { "â–¶ addon search(\(Self.redact(base))) q=\"\(trimmed)\" tier=\(tier)" }
+            describe: { "? addon search(\(Self.redact(base))) q=\"\(trimmed)\" tier=\(tier)" }
         ) { [self] in
             await fetch(url, as: AddonSearchResponse.self)
         }.map(\.tracks)
@@ -134,7 +134,7 @@ final class AddonClient: @unchecked Sendable {
         let base = baseUrl
         return await streams.get(
             sharedCallKey(trackId, Self.describe(params)),
-            describe: { "â–¶ addon stream(\(Self.redact(base))) id=\(trackId) tier=\(tier)" }
+            describe: { "? addon stream(\(Self.redact(base))) id=\(trackId) tier=\(tier)" }
         ) { [self] in
             await fetch(url, as: AddonStream.self)
         }
@@ -167,7 +167,7 @@ final class AddonClient: @unchecked Sendable {
     /// What the manifest and the tier decide, without the `atmos` hint.
     private func derivedSettings(for tier: String) async -> [(String, String)] {
         // The derived parameters change only when the manifest does, and the manifest is fetched
-        // once per TTL â€” so deriving them once per tier, briefly, is the same answer. A single
+        // once per TTL — so deriving them once per tier, briefly, is the same answer. A single
         // match asks several times (searches, streams, retries) and used to re-derive each time.
         if let memo = quietLock.withLock({ settingsMemo[tier] }),
            Date().timeIntervalSince(memo.at) < Self.settingsMemoLifetime {
@@ -210,7 +210,7 @@ final class AddonClient: @unchecked Sendable {
 
     // MARK: Transport
 
-    /// `{base}/{segmentsâ€¦}?{params}`, every part properly encoded.
+    /// `{base}/{segments…}?{params}`, every part properly encoded.
     func endpoint(_ segments: [String], _ params: [(String, String)]) -> URL? {
         guard var components = URLComponents(string: baseUrl), let scheme = components.scheme?.lowercased(),
               scheme == "http" || scheme == "https", components.host?.isEmpty == false else { return nil }
@@ -234,13 +234,13 @@ final class AddonClient: @unchecked Sendable {
         do {
             let data = try await body(url)
             let decoded = try JSONDecoder().decode(T.self, from: data)
-            SourcesLog.d("  âœ“ addon call \(call) answered in \(TrackLog.ms(since: started))ms")
+            SourcesLog.d("  ? addon call \(call) answered in \(TrackLog.ms(since: started))ms")
             return .success(decoded)
         } catch {
             if !(error is CancellationError), (error as? AddonError) != .notFound {
-                // A miss is not worth a line; everything else is â€” this is the only place that
+                // A miss is not worth a line; everything else is — this is the only place that
                 // knows why an addon didn't answer.
-                SourcesLog.w("  âœ— addon call failed \(call) after \(TrackLog.ms(since: started))ms: \(error.localizedDescription)")
+                SourcesLog.w("  ? addon call failed \(call) after \(TrackLog.ms(since: started))ms: \(error.localizedDescription)")
             }
             return .failure(error)
         }
@@ -287,7 +287,7 @@ final class AddonClient: @unchecked Sendable {
                 quietLock.withLock { quietUntil = Date().addingTimeInterval(delay) }
                 attempt += 1
             case 429:
-                throw AddonError.unavailable("This addon is rate limiting BitChord")
+                throw AddonError.unavailable("This addon is rate limiting AuraBeat")
             default:
                 throw AddonError.rejected("HTTP \(status)")
             }
@@ -314,7 +314,7 @@ final class AddonClient: @unchecked Sendable {
         }
     }
 
-    /// Makes the next catalogue and stream lookups real requests without disturbing one in flight â€”
+    /// Makes the next catalogue and stream lookups real requests without disturbing one in flight —
     /// the listener's explicit "Upgrade quality", which must recover from a cached empty answer.
     func clearCompletedTrackCalls() async {
         await searches.clearCompleted()

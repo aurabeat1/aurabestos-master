@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import UniformTypeIdentifiers
 import XCTest
 @testable import AuraBeat
@@ -11,7 +11,7 @@ final class DeepLinkShareTests: XCTestCase {
 
     func testASharedAlbumLinkOpensThatAlbum() throws {
         let handoff = try XCTUnwrap(SharedLinkHandoff.appURL(link: albumShare, text: nil))
-        XCTAssertEqual(handoff.scheme, "bitchord")
+        XCTAssertEqual(handoff.scheme, "AuraBeat")
         XCTAssertEqual(DeepLink.parse(handoff), .page(browseId: "VLOLAK5uy_kVyE3BHXL4Tzp7hVUbSgcUhOZpcj2GkpY"))
     }
 
@@ -34,7 +34,7 @@ final class DeepLinkShareTests: XCTestCase {
     /// A share the system wouldn't open the app for waits in the App Group, is served once when the
     /// app comes to the front, and goes stale after a while.
     func testAWaitingShareIsServedOnceWhenTheAppOpens() throws {
-        let suite = "bitchord.system.share.\(UUID().uuidString)"
+        let suite = "AuraBeat.system.share.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let handoff = try XCTUnwrap(SharedLinkHandoff.appURL(link: albumShare, text: nil))
@@ -52,7 +52,7 @@ final class DeepLinkShareTests: XCTestCase {
 
     /// The app coming to the front before the window has built its model still serves the share.
     func testAWaitingShareIsServedEvenBeforeTheWindowBuiltItsApp() throws {
-        let suite = "bitchord.system.share.\(UUID().uuidString)"
+        let suite = "AuraBeat.system.share.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         SharedLinkHandoff.save(try XCTUnwrap(SharedLinkHandoff.appURL(link: albumShare, text: nil)), to: defaults)

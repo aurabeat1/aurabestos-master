@@ -1,4 +1,4 @@
-﻿import XCTest
+import XCTest
 import AuraBeatCore
 import AuraBeatTestSupport
 @testable import AudioCache
@@ -367,7 +367,7 @@ final class CachePersistenceTests: XCTestCase {
     func testMovingTheCacheKeepsEveryEntryWithoutFetchingIt() async throws {
         let root = try makeTemporaryDirectory()
         let legacy = root.appending(path: "Caches/AudioCache", directoryHint: .isDirectory)
-        let moved = root.appending(path: "Application Support/BitChord/AudioCache", directoryHint: .isDirectory)
+        let moved = root.appending(path: "Application Support/AuraBeat/AudioCache", directoryHint: .isDirectory)
         let whole = AudioCacheKey.youtube(videoId: "movedWhole")
         let partial = AudioCacheKey.substitute(videoId: "movedPart", atmosAllowed: true)
         let body = patternData(count: 600_000)

@@ -1,4 +1,4 @@
-﻿#if DEBUG
+#if DEBUG
 import AuraBeatCore
 import Lyrics
 import SwiftUI
@@ -39,11 +39,11 @@ enum LyricsDemo {
 
     /// Invented Japanese lines in kanji and kana, line-synced and timed like an LRCLIB answer.
     static let japanese: [LyricLine] = [
-        LyricLine(timeMs: 1_410, text: "静かな港に灯りがともる頃に", sungUntilMs: 6_830),
+        LyricLine(timeMs: 1_410, text: "?????????????", sungUntilMs: 6_830),
         LyricLine(timeMs: 6_830, text: ""),
-        LyricLine(timeMs: 8_920, text: "遠い波の音が窓をたたく朝", sungUntilMs: 15_680),
-        LyricLine(timeMs: 15_680, text: "「おかえり」とうたうよ", sungUntilMs: 19_200),
-        LyricLine(timeMs: 19_200, text: "小さな舟で明日へ向かった", sungUntilMs: 24_000),
+        LyricLine(timeMs: 8_920, text: "????????????", sungUntilMs: 15_680),
+        LyricLine(timeMs: 15_680, text: "???????????", sungUntilMs: 19_200),
+        LyricLine(timeMs: 19_200, text: "????????????", sungUntilMs: 24_000),
     ]
 
     static let japaneseTranslated: [LyricLine] = [
@@ -65,7 +65,7 @@ enum LyricsDemo {
         LyricLine(timeMs: 0, text: "We'll find the shore tonight"),
     ]
 
-    static let track = LyricsTrack(videoId: "demo-lighthouse", title: "Lighthouse", artist: "BitChord", album: nil, durationMs: 200_000, localFileURL: nil)
+    static let track = LyricsTrack(videoId: "demo-lighthouse", title: "Lighthouse", artist: "AuraBeat", album: nil, durationMs: 200_000, localFileURL: nil)
 
     /// A provider that answers after `delay` with `lines`, or with nothing.
     struct Provider: LyricsProvider {

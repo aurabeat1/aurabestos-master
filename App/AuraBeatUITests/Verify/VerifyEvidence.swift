@@ -1,6 +1,6 @@
 import XCTest
 
-/// Helpers for the verification drives in this folder, which run in the `BitChordE2E` test plan.
+/// Helpers for the verification drives in this folder, which run in the `AuraBeatE2E` test plan.
 /// Each `capture` keeps a named screenshot in the result bundle, even when the test passes, so a
 /// run can be checked by eye in Xcode's test report. Name steps "1-launched", "2-…" so they sort in order.
 extension XCTestCase {

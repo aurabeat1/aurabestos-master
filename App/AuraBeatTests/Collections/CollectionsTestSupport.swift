@@ -1,4 +1,4 @@
-ï»¿import AuraBeatCore
+import AuraBeatCore
 import Canvas
 import Downloads
 import InnerTube
@@ -56,7 +56,7 @@ final class FakeCollectionsService: CollectionsService {
     }
 
     /// When `holdLibrary` is set, `library()` fulfills `libraryEntered` and then waits for
-    /// `releaseLibrary()` before answering â€” a test can hold a fetch open and look at what the
+    /// `releaseLibrary()` before answering — a test can hold a fetch open and look at what the
     /// store paints while the fetch is still in flight.
     var holdLibrary = false
     var libraryEntered: XCTestExpectation?
@@ -234,7 +234,7 @@ enum CollectionsFixtures {
         YTMusicRepository.SongPage(
             songs: albumSongs, continuation: nil,
             library: LibraryState(playlistId: "OLAK5uy_album", saved: false),
-            header: InnerTubeParser.BrowseHeader(title: "Discovery", subtitle: "Album â€¢ Daft Punk â€¢ 2001", thumbnailUrl: nil),
+            header: InnerTubeParser.BrowseHeader(title: "Discovery", subtitle: "Album • Daft Punk • 2001", thumbnailUrl: nil),
             description: "Discovery is the second studio album by French electronic music duo Daft Punk."
         )
     }
@@ -278,7 +278,7 @@ func makeCollectionsStore(_ given: FakeCollectionsService? = nil) -> (Collection
 @MainActor
 func makeCollectionsTestModel(_ test: XCTestCase, service given: FakeCollectionsService? = nil) -> (AppModel, CollectionsStore, FakeCollectionsService) {
     let service = given ?? FakeCollectionsService()
-    let suite = "bitchord.collections.tests.\(UUID().uuidString)"
+    let suite = "AuraBeat.collections.tests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     var launch = AppLaunchOptions()
     launch.restoresQueue = false

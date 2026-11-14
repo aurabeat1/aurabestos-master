@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports playback/PartyPersonalQueueStash.kt onto Core's JSONFileStore.
@@ -33,7 +33,7 @@ public final class PartyPersonalQueueStash: @unchecked Sendable {
         self.store = store
     }
 
-    /// The stash the app uses: `Application Support/BitChord/Playback`.
+    /// The stash the app uses: `Application Support/AuraBeat/Playback`.
     public static func standard() -> PartyPersonalQueueStash {
         PartyPersonalQueueStash(store: .applicationSupport("Playback"))
     }

@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 import AuraBeatCore
 
 // Ports data/sources/addon/SourceFormats.kt.
@@ -6,7 +6,7 @@ import AuraBeatCore
 /// What kind of thing is on the end of a URL somebody pasted.
 ///
 /// The Sources screen accepts any link. A manifest is a *description* of an addon and the endpoints
-/// are the addon, so a missing or oddly named manifest is not a reason to refuse anything â€” the
+/// are the addon, so a missing or oddly named manifest is not a reason to refuse anything — the
 /// last thing tried is always "does `/search` answer". And a refusal says what was found, not just
 /// that it wasn't wanted.
 public enum DetectedSourceFormat: Hashable, Sendable {
@@ -28,7 +28,7 @@ public enum SourceFormats {
         let url = rawUrl.trimmingCharacters(in: .whitespacesAndNewlines).trimmingTrailing("/")
         guard let parsed = URL(string: url), let scheme = parsed.scheme?.lowercased(),
               scheme == "http" || scheme == "https", parsed.host()?.isEmpty == false else {
-            return .unsupported(reason: "That is not a web address BitChord can open")
+            return .unsupported(reason: "That is not a web address AuraBeat can open")
         }
 
         let base = AddonClient.normalizeBase(url)
@@ -54,11 +54,11 @@ public enum SourceFormats {
             }
         }
 
-        // Nothing readable was published. Ask the endpoints â€” the pass that lets an addon with no
+        // Nothing readable was published. Ask the endpoints — the pass that lets an addon with no
         // manifest be added at all.
         let probe = AddonClient(baseUrl: base, session: session, atmosWanted: atmosWanted)
         if case .success = await probe.probeSearch() {
-            SourcesLog.d("identify(\(AddonClient.redact(base))) â€” no manifest, but /search answered")
+            SourcesLog.d("identify(\(AddonClient.redact(base))) — no manifest, but /search answered")
             return .addon(manifest: synthesised(base), baseUrl: base)
         }
         // What was actually found beats the transport error from a URL the user never typed.
@@ -73,7 +73,7 @@ public enum SourceFormats {
             return .unsupported(reason: "That address did not return JSON")
         }
         guard let object = root.objectValue else {
-            return .unsupported(reason: "That JSON is a list, and every format BitChord reads is an object")
+            return .unsupported(reason: "That JSON is a list, and every format AuraBeat reads is an object")
         }
 
         // 1. A module index: its "category:*" marker belongs to no other format.
@@ -95,7 +95,7 @@ public enum SourceFormats {
             // Search is the one thing required, and only when the addon said what it does.
             if !manifest.resources.isEmpty, !manifest.declares("search") {
                 let declared = manifest.resources.joined(separator: ", ")
-                return .unsupported(reason: "This addon declares \(declared) â€” BitChord needs search")
+                return .unsupported(reason: "This addon declares \(declared) — AuraBeat needs search")
             }
             return .addon(manifest: manifest, baseUrl: AddonClient.normalizeBase(url))
         }
@@ -107,11 +107,11 @@ public enum SourceFormats {
             if case .array(let items)? = object[key] { return !items.isEmpty }
             return false
         }) {
-            return .unsupported(reason: "That JSON lists \"\(listKey)\", which is not a format BitChord reads")
+            return .unsupported(reason: "That JSON lists \"\(listKey)\", which is not a format AuraBeat reads")
         }
 
         let keys = orderedKeys(body).prefix(4).joined(separator: ", ")
-        return .unsupported(reason: "Unrecognised JSON â€” it holds \(keys.isEmpty ? "nothing" : keys)")
+        return .unsupported(reason: "Unrecognised JSON — it holds \(keys.isEmpty ? "nothing" : keys)")
     }
 
     public static func detect(_ body: String, url: String = "") -> DetectedSourceFormat {

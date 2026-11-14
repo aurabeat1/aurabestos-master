@@ -1,11 +1,11 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Integrations
 import Playback
 import SwiftUI
 import XCTest
 @testable import AuraBeat
 
-/// PORTING §2.9 "Discord Rich Presence": signing in (the web login's token harvest, or a pasted
+/// PORTING �2.9 "Discord Rich Presence": signing in (the web login's token harvest, or a pasted
 /// token verified first), the card's settings, and the live preview of what Discord will show.
 @MainActor
 final class DiscordPresenceScreenTests: XCTestCase {
@@ -112,7 +112,7 @@ final class DiscordPresenceScreenTests: XCTestCase {
                                          options: DiscordPresenceStatus.allCases, selected: .idle,
                                          label: \.label, detail: { $0.detail },
                                          onSelect: { _ in }, onDismiss: {}).accountTestEnvironment(app))
-        accountHostAndLayOut(TextValueAlert(title: L10n.name, message: "", placeholder: "BitChord", initial: "",
+        accountHostAndLayOut(TextValueAlert(title: L10n.name, message: "", placeholder: "AuraBeat", initial: "",
                                             onSave: { _ in }, onDismiss: {}).accountTestEnvironment(app))
         accountHostAndLayOut(DiscordLoginScreen(startsLoading: false).accountTestEnvironment(app))
     }

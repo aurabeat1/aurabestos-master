@@ -1,4 +1,4 @@
-ï»¿import Foundation
+import Foundation
 
 /// The log file on the device: every ``TrackLog`` line and every ``DebugLog`` line, at all four
 /// levels and in release builds too, appended to `Library/Application Support/Logs/aurabeat.log`.
@@ -111,7 +111,7 @@ public final class DiagnosticLog: @unchecked Sendable {
 
     /// `message` cut to `limit` characters, with a note of how many went.
     static func cap(_ message: String, to limit: Int) -> String {
-        message.count > limit ? String(message.prefix(limit)) + "â€¦(\(message.count - limit) more)" : message
+        message.count > limit ? String(message.prefix(limit)) + "…(\(message.count - limit) more)" : message
     }
 
     private static let queryString = try! NSRegularExpression(pattern: #"(https?://[^\s"'<>?#]*)\?[^\s"'<>]*"#)
@@ -191,6 +191,6 @@ public final class DiagnosticLog: @unchecked Sendable {
 
     /// The line that opens the log: which build, on which device, in which time zone.
     public static func launchHeader() -> String {
-        "log started: BitChord \(TrackLog.buildDescription()) Â· \(TrackLog.deviceDescription()) Â· tz \(TimeZone.current.identifier)"
+        "log started: AuraBeat \(TrackLog.buildDescription()) · \(TrackLog.deviceDescription()) · tz \(TimeZone.current.identifier)"
     }
 }
