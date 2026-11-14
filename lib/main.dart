@@ -182,6 +182,44 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   double _spatialDepth = 0.25;
   double _spatialIntensity = 0.75;
 
+  // Settings Category & Search State ("All Categories Way")
+  int _selectedSettingsCategory = 0; // 0: All, 1: Audio Quality, 2: Playback & DSP, 3: Appearance, 4: Downloads & Storage, 5: Your Data & Backup, 6: About
+  String _settingsSearchQuery = '';
+
+  // Audio Quality Settings
+  String _wifiStreamingQuality = 'Lossless FLAC (24-bit/96kHz)';
+  String _cellularStreamingQuality = 'High AAC (256kbps)';
+  bool _dolbyAtmosEnabled = true;
+  String _directSourceStreamMode = 'Always';
+  bool _smartVersionAlignment = true;
+
+  // Playback & DSP Settings
+  bool _loudnessNormalization = true;
+  bool _skipSilence = false;
+  double _crossfadeDuration = 3.5;
+  bool _automixEnabled = true;
+  List<double> _equalizerBands = [0.0, 1.5, 2.0, 0.5, -0.5, 1.0, 2.5]; // 32Hz, 64Hz, 250Hz, 1kHz, 4kHz, 8kHz, 16kHz
+  String _equalizerPreset = 'Aura Signature';
+
+  // Appearance Settings
+  bool _syncedLyricsKaraoke = true;
+  bool _unfocusedLyricsBlur = true;
+  bool _fullScreenCoverArt = true;
+  bool _animatedCanvasEnabled = true;
+  bool _reduceAnimations = false;
+
+  // Downloads & Storage Settings
+  String _downloadAudioQuality = 'Lossless FLAC';
+  bool _downloadWifiOnly = true;
+  double _songCacheLimitGB = 5.0;
+  int _cachedSongsCount = 142;
+  double _cachedStorageMB = 1840.0;
+
+  // Data & Backup Settings
+  bool _workOutGenres = true;
+  bool _keepDiagnosticLogs = true;
+  bool _showNerdStats = false;
+
   final List<SongItem> _songs = [
     const SongItem(
       id: '1',
@@ -385,29 +423,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               children: [
                 _buildHeader(isDark, cardBg, textPrimary, textMuted),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Aesthetic Hero Banner featuring the Emblem
-                        _buildAestheticHero(isDark),
-                        const SizedBox(height: 36),
-
-                        // Section 1: Quick Picks
-                        _buildSectionHeader('Curated Atmosphere', 'Recently loved & recommended', textPrimary, textMuted),
-                        const SizedBox(height: 16),
-                        _buildSongList(isDark, cardBg, cardBorder, textPrimary, textMuted),
-                        const SizedBox(height: 36),
-
-                        // Section 2: Aesthetic Moods & Vibe Collections
-                        _buildSectionHeader('Aesthetic Vibes', 'Handcrafted frequencies', textPrimary, textMuted),
-                        const SizedBox(height: 16),
-                        _buildVibePills(isDark),
-                        const SizedBox(height: 48),
-                      ],
-                    ),
-                  ),
+                  child: _selectedNav == 4
+                      ? _buildSettingsDashboard(isDark, cardBg, cardBorder, textPrimary, textMuted)
+                      : _buildMainContent(isDark, cardBg, cardBorder, textPrimary, textMuted),
                 ),
 
                 // Floating Aesthetic Bottom Player Dock
@@ -466,6 +484,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           _buildNavItem(1, Icons.auto_awesome, 'Aura Mix', isDark),
           _buildNavItem(2, Icons.favorite_rounded, 'Favorites', isDark),
           _buildNavItem(3, Icons.album_rounded, 'Library', isDark),
+          _buildNavItem(4, Icons.settings_rounded, 'Settings', isDark),
 
           const Spacer(),
 
@@ -1092,6 +1111,1527 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           },
         );
       },
+    );
+  }
+
+  // ==========================================
+  // NAVIGATION VIEWS & CATEGORIZED SETTINGS
+  // ==========================================
+
+  Widget _buildMainContent(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    if (_selectedNav == 1) {
+      return _buildAuraMixContent(isDark, cardBg, cardBorder, textPrimary, textMuted);
+    } else if (_selectedNav == 2) {
+      return _buildFavoritesContent(isDark, cardBg, cardBorder, textPrimary, textMuted);
+    } else if (_selectedNav == 3) {
+      return _buildLibraryContent(isDark, cardBg, cardBorder, textPrimary, textMuted);
+    }
+    // Default: Discover (_selectedNav == 0)
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Aesthetic Hero Banner featuring the Emblem
+          _buildAestheticHero(isDark),
+          const SizedBox(height: 36),
+
+          // Section 1: Quick Picks
+          _buildSectionHeader('Curated Atmosphere', 'Recently loved & recommended', textPrimary, textMuted),
+          const SizedBox(height: 16),
+          _buildSongList(isDark, cardBg, cardBorder, textPrimary, textMuted),
+          const SizedBox(height: 36),
+
+          // Section 2: Aesthetic Moods & Vibe Collections
+          _buildSectionHeader('Aesthetic Vibes', 'Handcrafted frequencies', textPrimary, textMuted),
+          const SizedBox(height: 16),
+          _buildVibePills(isDark),
+          const SizedBox(height: 48),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuraMixContent(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: isDark
+                    ? [const Color(0xFF2E241E), const Color(0xFF1B1614)]
+                    : [const Color(0xFFFDE4C8), const Color(0xFFFFF7ED)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: cardBorder),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Icon(Icons.auto_awesome, color: Color(0xFFFEDBB3), size: 36),
+                ),
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Aura Mix · Dynamic Continuous Radio',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: textPrimary),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'AI-powered beat matching, harmonic transitions, and zero silence between tracks.',
+                        style: TextStyle(fontSize: 13, color: textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 32),
+          _buildSectionHeader('Continuous Mix Stream', 'Handpicked beat-aligned tracks', textPrimary, textMuted),
+          const SizedBox(height: 16),
+          _buildSongList(isDark, cardBg, cardBorder, textPrimary, textMuted),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFavoritesContent(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader('Your Favorites', 'Tracks you\'ve loved and saved', textPrimary, textMuted),
+          const SizedBox(height: 16),
+          _buildSongList(isDark, cardBg, cardBorder, textPrimary, textMuted),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLibraryContent(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader('Your Library', 'Playlists, albums & cached streams', textPrimary, textMuted),
+          const SizedBox(height: 16),
+          _buildSongList(isDark, cardBg, cardBorder, textPrimary, textMuted),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // ALL CATEGORIES SETTINGS DASHBOARD
+  // ==========================================
+
+  Widget _buildSettingsDashboard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    final search = _settingsSearchQuery.trim().toLowerCase();
+
+    bool matchesSearch(List<String> terms) {
+      if (search.isEmpty) return true;
+      return terms.any((t) => t.toLowerCase().contains(search));
+    }
+
+    final showAudioQuality = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 1) &&
+        matchesSearch(['audio', 'quality', 'wifi', 'cellular', 'flac', 'lossless', 'dolby', 'atmos', 'direct', 'stream', 'alignment']);
+    final showPlayback = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 2) &&
+        matchesSearch(['playback', 'spatial', 'dsp', 'equalizer', 'eq', 'soundstage', 'binaural', 'loudness', 'crossfade', 'automix', 'silence']);
+    final showAppearance = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 3) &&
+        matchesSearch(['appearance', 'theme', 'dark', 'light', 'espresso', 'beige', 'lyrics', 'blur', 'artwork', 'cover', 'canvas', 'motion', 'animation']);
+    final showDownloads = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 4) &&
+        matchesSearch(['downloads', 'storage', 'cache', 'offline', 'clear', 'limit', 'gigabytes']);
+    final showData = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 5) &&
+        matchesSearch(['data', 'backup', 'export', 'import', 'replay', 'stats', 'genres', 'wrapped', 'history']);
+    final showAbout = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 6) &&
+        matchesSearch(['about', 'version', 'aurabeat', 'github', 'discord', 'diagnostics', 'nerd', 'logs', 'developer']);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top Title & Subtitle
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Settings',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.5,
+                        color: textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'All settings organized into dedicated categories: audio fidelity, spatial DSP, visual aesthetics, storage, and cloud data.',
+                      style: TextStyle(fontSize: 13, color: textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF26201D) : const Color(0xFFFFF4E6),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: cardBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.verified_rounded, color: Color(0xFFFEDBB3), size: 16),
+                    const SizedBox(width: 8),
+                    Text(
+                      'AuraBeat Pro v1.0',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Search Field for Settings
+          Container(
+            height: 46,
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF2A231F) : const Color(0xFFFFF2E2),
+              borderRadius: BorderRadius.circular(23),
+              border: Border.all(color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, size: 20, color: textMuted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    onChanged: (val) => setState(() => _settingsSearchQuery = val),
+                    controller: TextEditingController(text: _settingsSearchQuery)..selection = TextSelection.fromPosition(TextPosition(offset: _settingsSearchQuery.length)),
+                    decoration: InputDecoration(
+                      hintText: 'Search all settings, audio quality, spatial DSP, cache, themes...',
+                      hintStyle: TextStyle(color: textMuted, fontSize: 13),
+                      border: InputBorder.none,
+                      isDense: true,
+                    ),
+                    style: TextStyle(color: textPrimary, fontSize: 13),
+                  ),
+                ),
+                if (_settingsSearchQuery.isNotEmpty)
+                  IconButton(
+                    icon: Icon(Icons.close_rounded, size: 18, color: textMuted),
+                    onPressed: () => setState(() => _settingsSearchQuery = ''),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Category Pills Selector ("All Categories Way")
+          _buildSettingsCategoryBar(isDark, textPrimary, textMuted),
+          const SizedBox(height: 28),
+
+          // Categorized Setting Panels
+          if (showAudioQuality) ...[
+            _buildAudioQualitySettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
+            const SizedBox(height: 24),
+          ],
+
+          if (showPlayback) ...[
+            _buildPlaybackSpatialSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
+            const SizedBox(height: 24),
+          ],
+
+          if (showAppearance) ...[
+            _buildAppearanceSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
+            const SizedBox(height: 24),
+          ],
+
+          if (showDownloads) ...[
+            _buildDownloadsStorageSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
+            const SizedBox(height: 24),
+          ],
+
+          if (showData) ...[
+            _buildYourDataSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
+            const SizedBox(height: 24),
+          ],
+
+          if (showAbout) ...[
+            _buildAboutSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
+            const SizedBox(height: 24),
+          ],
+
+          if (!showAudioQuality && !showPlayback && !showAppearance && !showDownloads && !showData && !showAbout)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 48),
+              alignment: Alignment.center,
+              child: Column(
+                children: [
+                  Icon(Icons.search_off_rounded, size: 48, color: textMuted),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No settings match "${_settingsSearchQuery}"',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      _settingsSearchQuery = '';
+                      _selectedSettingsCategory = 0;
+                    }),
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Show All Categories'),
+                  ),
+                ],
+              ),
+            ),
+
+          const SizedBox(height: 48),
+        ],
+      ),
+    );
+  }
+
+  // Horizontal Category Bar
+  Widget _buildSettingsCategoryBar(bool isDark, Color textPrimary, Color textMuted) {
+    final categories = [
+      {'id': 0, 'label': 'All Categories', 'icon': Icons.grid_view_rounded, 'color': const Color(0xFFFEDBB3)},
+      {'id': 1, 'label': 'Audio Quality', 'icon': Icons.graphic_eq_rounded, 'color': Colors.purpleAccent},
+      {'id': 2, 'label': 'Playback & Spatial DSP', 'icon': Icons.spatial_audio_rounded, 'color': Colors.orangeAccent},
+      {'id': 3, 'label': 'Appearance & Themes', 'icon': Icons.palette_rounded, 'color': Colors.pinkAccent},
+      {'id': 4, 'label': 'Downloads & Storage', 'icon': Icons.folder_zip_rounded, 'color': Colors.lightBlueAccent},
+      {'id': 5, 'label': 'Your Data & Backup', 'icon': Icons.cloud_sync_rounded, 'color': Colors.indigoAccent},
+      {'id': 6, 'label': 'About & Diagnostics', 'icon': Icons.info_rounded, 'color': Colors.tealAccent},
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: categories.map((cat) {
+          final id = cat['id'] as int;
+          final label = cat['label'] as String;
+          final icon = cat['icon'] as IconData;
+          final color = cat['color'] as Color;
+          final isSelected = _selectedSettingsCategory == id;
+
+          return Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: InkWell(
+              onTap: () => setState(() => _selectedSettingsCategory = id),
+              borderRadius: BorderRadius.circular(20),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (isDark ? const Color(0xFFFEDBB3) : Colors.black)
+                      : (isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04)),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected
+                        ? (isDark ? const Color(0xFFFEDBB3) : Colors.black)
+                        : Colors.transparent,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 15,
+                      color: isSelected
+                          ? (isDark ? Colors.black : const Color(0xFFFEDBB3))
+                          : (isSelected ? textPrimary : textMuted),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected
+                            ? (isDark ? Colors.black : const Color(0xFFFEDBB3))
+                            : textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // ==========================================
+  // CATEGORY 1: AUDIO QUALITY & STREAMING
+  // ==========================================
+
+  Widget _buildAudioQualitySettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return _buildSettingSectionContainer(
+      'Audio Quality & Streaming',
+      'Lossless FLAC, high bitrate cellular presets, Dolby Atmos passthrough',
+      Icons.graphic_eq_rounded,
+      Colors.purpleAccent,
+      [
+        _buildSettingChoiceRow(
+          'Wi-Fi Streaming Quality',
+          'Bitrate ceiling when streaming on home or office broadband networks',
+          _wifiStreamingQuality,
+          [
+            'Lossless FLAC (24-bit/96kHz)',
+            'High AAC (320kbps)',
+            'Medium AAC (192kbps)',
+            'Low AAC (128kbps)',
+          ],
+          (val) => setState(() => _wifiStreamingQuality = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+        _buildSettingChoiceRow(
+          'Cellular Mobile Data Quality',
+          'Streaming bandwidth ceiling when roaming on mobile data',
+          _cellularStreamingQuality,
+          [
+            'High AAC (256kbps)',
+            'Medium AAC (192kbps)',
+            'Data Saver (96kbps)',
+          ],
+          (val) => setState(() => _cellularStreamingQuality = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+        _buildSettingSwitchRow(
+          'Dolby Atmos & Multi-Channel Bitstream',
+          'Send uncompressed E-AC-3 surround bitstream to connected hardware DACs',
+          _dolbyAtmosEnabled,
+          (val) => setState(() => _dolbyAtmosEnabled = val),
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: 'Spatial Passthrough',
+        ),
+        _buildDivider(isDark),
+        _buildSettingChoiceRow(
+          'Direct Source Stream',
+          'Bypass transcoding proxy to retrieve source audio directly from addons',
+          _directSourceStreamMode,
+          ['Always', 'Queue Only', 'Off'],
+          (val) => setState(() => _directSourceStreamMode = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+        _buildSettingSwitchRow(
+          'Smart Version Alignment',
+          'Waveform analysis that skips music video intro silence, dialogue & skits',
+          _smartVersionAlignment,
+          (val) => setState(() => _smartVersionAlignment = val),
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: 'Smart Sync',
+        ),
+      ],
+      isDark,
+      cardBg,
+      cardBorder,
+      textPrimary,
+      textMuted,
+    );
+  }
+
+  // ==========================================
+  // CATEGORY 2: PLAYBACK & SPATIAL AUDIO DSP
+  // ==========================================
+
+  Widget _buildPlaybackSpatialSettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    final peach = const Color(0xFFFEDBB3);
+
+    return _buildSettingSectionContainer(
+      'Playback & Spatial Audio DSP',
+      'Binaural ITD crossfeed, dynamic soundstage matrixing, 7-band graphic EQ',
+      Icons.spatial_audio_rounded,
+      Colors.orangeAccent,
+      [
+        // Master Spatial Audio Switch
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                _isSpatialAudio ? Icons.spatial_audio_rounded : Icons.spatial_audio_off_rounded,
+                color: peach,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'AuraBeat Spatial Audio Engine',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _isSpatialAudio ? 'Active · 96kHz Binaural HRTF Crossfeed' : 'Bypassed (Original Stereo)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _isSpatialAudio ? const Color(0xFFD47A46) : textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: _isSpatialAudio,
+              activeColor: Colors.black,
+              activeTrackColor: peach,
+              onChanged: (val) {
+                setState(() => _isSpatialAudio = val);
+                WebAudioBridge.setSpatial(val, _spatialWidth, _spatialDepth, _spatialIntensity);
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+
+        // Live 3D Soundstage Visualizer Canvas
+        Container(
+          height: 130,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: isDark ? Colors.black38 : const Color(0xFFF6E8D7),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: CustomPaint(
+            painter: _SoundstagePainter(
+              isEnabled: _isSpatialAudio,
+              intensity: _spatialIntensity,
+              width: _spatialWidth,
+              depth: _spatialDepth,
+              accentColor: isDark ? peach : Colors.black,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        if (_isSpatialAudio) ...[
+          // Acoustic Presets
+          Text('Acoustic Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _buildSettingsPresetChip('Natural', 1.8, 0.40, 0.90, isDark),
+              _buildSettingsPresetChip('Wide', 2.2, 0.55, 1.0, isDark),
+              _buildSettingsPresetChip('Concert', 2.5, 0.75, 1.0, isDark),
+              _buildSettingsPresetChip('Studio', 1.4, 0.20, 0.75, isDark),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Spatial Intensity Slider
+          _buildSettingSliderRow(
+            'Spatial Intensity',
+            'Master binaural wet/dry blending ratio',
+            _spatialIntensity,
+            0.0,
+            1.0,
+            '${(_spatialIntensity * 100).toInt()}%',
+            (val) {
+              setState(() {
+                _spatialIntensity = val;
+                _spatialPreset = 'Custom';
+              });
+              WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, val);
+            },
+            isDark,
+            textPrimary,
+            textMuted,
+          ),
+
+          // Soundstage Width Slider
+          _buildSettingSliderRow(
+            'Soundstage Width',
+            'Interaural channel separation and stereo widening',
+            _spatialWidth,
+            1.0,
+            2.5,
+            '${(_spatialWidth * 100).toInt()}%',
+            (val) {
+              setState(() {
+                _spatialWidth = val;
+                _spatialPreset = 'Custom';
+              });
+              WebAudioBridge.setSpatial(_isSpatialAudio, val, _spatialDepth, _spatialIntensity);
+            },
+            isDark,
+            textPrimary,
+            textMuted,
+          ),
+
+          // Acoustic Depth Slider
+          _buildSettingSliderRow(
+            'Acoustic Depth & Ambience',
+            'Subtle ITD delay modeling and room response',
+            _spatialDepth,
+            0.0,
+            1.0,
+            '${(_spatialDepth * 100).toInt()}%',
+            (val) {
+              setState(() {
+                _spatialDepth = val;
+                _spatialPreset = 'Custom';
+              });
+              WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, val, _spatialIntensity);
+            },
+            isDark,
+            textPrimary,
+            textMuted,
+          ),
+          _buildDivider(isDark),
+        ],
+
+        // 7-Band Master Equalizer
+        Text('7-Band Graphic Equalizer', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary)),
+        const SizedBox(height: 4),
+        Text('Fine-tune acoustic frequency curves across 32Hz to 16kHz', style: TextStyle(fontSize: 11, color: textMuted)),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          children: [
+            _buildEqPresetButton('Flat', [0, 0, 0, 0, 0, 0, 0], isDark),
+            _buildEqPresetButton('Bass Boost', [4.0, 3.0, 1.5, 0, 0, 0.5, 1.0], isDark),
+            _buildEqPresetButton('Vocal', [-1.0, 0, 1.0, 3.0, 2.5, 1.0, 0], isDark),
+            _buildEqPresetButton('Aura Signature', [0.0, 1.5, 2.0, 0.5, -0.5, 1.0, 2.5], isDark),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.black26 : Colors.white.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildEqBandSlider(0, '32Hz', isDark, textPrimary, textMuted),
+              _buildEqBandSlider(1, '64Hz', isDark, textPrimary, textMuted),
+              _buildEqBandSlider(2, '250Hz', isDark, textPrimary, textMuted),
+              _buildEqBandSlider(3, '1kHz', isDark, textPrimary, textMuted),
+              _buildEqBandSlider(4, '4kHz', isDark, textPrimary, textMuted),
+              _buildEqBandSlider(5, '8kHz', isDark, textPrimary, textMuted),
+              _buildEqBandSlider(6, '16kHz', isDark, textPrimary, textMuted),
+            ],
+          ),
+        ),
+        _buildDivider(isDark),
+
+        // Loudness Normalization
+        _buildSettingSwitchRow(
+          'Loudness Normalization (-14 LUFS)',
+          'EBU R128 / ITU-R BS.1770 compliant gain matching across all tracks',
+          _loudnessNormalization,
+          (val) => setState(() => _loudnessNormalization = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        // Crossfade Duration Slider
+        _buildSettingSliderRow(
+          'Crossfade Transition',
+          'Blends the ending of a track into the beginning of the next',
+          _crossfadeDuration,
+          0.0,
+          12.0,
+          '${_crossfadeDuration.toStringAsFixed(1)}s',
+          (val) => setState(() => _crossfadeDuration = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        // Automix / Smart Fade
+        _buildSettingSwitchRow(
+          'Automix & Smart Fade',
+          'Intelligently detects tempo and waveform drops for smooth blends',
+          _automixEnabled,
+          (val) => setState(() => _automixEnabled = val),
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: 'AI Mixer',
+        ),
+        _buildDivider(isDark),
+
+        // Skip Silence
+        _buildSettingSwitchRow(
+          'Skip Silence',
+          'Automatically skips leading and trailing silent sections in tracks',
+          _skipSilence,
+          (val) => setState(() => _skipSilence = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+      ],
+      isDark,
+      cardBg,
+      cardBorder,
+      textPrimary,
+      textMuted,
+    );
+  }
+
+  Widget _buildSettingsPresetChip(String name, double width, double depth, double intensity, bool isDark) {
+    final isSelected = _spatialPreset == name;
+    return ChoiceChip(
+      label: Text(name),
+      selected: isSelected,
+      selectedColor: const Color(0xFFFEDBB3),
+      labelStyle: TextStyle(
+        fontSize: 11,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        color: isSelected ? Colors.black : (isDark ? Colors.white70 : Colors.black87),
+      ),
+      onSelected: (val) {
+        if (val) {
+          setState(() {
+            _spatialPreset = name;
+            _spatialWidth = width;
+            _spatialDepth = depth;
+            _spatialIntensity = intensity;
+          });
+          WebAudioBridge.setSpatial(_isSpatialAudio, width, depth, intensity);
+        }
+      },
+    );
+  }
+
+  Widget _buildEqPresetButton(String label, List<double> bands, bool isDark) {
+    final isSelected = _equalizerPreset == label;
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: isSelected ? (isDark ? Colors.black : Colors.white) : (isDark ? const Color(0xFFFEDBB3) : Colors.black87),
+        backgroundColor: isSelected ? (isDark ? const Color(0xFFFEDBB3) : Colors.black) : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      onPressed: () {
+        setState(() {
+          _equalizerPreset = label;
+          _equalizerBands = List<double>.from(bands);
+        });
+      },
+      child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _buildEqBandSlider(int index, String freqLabel, bool isDark, Color textPrimary, Color textMuted) {
+    final val = _equalizerBands[index];
+    return Column(
+      children: [
+        Text(
+          '${val > 0 ? "+" : ""}${val.toStringAsFixed(1)}dB',
+          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: textPrimary),
+        ),
+        SizedBox(
+          height: 90,
+          child: RotatedBox(
+            quarterTurns: 3,
+            child: SliderTheme(
+              data: SliderThemeData(
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                trackHeight: 2,
+              ),
+              child: Slider(
+                value: val,
+                min: -12.0,
+                max: 12.0,
+                activeColor: isDark ? const Color(0xFFFEDBB3) : Colors.black,
+                onChanged: (newVal) {
+                  setState(() {
+                    _equalizerBands[index] = newVal;
+                    _equalizerPreset = 'Custom';
+                  });
+                },
+              ),
+            ),
+          ),
+        ),
+        Text(freqLabel, style: TextStyle(fontSize: 9, color: textMuted)),
+      ],
+    );
+  }
+
+  // ==========================================
+  // CATEGORY 3: APPEARANCE & THEMING
+  // ==========================================
+
+  Widget _buildAppearanceSettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return _buildSettingSectionContainer(
+      'Appearance & Theming',
+      'Espresso & Beige palettes, synced karaoke lyrics, mesh cover gradients',
+      Icons.palette_rounded,
+      Colors.pinkAccent,
+      [
+        // Theme Mode
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('App Theme Mode', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary)),
+                  const SizedBox(height: 2),
+                  Text(
+                    isDark ? 'Dark Espresso (Warm Charcoal & Coffee)' : 'Peach Beige (Light Warm Vanilla & Cream)',
+                    style: TextStyle(fontSize: 11, color: textMuted),
+                  ),
+                ],
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: widget.onToggleTheme,
+              icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 16),
+              label: Text(isDark ? 'Switch to Beige' : 'Switch to Espresso'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: textPrimary,
+                side: BorderSide(color: cardBorder),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+          ],
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingSwitchRow(
+          'Synced Lyrics Karaoke Highlighting',
+          'Character and syllable progressive word illumination during playback',
+          _syncedLyricsKaraoke,
+          (val) => setState(() => _syncedLyricsKaraoke = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingSwitchRow(
+          'Blur Unfocused Lyrics',
+          'Softly defocuses past and upcoming lines so the active bar stands out',
+          _unfocusedLyricsBlur,
+          (val) => setState(() => _unfocusedLyricsBlur = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingSwitchRow(
+          'Fullscreen Cover Art Mesh',
+          'Extract dominant album pigments to paint a fluid backdrop in player',
+          _fullScreenCoverArt,
+          (val) => setState(() => _fullScreenCoverArt = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingSwitchRow(
+          'Dynamic Animated Video Canvas',
+          'Stream short looping video artworks from artist releases when available',
+          _animatedCanvasEnabled,
+          (val) => setState(() => _animatedCanvasEnabled = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingSwitchRow(
+          'Reduce Motion & Animations',
+          'Disables complex blur shaders and motion for extended battery life',
+          _reduceAnimations,
+          (val) => setState(() => _reduceAnimations = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+      ],
+      isDark,
+      cardBg,
+      cardBorder,
+      textPrimary,
+      textMuted,
+    );
+  }
+
+  // ==========================================
+  // CATEGORY 4: DOWNLOADS & STORAGE
+  // ==========================================
+
+  Widget _buildDownloadsStorageSettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return _buildSettingSectionContainer(
+      'Downloads & Cache Storage',
+      'Offline file caching, storage quotas, and cache maintenance',
+      Icons.folder_zip_rounded,
+      Colors.lightBlueAccent,
+      [
+        // Storage Usage Meter
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.black26 : Colors.white.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Storage Meter: ${(_cachedStorageMB / 1024).toStringAsFixed(2)} GB used',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                  ),
+                  Text(
+                    'Quota: ${_songCacheLimitGB.toInt()} GB',
+                    style: TextStyle(fontSize: 11, color: textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: (_cachedStorageMB / 1024) / _songCacheLimitGB,
+                  backgroundColor: isDark ? Colors.white12 : Colors.black12,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    isDark ? const Color(0xFFFEDBB3) : Colors.black,
+                  ),
+                  minHeight: 8,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${_cachedSongsCount} tracks cached locally for instant zero-latency playback',
+                style: TextStyle(fontSize: 11, color: textMuted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        _buildSettingChoiceRow(
+          'Offline Download Audio Quality',
+          'Compression profile applied when saving music to device disk',
+          _downloadAudioQuality,
+          ['Lossless FLAC', 'High AAC (320kbps)', 'Standard (192kbps)'],
+          (val) => setState(() => _downloadAudioQuality = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingSwitchRow(
+          'Download Over Wi-Fi Only',
+          'Pause offline caching queues while connected to cellular data',
+          _downloadWifiOnly,
+          (val) => setState(() => _downloadWifiOnly = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingSliderRow(
+          'Song Cache Limit',
+          'Disk space reserved for temporary song stream caching',
+          _songCacheLimitGB,
+          1.0,
+          20.0,
+          '${_songCacheLimitGB.toInt()} GB',
+          (val) => setState(() => _songCacheLimitGB = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        // Action Buttons
+        Row(
+          children: [
+            Expanded(
+              child: _buildSettingActionRow(
+                'Clear Song Cache',
+                'Frees cached audio blocks',
+                'Clear Audio',
+                () {
+                  setState(() {
+                    _cachedStorageMB = 120.0;
+                    _cachedSongsCount = 0;
+                  });
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Song audio cache successfully cleared (1.72 GB freed)')),
+                  );
+                },
+                isDark,
+                textPrimary,
+                textMuted,
+                icon: Icons.delete_sweep_rounded,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildSettingActionRow(
+                'Clear Image Cache',
+                'Frees album covers & avatars',
+                'Clear Images',
+                () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Image & artwork cache cleared')),
+                  );
+                },
+                isDark,
+                textPrimary,
+                textMuted,
+                icon: Icons.image_not_supported_rounded,
+              ),
+            ),
+          ],
+        ),
+      ],
+      isDark,
+      cardBg,
+      cardBorder,
+      textPrimary,
+      textMuted,
+    );
+  }
+
+  // ==========================================
+  // CATEGORY 5: YOUR DATA & BACKUP
+  // ==========================================
+
+  Widget _buildYourDataSettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return _buildSettingSectionContainer(
+      'Your Data & Backup',
+      'Replay listening stats, JSON library export, and playlist synchronization',
+      Icons.cloud_sync_rounded,
+      Colors.indigoAccent,
+      [
+        // Replay Stats Preview Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.black26 : Colors.white.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.bar_chart_rounded, color: Color(0xFFFEDBB3), size: 28),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('AuraBeat Replay Stats', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary)),
+                    const SizedBox(height: 2),
+                    Text('12,480 Listening Minutes · 842 Unique Songs · Top: Ambient Vibe', style: TextStyle(fontSize: 11, color: textMuted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        _buildSettingSwitchRow(
+          'Work Out Genres Automatically',
+          'Calculate top genres from song history and acoustic playback attributes',
+          _workOutGenres,
+          (val) => setState(() => _workOutGenres = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingActionRow(
+          'Export Library & Settings Backup',
+          'Creates a portable JSON backup with all your playlists, likes, and settings',
+          'Export JSON',
+          () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Backup document created: AuraBeat_Backup.json ready for download')),
+            );
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          icon: Icons.file_download_rounded,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingActionRow(
+          'Import Backup Document',
+          'Restore playlists, favorites, and settings from a previously saved JSON file',
+          'Import JSON',
+          () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Select backup file to restore...')),
+            );
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          icon: Icons.file_upload_rounded,
+        ),
+      ],
+      isDark,
+      cardBg,
+      cardBorder,
+      textPrimary,
+      textMuted,
+    );
+  }
+
+  // ==========================================
+  // CATEGORY 6: ABOUT & COMMUNITY
+  // ==========================================
+
+  Widget _buildAboutSettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    return _buildSettingSectionContainer(
+      'About AuraBeat',
+      'Open-source ecosystem, backend acknowledgements, diagnostics and nerd stats',
+      Icons.info_rounded,
+      Colors.tealAccent,
+      [
+        Row(
+          children: [
+            const AuraLogo(size: 44, circleColor: Colors.black, waveColor: Color(0xFFFEDBB3)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('AuraBeat Master Edition', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: textPrimary)),
+                  const SizedBox(height: 2),
+                  Text('Version 1.0.0 (Build 2026.11) · YouTube Music & Listen Together Backend', style: TextStyle(fontSize: 11, color: textMuted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _buildDivider(isDark),
+
+        _buildSettingSwitchRow(
+          'Diagnostic Logging',
+          'Keeps an in-memory rotating debug log to aid troubleshooting and bug reports',
+          _keepDiagnosticLogs,
+          (val) => setState(() => _keepDiagnosticLogs = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        _buildSettingSwitchRow(
+          'Stream Nerd Stats',
+          'Displays real-time technical info: audio sample rate, codec, bit depth & buffer status',
+          _showNerdStats,
+          (val) => setState(() => _showNerdStats = val),
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        // Community Links
+        Text('Ecosystem Links', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            _buildLinkChip('GitHub Repo', Icons.code_rounded, 'https://github.com/kushagrasinghx/AuraBeat', isDark, textPrimary),
+            _buildLinkChip('Developer', Icons.person_rounded, 'https://github.com/kushagrasinghx', isDark, textPrimary),
+            _buildLinkChip('Discord', Icons.chat_bubble_rounded, 'https://discord.gg/pDdKfrdHY6', isDark, textPrimary),
+            _buildLinkChip('Website', Icons.language_rounded, 'https://aurabeat.app', isDark, textPrimary),
+          ],
+        ),
+      ],
+      isDark,
+      cardBg,
+      cardBorder,
+      textPrimary,
+      textMuted,
+    );
+  }
+
+  Widget _buildLinkChip(String label, IconData icon, String url, bool isDark, Color textPrimary) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: textPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      onPressed: () {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Opening $url')),
+        );
+      },
+      icon: Icon(icon, size: 14),
+      label: Text(label, style: const TextStyle(fontSize: 11)),
+    );
+  }
+
+  // ==========================================
+  // SETTINGS UI BUILDING BLOCKS
+  // ==========================================
+
+  Widget _buildSettingSectionContainer(
+    String title,
+    String subtitle,
+    IconData icon,
+    Color iconColor,
+    List<Widget> children,
+    bool isDark,
+    Color cardBg,
+    Color cardBorder,
+    Color textPrimary,
+    Color textMuted,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 11, color: textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDivider(bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      child: Divider(
+        height: 1,
+        thickness: 1,
+        color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.05),
+      ),
+    );
+  }
+
+  Widget _buildSettingSwitchRow(
+    String title,
+    String subtitle,
+    bool value,
+    ValueChanged<bool> onChanged,
+    bool isDark,
+    Color textPrimary,
+    Color textMuted, {
+    String? badge,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary),
+                    ),
+                  ),
+                  if (badge != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFFFEDBB3).withOpacity(0.2) : Colors.black12,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        badge,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? const Color(0xFFFEDBB3) : Colors.black,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 11, color: textMuted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        Switch(
+          value: value,
+          activeColor: Colors.black,
+          activeTrackColor: const Color(0xFFFEDBB3),
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettingChoiceRow(
+    String title,
+    String subtitle,
+    String currentValue,
+    List<String> options,
+    ValueChanged<String> onChanged,
+    bool isDark,
+    Color textPrimary,
+    Color textMuted,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: TextStyle(fontSize: 11, color: textMuted)),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: currentValue,
+                  isDense: true,
+                  dropdownColor: isDark ? const Color(0xFF26201D) : const Color(0xFFFFF4E6),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                  icon: Icon(Icons.arrow_drop_down_rounded, color: textPrimary, size: 18),
+                  items: options.map((opt) {
+                    return DropdownMenuItem<String>(
+                      value: opt,
+                      child: Text(opt),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) onChanged(val);
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettingSliderRow(
+    String title,
+    String subtitle,
+    double value,
+    double min,
+    double max,
+    String displayValue,
+    ValueChanged<double> onChanged,
+    bool isDark,
+    Color textPrimary,
+    Color textMuted,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: TextStyle(fontSize: 11, color: textMuted)),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFFFEDBB3).withOpacity(0.18) : Colors.black.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                displayValue,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? const Color(0xFFFEDBB3) : Colors.black,
+                ),
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          activeColor: isDark ? const Color(0xFFFEDBB3) : Colors.black,
+          inactiveColor: isDark ? Colors.white12 : Colors.black12,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettingActionRow(
+    String title,
+    String subtitle,
+    String buttonLabel,
+    VoidCallback onTap,
+    bool isDark,
+    Color textPrimary,
+    Color textMuted, {
+    IconData? icon,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: TextStyle(fontSize: 11, color: textMuted)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        ElevatedButton.icon(
+          onPressed: onTap,
+          icon: icon != null ? Icon(icon, size: 14) : const SizedBox.shrink(),
+          label: Text(buttonLabel),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: isDark ? const Color(0xFFFEDBB3) : Colors.black,
+            foregroundColor: isDark ? Colors.black : const Color(0xFFFEDBB3),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      ],
     );
   }
 

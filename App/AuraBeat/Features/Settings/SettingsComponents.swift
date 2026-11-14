@@ -394,6 +394,8 @@ private struct SettingsSheetRowStyle: ButtonStyle {
 struct SettingsGroup<Content: View>: View {
     var header: String?
     var footer: String?
+    var symbol: String? = nil
+    var symbolColor: Color? = nil
     /// Room above a card with no header (Android `topSpacing`).
     var topSpacing: CGFloat = 26
     @ViewBuilder var content: () -> Content
@@ -406,11 +408,18 @@ struct SettingsGroup<Content: View>: View {
         } header: {
             Group {
                 if let header {
-                    Text(header.uppercased(with: LanguageBundle.locale))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .textCase(nil)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 6) {
+                        if let symbol {
+                            Image(systemName: symbol)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(symbolColor ?? .secondary)
+                        }
+                        Text(header.uppercased(with: LanguageBundle.locale))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(nil)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                 } else {
                     Color.clear.frame(height: 0)
                 }
