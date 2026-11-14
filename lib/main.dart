@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'audio_bridge.dart';
 import 'recommendations/recommendation_engine.dart';
+import 'sources/models/addon_source_model.dart';
+import 'sources/addon_source_registry.dart';
+import 'sources/services/addon_discovery_service.dart';
 
 void main() {
   runApp(const AuraBeatApp());
@@ -972,6 +975,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     _currentSong = _songs.first;
     WebAudioBridge.init();
     WebAudioBridge.setVolume(_volume);
+    AddonSourceRegistry.instance.initialize();
   }
 
   void _togglePlayPause() {
@@ -3448,6 +3452,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         matchesSearch(['data', 'backup', 'export', 'import', 'replay', 'stats', 'genres', 'wrapped', 'history']);
     final showPersonalization = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 7) &&
         matchesSearch(['personalization', 'recommendation', 'taste', 'ai', 'autoplay', 'search', 'discovery', 'radio', 'history', 'reset']);
+    final showAddons = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 8) &&
+        matchesSearch(['addon', 'add-on', 'source', 'sources', 'bitchord', 'confih', 'heisenberg', 'lastbabe', 'eljohnzc', 'manifest', 'hires', 'mono']);
     final showAbout = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 6) &&
         matchesSearch(['about', 'version', 'aurabeat', 'github', 'discord', 'diagnostics', 'nerd', 'logs', 'developer']);
 
@@ -3577,12 +3583,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             const SizedBox(height: 24),
           ],
 
+          if (showAddons) ...[
+            _buildAddonSourcesSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
+            const SizedBox(height: 24),
+          ],
+
           if (showAbout) ...[
             _buildAboutSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
             const SizedBox(height: 24),
           ],
 
-          if (!showAudioQuality && !showPlayback && !showAppearance && !showDownloads && !showData && !showAbout)
+          if (!showAudioQuality && !showPlayback && !showAppearance && !showDownloads && !showData && !showPersonalization && !showAddons && !showAbout)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 48),
               alignment: Alignment.center,
@@ -3624,6 +3635,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       {'id': 5, 'label': 'Your Data & Backup', 'icon': Icons.cloud_sync_rounded, 'color': Colors.indigoAccent},
       {'id': 6, 'label': 'About & Diagnostics', 'icon': Icons.info_rounded, 'color': Colors.tealAccent},
       {'id': 7, 'label': 'Personalization & AI', 'icon': Icons.auto_awesome, 'color': Colors.amberAccent},
+      {'id': 8, 'label': 'Add-on Sources', 'icon': Icons.extension_rounded, 'color': Colors.cyanAccent},
     ];
 
     return SingleChildScrollView(
@@ -4568,6 +4580,534 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       cardBorder,
       textPrimary,
       textMuted,
+    );
+  }
+
+  // ==========================================
+  // CATEGORY 8: ADD-ON SOURCES MANAGER
+  // ==========================================
+
+  Widget _buildAddonSourcesSettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    final registry = AddonSourceRegistry.instance;
+    final allSources = registry.allSources;
+    final enabledCount = registry.enabledSources.length;
+    final peach = const Color(0xFFFEDBB3);
+
+    return _buildSettingSectionContainer(
+      'Add-on Sources Manager',
+      '6 Built-in Default Sources · Multi-Tier Bitstream & Hi-Res Lossless Audio',
+      Icons.extension_rounded,
+      Colors.cyanAccent,
+      [
+        // Top Control & Summary Bar
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.cyanAccent.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.cyanAccent.withOpacity(0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Colors.cyanAccent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$enabledCount of ${allSources.length} Sources Active',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.cyanAccent),
+                  ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () async {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Refreshing all 6 add-on sources asynchronously...')),
+                );
+                await registry.refreshAll();
+                setState(() {});
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('All add-on sources successfully refreshed.')),
+                  );
+                }
+              },
+              icon: const Icon(Icons.sync_rounded, size: 16),
+              label: const Text('Refresh All', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              style: TextButton.styleFrom(foregroundColor: peach),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+
+        // List of all 6 sources
+        ...allSources.map((source) {
+          final isConfih = source.id == 'app.bitchord.confih';
+
+          Color statusColor;
+          String statusBadgeText;
+          switch (source.status) {
+            case AddonConnectionStatus.connected:
+              statusColor = Colors.greenAccent;
+              statusBadgeText = 'CONNECTED';
+              break;
+            case AddonConnectionStatus.authRequired:
+              statusColor = Colors.amberAccent;
+              statusBadgeText = 'bitchordAuth REQUIRED';
+              break;
+            case AddonConnectionStatus.degraded:
+              statusColor = Colors.orangeAccent;
+              statusBadgeText = 'DEGRADED';
+              break;
+            case AddonConnectionStatus.checking:
+              statusColor = Colors.lightBlueAccent;
+              statusBadgeText = 'CHECKING…';
+              break;
+            case AddonConnectionStatus.offline:
+            case AddonConnectionStatus.unreachable:
+              statusColor = Colors.redAccent;
+              statusBadgeText = 'OFFLINE';
+              break;
+          }
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E1917) : const Color(0xFFFAF3EB),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isConfih
+                    ? Colors.cyanAccent.withOpacity(0.35)
+                    : (source.isEnabled ? cardBorder : Colors.transparent),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            source.name,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: source.isEnabled ? textPrimary : textMuted,
+                            ),
+                          ),
+                          if (source.isDefault)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: peach.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: peach.withOpacity(0.4)),
+                              ),
+                              child: Text(
+                                'DEFAULT SOURCE',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                  color: isDark ? peach : const Color(0xFFB57020),
+                                ),
+                              ),
+                            ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: statusColor.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: statusColor.withOpacity(0.35)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: statusColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  statusBadgeText,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: statusColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: source.isEnabled,
+                      activeColor: peach,
+                      onChanged: (val) {
+                        setState(() {
+                          registry.setEnabled(source.id, val);
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+
+                // URL & Manifest
+                Text(
+                  source.url,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                    color: source.isEnabled ? textMuted : textMuted.withOpacity(0.5),
+                  ),
+                ),
+                const SizedBox(height: 4),
+
+                // Version & Status Message
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.06),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'v${source.version}',
+                        style: TextStyle(fontSize: 10, color: textMuted, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        source.statusMessage,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: source.status == AddonConnectionStatus.authRequired
+                              ? Colors.amberAccent
+                              : textMuted,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Resources & Quality Chips
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    ...source.resources.map((res) => Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            res.toUpperCase(),
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: textMuted),
+                          ),
+                        )),
+                    ...source.qualityTiers.take(2).map((q) => Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.cyanAccent.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            q,
+                            style: const TextStyle(fontSize: 9, color: Colors.cyanAccent),
+                          ),
+                        )),
+                  ],
+                ),
+
+                if (source.upstreamProvider != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.hub_rounded, size: 12, color: textMuted),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Engine: ${source.upstreamProvider}',
+                        style: TextStyle(fontSize: 10, color: textMuted),
+                      ),
+                    ],
+                  ),
+                ],
+
+                const SizedBox(height: 10),
+                const Divider(height: 1, color: Colors.white10),
+                const SizedBox(height: 8),
+
+                // Bottom row: Timestamp & Actions
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      source.lastRefreshed != null
+                          ? 'Refreshed ${source.lastRefreshed!.hour.toString().padLeft(2, '0')}:${source.lastRefreshed!.minute.toString().padLeft(2, '0')}:${source.lastRefreshed!.second.toString().padLeft(2, '0')}'
+                          : 'Pending refresh',
+                      style: TextStyle(fontSize: 10, color: textMuted.withOpacity(0.8)),
+                    ),
+                    Row(
+                      children: [
+                        if (isConfih)
+                          OutlinedButton.icon(
+                            onPressed: () => _showConfihDetailsModal(context, source, isDark, textPrimary, textMuted),
+                            icon: const Icon(Icons.analytics_outlined, size: 13),
+                            label: const Text('Live Telemetry & Manifest', style: TextStyle(fontSize: 11)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.cyanAccent,
+                              side: BorderSide(color: Colors.cyanAccent.withOpacity(0.4)),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(Icons.refresh_rounded, size: 17),
+                          tooltip: 'Refresh ${source.name}',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () async {
+                            await registry.refreshSource(source.id);
+                            setState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
+
+        const SizedBox(height: 8),
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: () => _showAddCustomSourceDialog(context, isDark, textPrimary, textMuted),
+            icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+            label: const Text('Add Custom Add-on Source'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: peach,
+              side: BorderSide(color: peach.withOpacity(0.5)),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+          ),
+        ),
+      ],
+      isDark,
+      cardBg,
+      cardBorder,
+      textPrimary,
+      textMuted,
+    );
+  }
+
+  void _showConfihDetailsModal(BuildContext context, AddonSourceConfig config, bool isDark, Color textPrimary, Color textMuted) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1B1614) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.hub_rounded, color: Colors.cyanAccent, size: 24),
+            const SizedBox(width: 10),
+            Text('Confih Hi-Res Gateway', style: TextStyle(color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Identity
+                Text('SOURCE IDENTITY & VERIFICATION', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Text('Permanent ID: ${config.id}', style: TextStyle(color: textPrimary, fontSize: 12, fontFamily: 'monospace')),
+                Text('Base URL: ${config.url}', style: TextStyle(color: textPrimary, fontSize: 12, fontFamily: 'monospace')),
+                Text('Manifest: ${config.manifestUrl}', style: TextStyle(color: textPrimary, fontSize: 12, fontFamily: 'monospace')),
+                Text('Declared Version: v${config.version}', style: TextStyle(color: textPrimary, fontSize: 12)),
+                const SizedBox(height: 14),
+
+                // Authentication Banner
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.amberAccent.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.amberAccent.withOpacity(0.35)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: const [
+                          Icon(Icons.shield_rounded, size: 14, color: Colors.amberAccent),
+                          SizedBox(width: 6),
+                          Text('BitChord Application Realm Security', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.amberAccent)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'This gateway enforces BitChord application authentication (bitchordAuth: true). Root endpoint, /manifest.json, and /api/public-stats are public and verified over HTTPS. Search and playback streams require BitChord app realm credentials or an operator private path.',
+                        style: TextStyle(fontSize: 11, color: textPrimary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Audio Capabilities
+                Text('SUPPORTED AUDIO TIERS', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                ...config.qualityTiers.map((q) => Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.check_circle_rounded, size: 13, color: Colors.cyanAccent),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(q, style: TextStyle(color: textPrimary, fontSize: 12))),
+                        ],
+                      ),
+                    )),
+                const SizedBox(height: 14),
+
+                // Upstream Engine
+                Text('DOWNSTREAM FAILOVER ENGINE', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Text('Tidal: Primary Active Node (24-bit / 384 kHz)', style: TextStyle(color: textPrimary, fontSize: 12)),
+                Text('Qobuz: Secondary Failover Node (24-bit / 192 kHz)', style: TextStyle(color: textPrimary, fontSize: 12)),
+                Text('Telemetry Monitor: https://bitchord.confih.tech/status', style: TextStyle(color: textMuted, fontSize: 11, fontFamily: 'monospace')),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddCustomSourceDialog(BuildContext context, bool isDark, Color textPrimary, Color textMuted) {
+    final urlController = TextEditingController();
+    final nameController = TextEditingController();
+    bool isProbing = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1B1614) : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text('Add Custom Add-on Source', style: TextStyle(color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Enter the HTTPS address of the add-on server. AuraBeat will probe /manifest.json to verify capabilities.', style: TextStyle(fontSize: 12, color: textMuted)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: urlController,
+                decoration: InputDecoration(
+                  labelText: 'Source URL (HTTPS)',
+                  hintText: 'https://addon.example.com',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                style: TextStyle(color: textPrimary, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: nameController,
+                decoration: InputDecoration(
+                  labelText: 'Display Name (Optional)',
+                  hintText: 'My Custom Source',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                style: TextStyle(color: textPrimary, fontSize: 13),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: isProbing
+                  ? null
+                  : () async {
+                      final url = urlController.text.trim();
+                      if (url.isEmpty || !url.startsWith('https://')) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Please enter a valid https:// URL.')),
+                        );
+                        return;
+                      }
+
+                      setModalState(() => isProbing = true);
+                      final discovery = AddonDiscoveryService();
+                      final inspected = await discovery.inspectSource(url, defaultName: nameController.text.trim().isNotEmpty ? nameController.text.trim() : null);
+
+                      final added = AddonSourceRegistry.instance.addSource(inspected);
+                      if (added) {
+                        Navigator.pop(ctx);
+                        setState(() {});
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Added source "${inspected.name}" successfully.')),
+                        );
+                      } else {
+                        setModalState(() => isProbing = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('This source or URL is already registered.')),
+                        );
+                      }
+                    },
+              child: isProbing
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Probe & Add'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
