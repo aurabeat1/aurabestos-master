@@ -10,7 +10,7 @@ jobs:
   build-ios:
     name: Build iOS IPA
     runs-on: macos-latest   # if Xcode 27 is available, try: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 180
 
     steps:
       - name: Checkout repository
@@ -24,8 +24,6 @@ jobs:
             -o -name "*.json" -o -name "*.xctestplan" -o -name "*.xcworkspacedata" \) \
             -not -path "./.git/*" -not -path "./build/*" \
             -exec perl -i -pe 's/^\xEF\xBB\xBF// if $. == 1; close ARGV if eof' {} +
-          head -1 scripts/make-ipa.sh
-          head -1 AuraBeatKit/Package.swift
 
       - name: Select newest Xcode
         run: |
@@ -35,10 +33,17 @@ jobs:
           echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
           xcodebuild -version
 
-      - name: Build AuraBeat IPA
+      - name: Build AuraBeat IPA (low memory, auto-retry)
         run: |
           chmod +x scripts/*.sh
-          JOBS=$(sysctl -n hw.ncpu) scripts/make-ipa.sh
+          export JOBS=1
+          for i in 1 2 3; do
+            echo "=== Build attempt $i ==="
+            scripts/make-ipa.sh && exit 0
+            echo "Attempt $i failed, retrying..."
+            sleep 10
+          done
+          exit 1
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
