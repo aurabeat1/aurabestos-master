@@ -9,7 +9,7 @@ permissions:
 jobs:
   build-ios:
     name: Build iOS IPA
-    runs-on: macos-latest   # if Xcode 27 is available, try: xcode-27
+    runs-on: macos-latest
     timeout-minutes: 180
 
     steps:
@@ -25,6 +25,9 @@ jobs:
             -not -path "./.git/*" -not -path "./build/*" \
             -exec perl -i -pe 's/^\xEF\xBB\xBF// if $. == 1; close ARGV if eof' {} +
 
+      - name: List installed Xcode versions
+        run: ls -d /Applications/Xcode*.app
+
       - name: Select newest Xcode
         run: |
           XC=$(ls -d /Applications/Xcode_2*.app 2>/dev/null | sort -V | tail -1)
@@ -33,17 +36,28 @@ jobs:
           echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
           xcodebuild -version
 
-      - name: Build AuraBeat IPA (low memory, auto-retry)
+      - name: Build AuraBeat IPA (full log)
         run: |
           chmod +x scripts/*.sh
-          export JOBS=1
-          for i in 1 2 3; do
-            echo "=== Build attempt $i ==="
-            scripts/make-ipa.sh && exit 0
-            echo "Attempt $i failed, retrying..."
-            sleep 10
-          done
-          exit 1
+          sed -i '' 's/ -quiet//' scripts/make-ipa.sh
+          export JOBS=2
+          set -o pipefail
+          scripts/make-ipa.sh 2>&1 | tee build.log
+
+      - name: Show real errors
+        if: failure()
+        run: |
+          echo "===== error lines ====="
+          grep -n -E "error:|Fatal error|Assertion failed|Stack dump|Please submit a bug" build.log | head -40
+          echo "===== last 60 lines ====="
+          tail -60 build.log
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
