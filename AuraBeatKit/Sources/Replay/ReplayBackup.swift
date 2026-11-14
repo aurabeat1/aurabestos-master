@@ -7,21 +7,21 @@ import AuraBeatCore
 // listening. Not the audio cache, the downloads or the artwork: those are megabytes that
 // re-fetch themselves, and a backup that is mostly cache is one nobody keeps.
 //
-// The file format is Android's, field for field — `app`, `version`, `versionName`, `exportedAt`,
+// The file format is Android's, field for field ï¿½ `app`, `version`, `versionName`, `exportedAt`,
 // `settings` (`{"type":"bool","value":"true"}`, numbers as strings), `listening` (stored buckets)
-// — so a file exported on Android restores on iOS and vice versa. Preference values ride as
+// ï¿½ so a file exported on Android restores on iOS and vice versa. Preference values ride as
 // Core's `SettingValue`, which encodes exactly like Android's `Backup.PrefValue`.
 //
 // This module stays storage-agnostic: it encodes/decodes/validates the file, and the app moves the
-// bytes (`.fileExporter`/`.fileImporter` in SwiftUI — the iOS equivalent of Android's Storage
+// bytes (`.fileExporter`/`.fileImporter` in SwiftUI ï¿½ the iOS equivalent of Android's Storage
 // Access Framework picker) and applies the contents (`ReplayListeningStats.importAll`,
 // `AppSettings.importPrefs`, then `SearchHistory.reload()`).
 
 /// A backup file that failed validation, and why.
 public enum ReplayBackupError: Error, Hashable, Sendable {
     /// Not JSON, or not the shape of a backup at all. A half-applied import is worse than a
-    /// refused one — it leaves settings from two devices mixed together with nothing to say which
-    /// came from where — so anything that isn't one of ours is refused whole.
+    /// refused one ï¿½ it leaves settings from two devices mixed together with nothing to say which
+    /// came from where ï¿½ so anything that isn't one of ours is refused whole.
     case notAnAuraBeatBackup
     public static let notAAuraBeatBackup = notAnAuraBeatBackup
     /// From another app (`app` tag mismatch). The offending tag rides along for the error line.
@@ -111,7 +111,7 @@ public enum ReplayBackup {
     }
 
     /// Encodes a backup: `settings` from `AppSettings.exportPrefs()`, `listening` from
-    /// `ReplayListeningStats.exportAll()`. Credentials are excluded by construction — they live in
+    /// `ReplayListeningStats.exportAll()`. Credentials are excluded by construction ï¿½ they live in
     /// the Keychain, never in the exported prefs.
     public static func encode(versionName: String, exportedAt: String = ISO8601DateFormatter().string(from: Date()), settings: [String: SettingValue], listening: [ReplayStoredBucket]) throws -> Data {
         let stored = Stored()
@@ -142,7 +142,7 @@ public enum ReplayBackup {
         // an empty object doesn't wipe the device on import.
         if stored.versionName.isEmpty && stored.exportedAt.isEmpty && stored.settings.isEmpty && stored.listening.isEmpty {
             // A genuinely empty backup (no settings, no listening) still carries its provenance.
-            // Only refuse when there is truly nothing — which, with defaults, we cannot tell from
+            // Only refuse when there is truly nothing ï¿½ which, with defaults, we cannot tell from
             // `{}`. Android has the same shape; an export always stamps versionName/exportedAt, so
             // require at least one of them.
             throw ReplayBackupError.notAnAuraBeatBackup

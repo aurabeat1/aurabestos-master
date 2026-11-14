@@ -1,4 +1,4 @@
-import AuraBeatCore
+ï»¿import AuraBeatCore
 import Lyrics
 import Replay
 import Sources
@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 // Lyrics sources and Translation language (sheets), Spotify Canvas setup and the app language.
 //
 // Android's page title ("Settings", displayLarge) and search field under it are the navigation
-// bar's large title and its always-visible search field here — the native form of the same
+// bar's large title and its always-visible search field here â€” the native form of the same
 // layout. Rows are grouped in an inset grouped list, which is what Android drew by hand.
 
 /// Grouped settings with search. Opened from the account avatar (signed out) or the account
@@ -414,7 +414,7 @@ struct SettingsScreen: View {
 
     private func qualitySheet(_ target: QualityTarget) -> some View {
         let selected = target == .wifi ? settings.audioQualityWifi : settings.audioQualityCellular
-        // Best first — the option most people want shouldn't be last.
+        // Best first â€” the option most people want shouldn't be last.
         return SettingsChoiceSheet(
             symbol: target.symbol,
             title: L10n.audioQuality,
@@ -568,7 +568,7 @@ private struct SettingsColophon: View {
             ("GitHub", "https://github.com/kushagrasinghx/AuraBeat"),
             ("Developer", "https://github.com/kushagrasinghx"),
             ("Discord", "https://discord.gg/pDdKfrdHY6"),
-            ("Website", "https://AuraBeat.kushagrasingh.in/"),
+            ("Website", "https://aurabeat.app"),
         ]
         var result = AttributedString("AuraBeat \(SettingsBackup.appVersion)")
         for (label, url) in links {
