@@ -65,6 +65,12 @@ jobs:
           print("total fixed:", fixed)
           EOF
 
+      - name: Remove self-referencing typealiases
+        run: |
+          find . -name "*.swift" -not -path "./.git/*" -not -path "./build/*" \
+            -exec perl -ni -e 'print unless /^\s*(public\s+)?typealias\s+(\w+)\s*=\s*\2\s*$/' {} +
+          grep -rn "typealias AuraBeatLogging" AuraBeatKit/Sources || echo "alias removed"
+
       - name: List installed Xcode versions
         run: ls -d /Applications/Xcode*.app
 
