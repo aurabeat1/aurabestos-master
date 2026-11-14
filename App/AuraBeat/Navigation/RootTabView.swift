@@ -200,7 +200,7 @@ struct RouteDestination: View {
         case .equalizer:
             EqualizerScreen()
         case .spatialAudio:
-            SpatialAudioScreen(settings: model.settings, player: model.player)
+            SpatialAudioScreen()
         case .sources:
             SourcesScreen()
         case .account:

@@ -4,10 +4,11 @@ import SwiftUI
 
 /// Dedicated Spatial Audio controller screen with interactive soundstage visualization and acoustic presets.
 struct SpatialAudioScreen: View {
-    @Bindable var settings: AppSettings
-    var player: PlayerController
+    @Environment(AppSettings.self) private var settings
+    @Environment(PlayerController.self) private var player
 
     var body: some View {
+        @Bindable var settings = settings
         ScrollView {
             VStack(spacing: 20) {
                 // Interactive Soundstage Visualizer
