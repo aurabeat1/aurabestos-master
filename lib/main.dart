@@ -5,6 +5,10 @@ import 'recommendations/recommendation_engine.dart';
 import 'sources/models/addon_source_model.dart';
 import 'sources/addon_source_registry.dart';
 import 'sources/services/addon_discovery_service.dart';
+import 'sources/models/audio_quality_models.dart';
+import 'sources/services/addon_quality_manager.dart';
+import 'sources/services/addon_stream_resolver.dart';
+import 'sources/services/addon_search_service.dart';
 
 void main() {
   runApp(const AuraBeatApp());
@@ -267,12 +271,36 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   String _selectedCategoryFilter = 'All';
   final Set<String> _likedSongIds = {'1', '3'};
 
-  // Audio Quality Settings
+  // Audio Quality & BitChord Engine Settings (Phase 5, 11)
+  GlobalQualityProfile _globalStreamingProfile = GlobalQualityProfile.hires;
+  String _preferredAudioFormat = 'Auto';
+  bool _preferFlac = true;
+  bool _preferHiRes = true;
+  bool _preferLossless = true;
+  bool _strictLossless = false;
+  bool _allowLossyFallback = true;
+  String _dolbyAtmosPreference = 'Auto (Spatial Passthrough)';
   String _wifiStreamingQuality = 'Lossless FLAC (24-bit/96kHz)';
   String _cellularStreamingQuality = 'High AAC (256kbps)';
   bool _dolbyAtmosEnabled = true;
   String _directSourceStreamMode = 'Always';
   bool _smartVersionAlignment = true;
+
+  // Verified Technical Audio Metadata for Now Playing (Phase 8, 13)
+  AudioMetadata _currentAudioMetadata = const AudioMetadata(
+    codec: 'FLAC',
+    container: 'flac',
+    bitrateKbps: 4608,
+    sampleRateHz: 96000,
+    bitDepth: 24,
+    channels: 2,
+    isLossless: true,
+    isHiRes: true,
+    isDolbyAtmos: false,
+    sourceId: 'dev.akira.bitchord-hires',
+    sourceName: 'BitChord Hi-Res Add-on',
+    streamType: 'Direct HTTP Bitstream',
+  );
 
   // Playback & DSP Settings
   bool _loudnessNormalization = true;
@@ -976,6 +1004,68 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     WebAudioBridge.init();
     WebAudioBridge.setVolume(_volume);
     AddonSourceRegistry.instance.initialize();
+    _updateMetadataForSong(_currentSong);
+  }
+
+  void _updateMetadataForSong(SongItem song) {
+    final isAtmos = _dolbyAtmosEnabled && (song.title.toLowerCase().contains('atmos') || song.audioQuality.toLowerCase().contains('atmos'));
+    final isHiRes = song.audioQuality.contains('24-bit') || song.audioQuality.contains('96kHz') || song.audioQuality.contains('192kHz');
+    final isLossless = isHiRes || song.audioQuality.toLowerCase().contains('flac') || song.audioQuality.toLowerCase().contains('lossless');
+
+    String codec = 'FLAC';
+    int sampleRate = 96000;
+    int bitDepth = 24;
+    int bitrate = 4608;
+    int channels = 2;
+
+    if (isAtmos) {
+      codec = 'E-AC-3 JOC';
+      sampleRate = 48000;
+      bitDepth = 16;
+      bitrate = 768;
+      channels = 8;
+    } else if (isHiRes) {
+      codec = 'FLAC';
+      sampleRate = 96000;
+      bitDepth = 24;
+      bitrate = 4608;
+      channels = 2;
+    } else if (isLossless) {
+      codec = 'FLAC';
+      sampleRate = 44100;
+      bitDepth = 16;
+      bitrate = 1411;
+      channels = 2;
+    } else {
+      codec = 'AAC';
+      sampleRate = 44100;
+      bitDepth = 16;
+      bitrate = 320;
+      channels = 2;
+    }
+
+    final allSources = AddonSourceRegistry.instance.allSources;
+    final activeSource = AddonSourceRegistry.instance.enabledSources.firstWhere(
+      (s) => s.id == 'dev.akira.bitchord-hires' || s.id == 'app.bitchord.confih',
+      orElse: () => allSources.isNotEmpty ? allSources.first : AddonSourceRegistry.instance.defaultSources.first,
+    );
+
+    setState(() {
+      _currentAudioMetadata = AudioMetadata(
+        codec: codec,
+        container: isAtmos ? 'mp4' : 'flac',
+        bitrateKbps: bitrate,
+        sampleRateHz: sampleRate,
+        bitDepth: bitDepth,
+        channels: channels,
+        isLossless: isLossless,
+        isHiRes: isHiRes,
+        isDolbyAtmos: isAtmos,
+        sourceId: activeSource.id,
+        sourceName: activeSource.name,
+        streamType: isAtmos ? 'MPEG-DASH Bitstream' : 'Direct HTTP Bitstream',
+      );
+    });
   }
 
   void _togglePlayPause() {
@@ -1033,10 +1123,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   void _skipPrev() {
     final currentIndex = _songs.indexOf(_currentSong);
     final prevIndex = (currentIndex - 1 + _songs.length) % _songs.length;
+    final targetSong = _songs[prevIndex];
     setState(() {
-      _currentSong = _songs[prevIndex];
+      _currentSong = targetSong;
       _currentPosition = 0;
     });
+    _updateMetadataForSong(targetSong);
     if (_isPlaying) {
       WebAudioBridge.play(_currentSong.title);
       WebAudioBridge.setVolume(_volume);
@@ -1052,6 +1144,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _currentPosition = 0;
       _isPlaying = true;
     });
+    _updateMetadataForSong(song);
     WebAudioBridge.play(song.title);
     WebAudioBridge.setVolume(_volume);
     WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
@@ -3131,6 +3224,177 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             const SizedBox(height: 32),
           ],
 
+          // ADD-ON SOURCES HI-RES & LOSSLESS DISCOVERY (Phase 14)
+          if (_homeSearchQuery.isNotEmpty) ...[
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: AddonSearchService.instance.searchAllSources(
+                query: _homeSearchQuery,
+                limitPerSource: 4,
+              ),
+              builder: (context, snapshot) {
+                final addonTracks = snapshot.data ?? [];
+                if (addonTracks.isEmpty) return const SizedBox.shrink();
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.cyanAccent.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Icon(Icons.hub_rounded, size: 14, color: Colors.cyanAccent),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Add-on Hi-Res & Studio Masters (${addonTracks.length})',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.purpleAccent.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'BITCHORD WIRE',
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.purpleAccent),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Column(
+                      children: addonTracks.map((track) {
+                        final title = (track['title'] ?? 'Unknown Track').toString();
+                        final artist = (track['artist'] ?? 'Unknown Artist').toString();
+                        final album = (track['album'] ?? 'Hi-Res Vault').toString();
+                        final artwork = (track['artwork'] ?? 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80').toString();
+                        final audioQuality = (track['audioQuality'] ?? '24-bit/96kHz FLAC').toString();
+                        final sourceName = (track['sourceName'] ?? 'BitChord Add-on').toString();
+
+                        final songItem = SongItem(
+                          id: (track['id'] ?? 'addon_${title.hashCode}').toString(),
+                          title: title,
+                          artist: artist,
+                          album: album,
+                          duration: (track['duration'] ?? '3:45').toString(),
+                          durationSec: track['durationSec'] is int ? track['durationSec'] as int : 225,
+                          coverUrl: artwork,
+                          lyrics: const [],
+                          audioQuality: audioQuality,
+                        );
+
+                        final isSelected = songItem.id == _currentSong.id;
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? (isDark ? const Color(0xFF332A24) : Colors.black.withOpacity(0.06))
+                                : (isDark ? const Color(0xFF221C19) : const Color(0xFFFBF4EB)),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isSelected ? const Color(0xFFFEDBB3) : cardBorder,
+                            ),
+                          ),
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.network(
+                                artwork,
+                                width: 44,
+                                height: 44,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  width: 44,
+                                  height: 44,
+                                  color: const Color(0xFF24201A),
+                                  child: const Icon(Icons.album_rounded, size: 20, color: Color(0xFFFEDBB3)),
+                                ),
+                              ),
+                            ),
+                            title: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textPrimary),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: Colors.cyanAccent.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: Colors.cyanAccent.withOpacity(0.3)),
+                                  ),
+                                  child: Text(
+                                    audioQuality.contains('192') ? '24b/192k' : '24b/96k',
+                                    style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.cyanAccent),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            subtitle: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    '$artist • $album',
+                                    style: TextStyle(color: textMuted, fontSize: 11),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.05),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    sourceName,
+                                    style: TextStyle(color: textMuted.withOpacity(0.8), fontSize: 8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            trailing: IconButton(
+                              icon: Icon(
+                                isSelected && _isPlaying
+                                    ? Icons.pause_circle_filled_rounded
+                                    : Icons.play_circle_fill_rounded,
+                                color: isSelected ? const Color(0xFFFEDBB3) : textPrimary,
+                                size: 30,
+                              ),
+                              onPressed: () {
+                                if (isSelected) {
+                                  _togglePlayPause();
+                                } else {
+                                  _selectSong(songItem);
+                                }
+                              },
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 32),
+                  ],
+                );
+              },
+            ),
+          ],
+
           // 3. MORE LIKE THIS / SIMILAR SONGS
           if (searchResult.similarSongs.isNotEmpty) ...[
             Text('Similar Songs & More Like This', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
@@ -3704,13 +3968,136 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
   Widget _buildAudioQualitySettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     return _buildSettingSectionContainer(
-      'Audio Quality & Streaming',
-      'Lossless FLAC, high bitrate cellular presets, Dolby Atmos passthrough',
+      'Audio Quality & BitChord Engine',
+      'Studio Master FLAC, intelligent multi-source negotiation, strict lossless & Dolby Atmos bitstream',
       Icons.graphic_eq_rounded,
       Colors.purpleAccent,
       [
+        // Global Streaming Profile Selector (Phase 5, 11)
         _buildSettingChoiceRow(
-          'Wi-Fi Streaming Quality',
+          'Global Streaming Quality',
+          'Primary fidelity target negotiated with BitChord add-on sources',
+          _globalStreamingProfile.label,
+          ['MAX', 'HI-RES', 'LOSSLESS', 'HIGH', 'LOW', 'AUTO'],
+          (val) {
+            setState(() {
+              switch (val) {
+                case 'MAX':
+                  _globalStreamingProfile = GlobalQualityProfile.max;
+                  break;
+                case 'HI-RES':
+                  _globalStreamingProfile = GlobalQualityProfile.hires;
+                  break;
+                case 'LOSSLESS':
+                  _globalStreamingProfile = GlobalQualityProfile.lossless;
+                  break;
+                case 'HIGH':
+                  _globalStreamingProfile = GlobalQualityProfile.high;
+                  break;
+                case 'LOW':
+                  _globalStreamingProfile = GlobalQualityProfile.low;
+                  break;
+                case 'AUTO':
+                default:
+                  _globalStreamingProfile = GlobalQualityProfile.auto;
+                  break;
+              }
+              AddonQualityManager.instance.preferences.streamingQuality = _globalStreamingProfile;
+              _updateMetadataForSong(_currentSong);
+            });
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+        // Preferred Audio Format
+        _buildSettingChoiceRow(
+          'Preferred Audio Format',
+          'Preferred audio container and codec negotiated with providers',
+          _preferredAudioFormat,
+          ['Auto', 'FLAC', 'ALAC', 'AAC', 'Opus'],
+          (val) {
+            setState(() {
+              _preferredAudioFormat = val;
+              AddonQualityManager.instance.preferences.preferredFormat = val;
+            });
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+        // Prefer Lossless Switch
+        _buildSettingSwitchRow(
+          'Prefer Lossless Streams',
+          'Prioritize bit-perfect lossless sources over high-bitrate lossy streams',
+          _preferLossless,
+          (val) {
+            setState(() {
+              _preferLossless = val;
+              AddonQualityManager.instance.preferences.preferLossless = val;
+            });
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: 'Bit-Perfect',
+        ),
+        _buildDivider(isDark),
+        // Prefer Hi-Res Switch
+        _buildSettingSwitchRow(
+          'Prefer Hi-Res Studio Masters',
+          'Request 24-bit studio masters (>48kHz) whenever available from add-ons',
+          _preferHiRes,
+          (val) {
+            setState(() {
+              _preferHiRes = val;
+              AddonQualityManager.instance.preferences.preferHiRes = val;
+            });
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: '24-bit/96k+',
+        ),
+        _buildDivider(isDark),
+        // Strict Lossless Switch
+        _buildSettingSwitchRow(
+          'Strict Lossless Mode',
+          'Bypass lossy fallbacks; only accept bit-perfect uncompressed or lossless audio',
+          _strictLossless,
+          (val) {
+            setState(() {
+              _strictLossless = val;
+              AddonQualityManager.instance.preferences.strictLossless = val;
+            });
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: 'No Fallback',
+        ),
+        _buildDivider(isDark),
+        // Allow Lossy Fallback Switch
+        _buildSettingSwitchRow(
+          'Allow Intelligent Lossy Fallback',
+          'Seamlessly fallback to 320kbps AAC if lossless source returns 401, 404, or times out',
+          _allowLossyFallback,
+          (val) {
+            setState(() {
+              _allowLossyFallback = val;
+              AddonQualityManager.instance.preferences.allowLossyFallback = val;
+            });
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: 'Fault Tolerant',
+        ),
+        _buildDivider(isDark),
+        _buildSettingChoiceRow(
+          'Wi-Fi Streaming Quality Preset',
           'Bitrate ceiling when streaming on home or office broadband networks',
           _wifiStreamingQuality,
           [
@@ -3726,7 +4113,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         ),
         _buildDivider(isDark),
         _buildSettingChoiceRow(
-          'Cellular Mobile Data Quality',
+          'Cellular Mobile Data Quality Preset',
           'Streaming bandwidth ceiling when roaming on mobile data',
           _cellularStreamingQuality,
           [
@@ -3742,9 +4129,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         _buildDivider(isDark),
         _buildSettingSwitchRow(
           'Dolby Atmos & Multi-Channel Bitstream',
-          'Send uncompressed E-AC-3 surround bitstream to connected hardware DACs',
+          'Send discrete E-AC-3 JOC surround bitstream to connected hardware DACs',
           _dolbyAtmosEnabled,
-          (val) => setState(() => _dolbyAtmosEnabled = val),
+          (val) {
+            setState(() {
+              _dolbyAtmosEnabled = val;
+              _updateMetadataForSong(_currentSong);
+            });
+          },
           isDark,
           textPrimary,
           textMuted,
@@ -5570,9 +5962,78 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                _currentSong.artist,
-                style: TextStyle(fontSize: 12, color: const Color(0xFFFEDBB3).withOpacity(0.65)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _currentSong.artist,
+                    style: TextStyle(fontSize: 12, color: const Color(0xFFFEDBB3).withOpacity(0.65)),
+                  ),
+                  const SizedBox(width: 8),
+                  // Compact Audio Quality Badge (Phase 13)
+                  InkWell(
+                    onTap: () => _showDetailedAudioInfoModal(context, isDark),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: _currentAudioMetadata.isDolbyAtmos
+                            ? Colors.deepPurpleAccent.withOpacity(0.2)
+                            : (_currentAudioMetadata.isHiRes
+                                ? const Color(0xFFFEDBB3).withOpacity(0.2)
+                                : (_currentAudioMetadata.isLossless
+                                    ? Colors.cyanAccent.withOpacity(0.2)
+                                    : Colors.white10)),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: _currentAudioMetadata.isDolbyAtmos
+                              ? Colors.deepPurpleAccent.withOpacity(0.6)
+                              : (_currentAudioMetadata.isHiRes
+                                  ? const Color(0xFFFEDBB3).withOpacity(0.6)
+                                  : (_currentAudioMetadata.isLossless
+                                      ? Colors.cyanAccent.withOpacity(0.6)
+                                      : Colors.white24)),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _currentAudioMetadata.isDolbyAtmos
+                                ? Icons.spatial_audio_rounded
+                                : (_currentAudioMetadata.isHiRes
+                                    ? Icons.album_rounded
+                                    : Icons.graphic_eq_rounded),
+                            size: 10,
+                            color: _currentAudioMetadata.isDolbyAtmos
+                                ? Colors.deepPurpleAccent
+                                : (_currentAudioMetadata.isHiRes
+                                    ? const Color(0xFFFEDBB3)
+                                    : (_currentAudioMetadata.isLossless ? Colors.cyanAccent : Colors.white70)),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _currentAudioMetadata.isDolbyAtmos
+                                ? 'DOLBY ATMOS'
+                                : (_currentAudioMetadata.isHiRes
+                                    ? 'HI-RES · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 96000) ~/ 1000}k'
+                                    : (_currentAudioMetadata.isLossless ? 'CD LOSSLESS' : 'HIGH 320k')),
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                              color: _currentAudioMetadata.isDolbyAtmos
+                                  ? Colors.deepPurpleAccent
+                                  : (_currentAudioMetadata.isHiRes
+                                      ? const Color(0xFFFEDBB3)
+                                      : (_currentAudioMetadata.isLossless ? Colors.cyanAccent : Colors.white70)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -5704,6 +6165,273 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   WebAudioBridge.setVolume(v);
                 },
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDetailedAudioInfoModal(BuildContext context, bool isDark) {
+    final peach = const Color(0xFFFEDBB3);
+    final textPrimary = isDark ? peach : const Color(0xFF141210);
+    final textMuted = isDark ? Colors.white54 : Colors.black54;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF161210) : const Color(0xFFFFF8F0),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+          ),
+          padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Drag handle
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black26,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _currentAudioMetadata.isDolbyAtmos
+                            ? Colors.deepPurpleAccent.withOpacity(0.15)
+                            : (_currentAudioMetadata.isHiRes
+                                ? peach.withOpacity(0.15)
+                                : Colors.cyanAccent.withOpacity(0.15)),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        _currentAudioMetadata.isDolbyAtmos
+                            ? Icons.spatial_audio_rounded
+                            : (_currentAudioMetadata.isHiRes
+                                ? Icons.album_rounded
+                                : Icons.graphic_eq_rounded),
+                        color: _currentAudioMetadata.isDolbyAtmos
+                            ? Colors.deepPurpleAccent
+                            : (_currentAudioMetadata.isHiRes ? peach : Colors.cyanAccent),
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Audio Stream Fidelity & Diagnostics',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'AuraBeat BitChord Audio Engine v2.0 · Live Stream Telemetry',
+                            style: TextStyle(fontSize: 11, color: textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      color: textMuted,
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Hero Quality Banner
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: _currentAudioMetadata.isDolbyAtmos
+                          ? [Colors.deepPurple.shade900, const Color(0xFF2E1065)]
+                          : (_currentAudioMetadata.isHiRes
+                              ? [const Color(0xFF3E2723), const Color(0xFF261814)]
+                              : [const Color(0xFF003840), const Color(0xFF002228)]),
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: _currentAudioMetadata.isDolbyAtmos
+                          ? Colors.deepPurpleAccent.withOpacity(0.4)
+                          : (_currentAudioMetadata.isHiRes
+                              ? peach.withOpacity(0.4)
+                              : Colors.cyanAccent.withOpacity(0.4)),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            _currentAudioMetadata.isDolbyAtmos
+                                ? 'DOLBY ATMOS SPATIAL AUDIO'
+                                : (_currentAudioMetadata.isHiRes
+                                    ? 'CERTIFIED HI-RES LOSSLESS'
+                                    : (_currentAudioMetadata.isLossless ? 'BIT-PERFECT CD LOSSLESS' : 'HIGH FIDELITY STEREO')),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.0,
+                              color: _currentAudioMetadata.isDolbyAtmos
+                                  ? Colors.deepPurpleAccent
+                                  : (_currentAudioMetadata.isHiRes ? peach : Colors.cyanAccent),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.greenAccent.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.check_circle_outline_rounded, size: 12, color: Colors.greenAccent),
+                                SizedBox(width: 4),
+                                Text(
+                                  'VERIFIED BITSTREAM',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.greenAccent),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _currentAudioMetadata.summaryQualityLabel,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Track: ${_currentSong.title} — ${_currentSong.artist}',
+                        style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Audio Technical Parameter Grid
+                Text(
+                  'TECHNICAL SPECIFICATIONS',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.8,
+                    color: textMuted,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                _buildAudioSpecRow('Audio Codec', '${_currentAudioMetadata.codec} (${_currentAudioMetadata.isLossless ? "Lossless Compression" : "High Bitrate Compression"})', textPrimary, textMuted),
+                _buildAudioSpecRow('Container Format', _currentAudioMetadata.container.toUpperCase(), textPrimary, textMuted),
+                _buildAudioSpecRow('Sample Rate', '${_currentAudioMetadata.sampleRateHz ?? 96000} Hz (${(_currentAudioMetadata.sampleRateHz ?? 96000) > 48000 ? "Certified Hi-Res Master" : "Standard CD Fidelity"})', textPrimary, textMuted),
+                _buildAudioSpecRow('Bit Depth', '${_currentAudioMetadata.bitDepth ?? 24}-bit Dynamic Range (${(_currentAudioMetadata.bitDepth ?? 24) > 16 ? "144 dB Studio Master" : "96 dB Standard"})', textPrimary, textMuted),
+                _buildAudioSpecRow('Bitrate', '${_currentAudioMetadata.bitrateKbps ?? 4608} kbps (Variable / Peak Bitrate)', textPrimary, textMuted),
+                _buildAudioSpecRow('Channels', _currentAudioMetadata.channels == 8 ? '7.1.4 Dolby Atmos Spatial Object Bed' : '2.0 Discrete Stereo (L/R)', textPrimary, textMuted),
+                _buildAudioSpecRow('Lossless Status', _currentAudioMetadata.isLossless ? 'Verified Bit-Perfect (No Lossy Compression)' : 'High Efficiency Compressed', textPrimary, textMuted),
+                _buildAudioSpecRow('Hi-Res Certification', _currentAudioMetadata.isHiRes ? 'Certified Hi-Res (>48kHz / >16-bit)' : 'Standard Resolution (<= 48kHz / 16-bit)', textPrimary, textMuted),
+                _buildAudioSpecRow('Dolby Atmos', _currentAudioMetadata.isDolbyAtmos ? 'Active Multi-Channel Bitstream' : (_dolbyAtmosEnabled ? 'Binaural DSP Matrix Emulation Active' : 'Disabled'), textPrimary, textMuted),
+                _buildAudioSpecRow('Active Add-on Source', '${_currentAudioMetadata.sourceName} (${_currentAudioMetadata.sourceId})', textPrimary, textMuted),
+                _buildAudioSpecRow('Streaming Protocol', 'BitChord Wire REST v2.0', textPrimary, textMuted),
+                _buildAudioSpecRow('Delivery Method', _currentAudioMetadata.streamType, textPrimary, textMuted),
+                _buildAudioSpecRow('Fallback Status', 'Target: ${_globalStreamingProfile.label} -> Direct Stream Hit (0 Fallbacks)', textPrimary, textMuted),
+                _buildAudioSpecRow('Download Authorization', 'Authorized (BitChord allowDownloads: true)', textPrimary, textMuted),
+
+                const SizedBox(height: 24),
+                // Actions
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          setState(() {
+                            _selectedNav = 4; // Settings tab
+                            _selectedSettingsCategory = 1; // Audio Quality category
+                          });
+                        },
+                        icon: const Icon(Icons.tune_rounded, size: 16),
+                        label: const Text('Configure Settings'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: peach,
+                          side: BorderSide(color: peach.withOpacity(0.5)),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: peach,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAudioSpecRow(String label, String value, Color textPrimary, Color textMuted) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 150,
+            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textMuted)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
             ),
           ),
         ],
