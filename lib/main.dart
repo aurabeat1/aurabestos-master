@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'audio_bridge.dart';
 
 void main() {
   runApp(const AuraBeatApp());
@@ -289,6 +290,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     });
 
     if (_isPlaying) {
+      WebAudioBridge.play(_currentSong.title);
+      WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
       _playbackTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (_currentPosition < _currentSong.durationSec) {
           setState(() {
@@ -299,6 +302,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         }
       });
     } else {
+      WebAudioBridge.pause();
       _playbackTimer?.cancel();
     }
   }
@@ -310,6 +314,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _currentSong = _songs[nextIndex];
       _currentPosition = 0;
     });
+    if (_isPlaying) {
+      WebAudioBridge.play(_currentSong.title);
+      WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
+    }
   }
 
   void _skipPrev() {
@@ -319,6 +327,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _currentSong = _songs[prevIndex];
       _currentPosition = 0;
     });
+    if (_isPlaying) {
+      WebAudioBridge.play(_currentSong.title);
+      WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
+    }
   }
 
   void _selectSong(SongItem song) {
@@ -327,6 +339,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _currentPosition = 0;
       _isPlaying = true;
     });
+    WebAudioBridge.play(song.title);
+    WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
     _playbackTimer?.cancel();
     _playbackTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_currentPosition < _currentSong.durationSec) {
@@ -914,6 +928,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             onChanged: (val) {
                               setState(() => _isSpatialAudio = val);
                               setDialogState(() => _isSpatialAudio = val);
+                              WebAudioBridge.setSpatial(val, _spatialWidth, _spatialDepth, _spatialIntensity);
                             },
                           ),
                         ],
@@ -948,10 +963,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                           spacing: 8,
                           runSpacing: 6,
                           children: [
-                            _buildPresetChip('Natural', 1.3, 0.25, 0.75, setDialogState),
-                            _buildPresetChip('Wide', 1.7, 0.45, 0.85, setDialogState),
-                            _buildPresetChip('Concert', 2.0, 0.65, 0.95, setDialogState),
-                            _buildPresetChip('Studio', 1.15, 0.15, 0.6, setDialogState),
+                            _buildPresetChip('Natural', 1.8, 0.40, 0.90, setDialogState),
+                            _buildPresetChip('Wide', 2.2, 0.55, 1.0, setDialogState),
+                            _buildPresetChip('Concert', 2.5, 0.75, 1.0, setDialogState),
+                            _buildPresetChip('Studio', 1.4, 0.20, 0.75, setDialogState),
                           ],
                         ),
                         const SizedBox(height: 14),
@@ -978,6 +993,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                               _spatialIntensity = val;
                               _spatialPreset = 'Custom';
                             });
+                            WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, val);
                           },
                         ),
 
@@ -992,7 +1008,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         Slider(
                           value: _spatialWidth,
                           min: 1.0,
-                          max: 2.2,
+                          max: 2.5,
                           activeColor: isDark ? peach : Colors.black,
                           onChanged: (val) {
                             setState(() {
@@ -1003,6 +1019,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                               _spatialWidth = val;
                               _spatialPreset = 'Custom';
                             });
+                            WebAudioBridge.setSpatial(_isSpatialAudio, val, _spatialDepth, _spatialIntensity);
                           },
                         ),
 
@@ -1028,6 +1045,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                               _spatialDepth = val;
                               _spatialPreset = 'Custom';
                             });
+                            WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, val, _spatialIntensity);
                           },
                         ),
                       ],
@@ -1102,6 +1120,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             _spatialDepth = depth;
             _spatialIntensity = intensity;
           });
+          WebAudioBridge.setSpatial(_isSpatialAudio, width, depth, intensity);
         }
       },
     );

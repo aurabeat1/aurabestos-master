@@ -1,0 +1,41 @@
+import 'dart:js_interop';
+
+@JS('AuraBeatAudio')
+external _AuraBeatAudioJs? get _auraBeatAudio;
+
+@JS()
+@staticInterop
+class _AuraBeatAudioJs {}
+
+extension _AuraBeatAudioJsExtension on _AuraBeatAudioJs {
+  external void init();
+  external void play(String title);
+  external void pause();
+  external void setSpatial(bool enabled, double width, double depth, double intensity);
+}
+
+class WebAudioBridge {
+  static void init() {
+    try {
+      _auraBeatAudio?.init();
+    } catch (_) {}
+  }
+
+  static void play(String title) {
+    try {
+      _auraBeatAudio?.play(title);
+    } catch (_) {}
+  }
+
+  static void pause() {
+    try {
+      _auraBeatAudio?.pause();
+    } catch (_) {}
+  }
+
+  static void setSpatial(bool enabled, double width, double depth, double intensity) {
+    try {
+      _auraBeatAudio?.setSpatial(enabled, width, depth, intensity);
+    } catch (_) {}
+  }
+}

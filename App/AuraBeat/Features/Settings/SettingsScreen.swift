@@ -235,9 +235,18 @@ struct SettingsScreen: View {
             SettingsToggleRow(symbol: "speaker.slash.fill", title: L10n.skipSilence,
                               subtitle: L10n.skipSilenceSubtitle, isOn: $settings.skipSilence)
         case .spatialAudio:
-            SettingsRow(symbol: "dot.radiowaves.left.and.right", title: L10n.spatialAudio,
-                        subtitle: player.signalPath == .spatialPassthrough ? L10n.spatialAudioAtmosSubtitle : (settings.spatialAudio ? "\(settings.spatialAudioPreset.title) (\(Int(settings.spatialAudioWidth * 100))%)" : L10n.spatialAudioSubtitle)) {
-                router.open(.spatialAudio)
+            SettingsToggleRow(
+                symbol: "dot.radiowaves.left.and.right",
+                title: L10n.spatialAudio,
+                subtitle: player.signalPath == .spatialPassthrough
+                    ? L10n.spatialAudioAtmosSubtitle
+                    : (settings.spatialAudio ? "\(settings.spatialAudioPreset.title) (\(Int(settings.spatialAudioWidth * 100))%)" : L10n.spatialAudioSubtitle),
+                isOn: $settings.spatialAudio
+            )
+            if settings.spatialAudio {
+                SettingsRow(symbol: nil, title: "Soundstage & Presets", subtitle: "\(settings.spatialAudioPreset.title) · \(Int(settings.spatialAudioWidth * 100))% width") {
+                    router.open(.spatialAudio)
+                }
             }
         case .equalizer:
             SettingsRow(symbol: "slider.vertical.3", title: L10n.equalizer, subtitle: L10n.equalizerSubtitle) {

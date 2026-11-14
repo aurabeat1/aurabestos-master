@@ -37,31 +37,31 @@ public enum SpatialAudioPreset: Int, Codable, Hashable, CaseIterable, Identifiab
 
     public var defaultWidth: Float {
         switch self {
-        case .natural: return 1.3
-        case .wide: return 1.7
-        case .concert: return 2.0
-        case .studio: return 1.15
-        case .custom: return 1.5
+        case .natural: return 1.8
+        case .wide: return 2.2
+        case .concert: return 2.5
+        case .studio: return 1.4
+        case .custom: return 2.0
         }
     }
 
     public var defaultDepth: Float {
         switch self {
-        case .natural: return 0.25
-        case .wide: return 0.45
-        case .concert: return 0.65
-        case .studio: return 0.15
-        case .custom: return 0.4
+        case .natural: return 0.40
+        case .wide: return 0.55
+        case .concert: return 0.75
+        case .studio: return 0.20
+        case .custom: return 0.50
         }
     }
 
     public var defaultIntensity: Float {
         switch self {
-        case .natural: return 0.75
-        case .wide: return 0.85
-        case .concert: return 0.95
-        case .studio: return 0.60
-        case .custom: return 0.80
+        case .natural: return 0.90
+        case .wide: return 1.0
+        case .concert: return 1.0
+        case .studio: return 0.75
+        case .custom: return 1.0
         }
     }
 }

@@ -122,6 +122,13 @@ public final class SpatialAudioProcessor: FloatAudioProcessor, @unchecked Sendab
             rs.pointee.delayRight?.initialize(repeating: 0, count: delaySamples)
             rs.pointee.delaySize = delaySamples
         }
+        // Prime live DSP parameters immediately on configuration
+        let targetIntensity = Float(bitPattern: UInt32(truncatingIfNeeded: intensityBits.load()))
+        let targetWidth = Float(bitPattern: UInt32(truncatingIfNeeded: widthBits.load()))
+        let targetDepth = Float(bitPattern: UInt32(truncatingIfNeeded: depthBits.load()))
+        rs.pointee.intensity = targetIntensity
+        rs.pointee.stereoWidth = targetWidth
+        rs.pointee.depth = targetDepth
         flush()
     }
 
@@ -138,10 +145,13 @@ public final class SpatialAudioProcessor: FloatAudioProcessor, @unchecked Sendab
         let targetWidth = Float(bitPattern: UInt32(truncatingIfNeeded: widthBits.load()))
         let targetDepth = Float(bitPattern: UInt32(truncatingIfNeeded: depthBits.load()))
 
-        // Smooth parameter slewing to prevent zipper noise
-        rs.pointee.intensity += 0.05 * (targetIntensity - rs.pointee.intensity)
-        rs.pointee.stereoWidth += 0.05 * (targetWidth - rs.pointee.stereoWidth)
-        rs.pointee.depth += 0.05 * (targetDepth - rs.pointee.depth)
+        // Smooth parameter slewing to prevent zipper noise while taking effect rapidly
+        rs.pointee.intensity += 0.35 * (targetIntensity - rs.pointee.intensity)
+        rs.pointee.stereoWidth += 0.35 * (targetWidth - rs.pointee.stereoWidth)
+        rs.pointee.depth += 0.35 * (targetDepth - rs.pointee.depth)
+        if abs(targetIntensity - rs.pointee.intensity) < 0.01 { rs.pointee.intensity = targetIntensity }
+        if abs(targetWidth - rs.pointee.stereoWidth) < 0.01 { rs.pointee.stereoWidth = targetWidth }
+        if abs(targetDepth - rs.pointee.depth) < 0.01 { rs.pointee.depth = targetDepth }
 
         let intensity = rs.pointee.intensity
         let width = rs.pointee.stereoWidth
@@ -159,7 +169,7 @@ public final class SpatialAudioProcessor: FloatAudioProcessor, @unchecked Sendab
         // Dynamic make-up gain compensation to maintain consistent loudness and protect headroom
         let makeUpGain: Float = (effectiveWidth == Self.widthGain && depth == 1.0 && intensity == 1.0)
             ? Self.outputGain
-            : (0.92 / max(1.0 + 0.18 * (effectiveWidth - 1.0), 0.7))
+            : (0.90 / max(1.0 + 0.12 * (effectiveWidth - 1.0), 0.7))
 
         var delayIndex = rs.pointee.delayIndex
         var lowpassLeft = rs.pointee.lowpassLeft
