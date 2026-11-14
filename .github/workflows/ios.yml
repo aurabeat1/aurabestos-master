@@ -36,28 +36,41 @@ jobs:
           echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
           xcodebuild -version
 
-      - name: Build AuraBeat IPA (full log)
+      - name: Patch build script (no coverage, no explicit modules)
+        run: |
+          perl -pi -e 's/ -quiet//; s/CODE_SIGN_IDENTITY=""/CODE_SIGN_IDENTITY="" -enableCodeCoverage NO CLANG_COVERAGE_MAPPING=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO COMPILER_INDEX_STORE_ENABLE=NO -skipMacroValidation -skipPackagePluginValidation/' scripts/make-ipa.sh
+          grep -n "enableCodeCoverage" scripts/make-ipa.sh
+
+      - name: Build AuraBeat IPA
         run: |
           chmod +x scripts/*.sh
-          sed -i '' 's/ -quiet//' scripts/make-ipa.sh
-          export JOBS=2
+          export JOBS=1
           set -o pipefail
           scripts/make-ipa.sh 2>&1 | tee build.log
 
       - name: Show real errors
         if: failure()
         run: |
-          echo "===== error lines ====="
           grep -n -E "error:|Fatal error|Assertion failed|Stack dump|Please submit a bug" build.log | head -40
-          echo "===== last 60 lines ====="
-          tail -60 build.log
+          echo "===== crash reports ====="
+          ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null | tail -20
 
-      - name: Upload log
+      - name: Collect crash reports
+        if: failure()
+        run: |
+          mkdir -p crash
+          cp ~/Library/Logs/DiagnosticReports/* crash/ 2>/dev/null || true
+          cp -R .derived-release/Logs crash/ 2>/dev/null || true
+
+      - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
-          path: build.log
+          name: build-logs
+          path: |
+            build.log
+            crash/
+          if-no-files-found: ignore
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
