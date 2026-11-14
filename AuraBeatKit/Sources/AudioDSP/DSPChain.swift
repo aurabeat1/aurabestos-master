@@ -1,5 +1,6 @@
 import CoreAudio
 import os
+import AuraBeatCore
 
 /// AuraBeat's audio processors in their canonical order, run in place on Float32 PCM:
 ///

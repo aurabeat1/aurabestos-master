@@ -1,4 +1,5 @@
 import XCTest
+import AuraBeatCore
 @testable import AudioDSP
 
 /// The spatial-audio processor: mid/side stereo widening plus binaural acoustic head-shadow crossfeed.

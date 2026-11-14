@@ -37,7 +37,7 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
     ("InnerTube", [core]),
     ("StreamResolution", [core]),
     ("PlaybackQueue", [core]),
-    ("AudioDSP", []),
+    ("AudioDSP", [core]),
     ("AudioCache", [core, "StreamResolution"]),
     ("PlaybackPolicy", [core]),
     ("Playback", [core, "PlaybackQueue", "AudioDSP", "AudioCache", "PlaybackPolicy"]),

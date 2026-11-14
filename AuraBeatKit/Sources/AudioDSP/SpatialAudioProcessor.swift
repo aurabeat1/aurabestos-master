@@ -1,4 +1,5 @@
 import Foundation
+import AuraBeatCore
 
 /// Professional binaural spatial audio and stereo image enhancement processor.
 ///
