@@ -1,4 +1,4 @@
-﻿#!/bin/zsh
+#!/bin/zsh
 # Compile every AuraBeatKit module for the iOS Simulator (catches iOS-only API misuse
 # that the Mac-host `swift test` cannot). No simulator is booted.
 set -euo pipefail

@@ -1,4 +1,4 @@
-﻿#!/bin/zsh
+#!/bin/zsh
 # Build a Release IPA for testers to sideload (AltStore, SideStore, Sideloadly, …): the app and its
 # two extensions, ad-hoc signed with their entitlements so the sideloader re-signs them with the
 # tester's own Apple ID and remaps the shared app group. No Apple Developer account is needed here.

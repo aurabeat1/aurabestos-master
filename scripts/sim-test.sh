@@ -1,4 +1,4 @@
-﻿#!/bin/zsh
+#!/bin/zsh
 # Run tests on the "iPhone 16" simulator (AURABEAT_SIM_NAME picks another one, e.g. a second
 # simulator kept for tests so the app on your everyday one isn't replaced). Extra arguments go to xcodebuild, e.g.
 #   scripts/sim-test.sh -only-testing:AuraBeatTests

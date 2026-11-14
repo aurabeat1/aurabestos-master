@@ -1,4 +1,4 @@
-﻿import AudioToolbox
+import AudioToolbox
 import Foundation
 import AuraBeatCore
 

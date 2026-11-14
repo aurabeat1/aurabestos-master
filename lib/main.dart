@@ -174,6 +174,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   bool _showLyrics = false;
   Timer? _playbackTimer;
 
+  // Spatial Audio State
+  bool _isSpatialAudio = false;
+  String _spatialPreset = 'Natural';
+  double _spatialWidth = 1.3;
+  double _spatialDepth = 0.25;
+  double _spatialIntensity = 0.75;
+
   final List<SongItem> _songs = [
     const SongItem(
       id: '1',
@@ -841,6 +848,265 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
+  void _openSpatialAudioDialog(BuildContext context, bool isDark) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final peach = const Color(0xFFFEDBB3);
+            final dialogBg = isDark ? const Color(0xFF1E1A17) : const Color(0xFFFFF7ED);
+            final fg = isDark ? Colors.white : Colors.black87;
+
+            return Dialog(
+              backgroundColor: dialogBg,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Header
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.black,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              _isSpatialAudio ? Icons.spatial_audio_rounded : Icons.spatial_audio_off_rounded,
+                              color: peach,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Spatial Audio DSP',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: fg,
+                                  ),
+                                ),
+                                Text(
+                                  _isSpatialAudio ? 'Binaural Stereo Image Active' : 'Bypassed (Original Stereo)',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: _isSpatialAudio ? const Color(0xFFD47A46) : Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: _isSpatialAudio,
+                            activeColor: Colors.black,
+                            activeTrackColor: peach,
+                            onChanged: (val) {
+                              setState(() => _isSpatialAudio = val);
+                              setDialogState(() => _isSpatialAudio = val);
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Soundstage Visualizer Canvas
+                      Container(
+                        height: 120,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.black38 : const Color(0xFFF6E8D7),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: CustomPaint(
+                          painter: _SoundstagePainter(
+                            isEnabled: _isSpatialAudio,
+                            intensity: _spatialIntensity,
+                            width: _spatialWidth,
+                            depth: _spatialDepth,
+                            accentColor: isDark ? peach : Colors.black,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      if (_isSpatialAudio) ...[
+                        // Preset Selector
+                        Text('Acoustic Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: fg)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            _buildPresetChip('Natural', 1.3, 0.25, 0.75, setDialogState),
+                            _buildPresetChip('Wide', 1.7, 0.45, 0.85, setDialogState),
+                            _buildPresetChip('Concert', 2.0, 0.65, 0.95, setDialogState),
+                            _buildPresetChip('Studio', 1.15, 0.15, 0.6, setDialogState),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Intensity Slider
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Spatial Intensity: ${(_spatialIntensity * 100).toInt()}%', style: TextStyle(fontSize: 12, color: fg)),
+                            Text('Master DSP Mix', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                          ],
+                        ),
+                        Slider(
+                          value: _spatialIntensity,
+                          min: 0.0,
+                          max: 1.0,
+                          activeColor: isDark ? peach : Colors.black,
+                          onChanged: (val) {
+                            setState(() {
+                              _spatialIntensity = val;
+                              _spatialPreset = 'Custom';
+                            });
+                            setDialogState(() {
+                              _spatialIntensity = val;
+                              _spatialPreset = 'Custom';
+                            });
+                          },
+                        ),
+
+                        // Width Slider
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Soundstage Width: ${(_spatialWidth * 100).toInt()}%', style: TextStyle(fontSize: 12, color: fg)),
+                            Text('Headroom Protected', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                          ],
+                        ),
+                        Slider(
+                          value: _spatialWidth,
+                          min: 1.0,
+                          max: 2.2,
+                          activeColor: isDark ? peach : Colors.black,
+                          onChanged: (val) {
+                            setState(() {
+                              _spatialWidth = val;
+                              _spatialPreset = 'Custom';
+                            });
+                            setDialogState(() {
+                              _spatialWidth = val;
+                              _spatialPreset = 'Custom';
+                            });
+                          },
+                        ),
+
+                        // Depth Slider
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Acoustic Depth: ${(_spatialDepth * 100).toInt()}%', style: TextStyle(fontSize: 12, color: fg)),
+                            Text('ITD Crossfeed', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                          ],
+                        ),
+                        Slider(
+                          value: _spatialDepth,
+                          min: 0.0,
+                          max: 1.0,
+                          activeColor: isDark ? peach : Colors.black,
+                          onChanged: (val) {
+                            setState(() {
+                              _spatialDepth = val;
+                              _spatialPreset = 'Custom';
+                            });
+                            setDialogState(() {
+                              _spatialDepth = val;
+                              _spatialPreset = 'Custom';
+                            });
+                          },
+                        ),
+                      ],
+
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (_isSpatialAudio)
+                            TextButton(
+                              onPressed: () {
+                                setState(() {
+                                  _spatialPreset = 'Natural';
+                                  _spatialWidth = 1.3;
+                                  _spatialDepth = 0.25;
+                                  _spatialIntensity = 0.75;
+                                });
+                                setDialogState(() {
+                                  _spatialPreset = 'Natural';
+                                  _spatialWidth = 1.3;
+                                  _spatialDepth = 0.25;
+                                  _spatialIntensity = 0.75;
+                                });
+                              },
+                              child: const Text('Reset', style: TextStyle(color: Colors.grey)),
+                            ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.black,
+                              foregroundColor: peach,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: const Text('Done'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPresetChip(String name, double width, double depth, double intensity, StateSetter setDialogState) {
+    final isSelected = _spatialPreset == name;
+    return ChoiceChip(
+      label: Text(name),
+      selected: isSelected,
+      selectedColor: const Color(0xFFFEDBB3),
+      labelStyle: TextStyle(
+        fontSize: 11,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        color: isSelected ? Colors.black : Colors.grey,
+      ),
+      onSelected: (val) {
+        if (val) {
+          setState(() {
+            _spatialPreset = name;
+            _spatialWidth = width;
+            _spatialDepth = depth;
+            _spatialIntensity = intensity;
+          });
+          setDialogState(() {
+            _spatialPreset = name;
+            _spatialWidth = width;
+            _spatialDepth = depth;
+            _spatialIntensity = intensity;
+          });
+        }
+      },
+    );
+  }
+
   Widget _buildBottomPlayer(bool isDark) {
     return Container(
       height: 104,
@@ -973,7 +1239,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
           const Spacer(),
 
-          // Right Controls (Lyrics, Volume)
+          // Right Controls (Spatial Audio, Lyrics, Volume)
+          IconButton(
+            icon: Icon(
+              _isSpatialAudio ? Icons.spatial_audio_rounded : Icons.spatial_audio_off_rounded,
+              color: _isSpatialAudio ? const Color(0xFFFEDBB3) : Colors.white54,
+              size: 20,
+            ),
+            tooltip: _isSpatialAudio ? 'Spatial Audio: $_spatialPreset' : 'Spatial Audio (Off)',
+            onPressed: () => _openSpatialAudioDialog(context, isDark),
+          ),
           IconButton(
             icon: Icon(
               Icons.lyrics_rounded,
@@ -1070,5 +1345,82 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         ],
       ),
     );
+  }
+}
+
+
+class _SoundstagePainter extends CustomPainter {
+  final bool isEnabled;
+  final double intensity;
+  final double width;
+  final double depth;
+  final Color accentColor;
+
+  _SoundstagePainter({
+    required this.isEnabled,
+    required this.intensity,
+    required this.width,
+    required this.depth,
+    required this.accentColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height * 0.72);
+
+    // Ambient Depth Waves
+    if (isEnabled) {
+      for (int i = 1; i <= 3; i++) {
+        final radius = (20.0 + i * 16.0) * (0.8 + depth * 0.4);
+        final wavePaint = Paint()
+          ..color = accentColor.withOpacity((0.15 + 0.2 * intensity) / i)
+          ..strokeWidth = 1.5
+          ..style = PaintingStyle.stroke;
+        canvas.drawOval(
+          Rect.fromCenter(center: center, width: radius * 2.2, height: radius * 1.3),
+          wavePaint,
+        );
+      }
+    }
+
+    // Listener Head (Center)
+    final headPaint = Paint()
+      ..color = isEnabled ? accentColor : Colors.grey
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, 9, headPaint);
+
+    // Left and Right Virtual Speakers
+    final spread = 35.0 + (width - 1.0) * 55.0;
+    final speakerY = center.dy - 35.0 - depth * 15.0;
+    final leftSpeaker = Offset(center.dx - spread, speakerY);
+    final rightSpeaker = Offset(center.dx + spread, speakerY);
+
+    final speakerPaint = Paint()
+      ..color = isEnabled ? accentColor : Colors.grey.withOpacity(0.5)
+      ..style = PaintingStyle.fill;
+
+    canvas.drawCircle(leftSpeaker, 7, speakerPaint);
+    canvas.drawCircle(rightSpeaker, 7, speakerPaint);
+
+    // Soundstage arc
+    final path = Path()
+      ..moveTo(leftSpeaker.dx, leftSpeaker.dy)
+      ..quadraticBezierTo(center.dx, center.dy - 55.0 - depth * 20.0, rightSpeaker.dx, rightSpeaker.dy);
+
+    final arcPaint = Paint()
+      ..color = (isEnabled ? accentColor : Colors.grey).withOpacity(isEnabled ? (0.3 + 0.4 * intensity) : 0.2)
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawPath(path, arcPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SoundstagePainter oldDelegate) {
+    return oldDelegate.isEnabled != isEnabled ||
+        oldDelegate.intensity != intensity ||
+        oldDelegate.width != width ||
+        oldDelegate.depth != depth ||
+        oldDelegate.accentColor != accentColor;
   }
 }

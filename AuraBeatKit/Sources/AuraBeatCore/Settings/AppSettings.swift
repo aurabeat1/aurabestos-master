@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import Observation
 
 // Ports data/settings/AppSettings.kt.
@@ -148,9 +148,57 @@ public final class AppSettings {
         }
     }
 
-    /// The app's own stereo widening (not object-based spatial audio).
+    /// The app's own stereo widening and binaural spatial enhancement.
     public var spatialAudio: Bool = false {
         didSet { write(.spatialAudio, spatialAudio) }
+    }
+
+    /// Master spatial intensity (0.0 to 1.0).
+    public var spatialAudioIntensity: Float = 0.75 {
+        didSet {
+            let clamped = spatialAudioIntensity.clamped(to: 0.0...1.0)
+            if clamped != spatialAudioIntensity { spatialAudioIntensity = clamped; return }
+            write(.spatialAudioIntensity, spatialAudioIntensity)
+        }
+    }
+
+    /// Stereo width multiplier (1.0 to 2.5).
+    public var spatialAudioWidth: Float = 1.5 {
+        didSet {
+            let clamped = spatialAudioWidth.clamped(to: 1.0...2.5)
+            if clamped != spatialAudioWidth { spatialAudioWidth = clamped; return }
+            write(.spatialAudioWidth, spatialAudioWidth)
+        }
+    }
+
+    /// Acoustic ambience and crossfeed depth (0.0 to 1.0).
+    public var spatialAudioDepth: Float = 0.4 {
+        didSet {
+            let clamped = spatialAudioDepth.clamped(to: 0.0...1.0)
+            if clamped != spatialAudioDepth { spatialAudioDepth = clamped; return }
+            write(.spatialAudioDepth, spatialAudioDepth)
+        }
+    }
+
+    /// Curated spatial audio preset.
+    public var spatialAudioPreset: SpatialAudioPreset = .natural {
+        didSet {
+            write(.spatialAudioPreset, spatialAudioPreset.rawValue)
+            if spatialAudioPreset != .custom {
+                spatialAudioWidth = spatialAudioPreset.defaultWidth
+                spatialAudioDepth = spatialAudioPreset.defaultDepth
+                spatialAudioIntensity = spatialAudioPreset.defaultIntensity
+            }
+        }
+    }
+
+    /// Resets all spatial audio parameters to their factory defaults.
+    public func resetSpatialAudio() {
+        spatialAudio = false
+        spatialAudioPreset = .natural
+        spatialAudioIntensity = SpatialAudioPreset.natural.defaultIntensity
+        spatialAudioWidth = SpatialAudioPreset.natural.defaultWidth
+        spatialAudioDepth = SpatialAudioPreset.natural.defaultDepth
     }
 
     /// Playback rate, clamped to ``playbackSpeedRange``.
@@ -899,6 +947,10 @@ public final class AppSettings {
         migrateDirectSourceStream()
         directSourceStream = readEnum(.directSourceStream, default: .off)
         spatialAudio = readBool(.spatialAudio, default: false)
+        spatialAudioPreset = SpatialAudioPreset(rawValue: readInt(.spatialAudioPreset, default: SpatialAudioPreset.natural.rawValue)) ?? .natural
+        spatialAudioIntensity = readFloat(.spatialAudioIntensity, default: spatialAudioPreset.defaultIntensity)
+        spatialAudioWidth = readFloat(.spatialAudioWidth, default: spatialAudioPreset.defaultWidth)
+        spatialAudioDepth = readFloat(.spatialAudioDepth, default: spatialAudioPreset.defaultDepth)
         playbackSpeed = readFloat(.playbackSpeed, default: 1.0)
         autoplay = readBool(.autoplay, default: true)
         shuffleEnabled = readBool(.shuffleEnabled, default: false)

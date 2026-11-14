@@ -1,4 +1,4 @@
-﻿import AuraBeatCore
+import AuraBeatCore
 import Lyrics
 import Replay
 import Sources
@@ -235,11 +235,10 @@ struct SettingsScreen: View {
             SettingsToggleRow(symbol: "speaker.slash.fill", title: L10n.skipSilence,
                               subtitle: L10n.skipSilenceSubtitle, isOn: $settings.skipSilence)
         case .spatialAudio:
-            // Held off for the length of an Atmos track (the object mix is spatialized already);
-            // said on the row because the switch stays where the listener left it.
-            SettingsToggleRow(symbol: "dot.radiowaves.left.and.right", title: L10n.spatialAudio,
-                              subtitle: player.signalPath == .spatialPassthrough ? L10n.spatialAudioAtmosSubtitle : L10n.spatialAudioSubtitle,
-                              isOn: $settings.spatialAudio)
+            SettingsRow(symbol: "dot.radiowaves.left.and.right", title: L10n.spatialAudio,
+                        subtitle: player.signalPath == .spatialPassthrough ? L10n.spatialAudioAtmosSubtitle : (settings.spatialAudio ? "\(settings.spatialAudioPreset.title) (\(Int(settings.spatialAudioWidth * 100))%)" : L10n.spatialAudioSubtitle)) {
+                router.open(.spatialAudio)
+            }
         case .equalizer:
             SettingsRow(symbol: "slider.vertical.3", title: L10n.equalizer, subtitle: L10n.equalizerSubtitle) {
                 router.open(.equalizer)

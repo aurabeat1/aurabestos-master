@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import AuraBeatCore
 
 /// YouTube Music search, as the ``YouTubeSource`` needs it. Implemented by the InnerTube module's

@@ -1,4 +1,4 @@
-﻿#!/bin/zsh
+#!/bin/zsh
 # Build and run the AuraBeatKit package tests on the Mac host (fast, no simulator).
 #   scripts/kit-test.sh                      # every module
 #   scripts/kit-test.sh --filter LyricsTests # one module's tests
