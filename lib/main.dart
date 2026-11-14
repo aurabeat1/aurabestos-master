@@ -27,42 +27,148 @@ class SongItem {
   });
 }
 
-class AuraBeatApp extends StatelessWidget {
+class AuraBeatApp extends StatefulWidget {
   const AuraBeatApp({super.key});
 
   @override
+  State<AuraBeatApp> createState() => _AuraBeatAppState();
+}
+
+class _AuraBeatAppState extends State<AuraBeatApp> {
+  bool _isDarkEspresso = false;
+
+  void _toggleTheme() {
+    setState(() {
+      _isDarkEspresso = !_isDarkEspresso;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Theme colors derived from the aesthetic peach/cream image
+    const creamBg = Color(0xFFFEDBB3);
+    const darkEspressoBg = Color(0xFF1A1614);
+
     return MaterialApp(
       title: 'Aura Beat',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0D0E15),
-        primaryColor: const Color(0xFF8A2BE2),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF9D4EDD),
-          secondary: Color(0xFFFF2A6D),
-          surface: Color(0xFF161824),
-        ),
+        brightness: _isDarkEspresso ? Brightness.dark : Brightness.light,
+        scaffoldBackgroundColor: _isDarkEspresso ? darkEspressoBg : creamBg,
+        primaryColor: Colors.black,
+        colorScheme: _isDarkEspresso
+            ? const ColorScheme.dark(
+                primary: Color(0xFFFEDBB3),
+                secondary: Color(0xFFF9CAA0),
+                surface: Color(0xFF26201D),
+              )
+            : const ColorScheme.light(
+                primary: Colors.black,
+                secondary: Color(0xFF2D2520),
+                surface: Color(0xFFFFF2E3),
+              ),
         fontFamily: 'Segoe UI',
         useMaterial3: true,
       ),
-      home: const AuraBeatHomePage(),
+      home: AuraBeatHomePage(
+        isDarkEspresso: _isDarkEspresso,
+        onToggleTheme: _toggleTheme,
+      ),
     );
   }
 }
 
+/// Custom painted black circular emblem with peach/cream soundwave arcs
+class AuraLogo extends StatelessWidget {
+  final double size;
+  final Color circleColor;
+  final Color waveColor;
+
+  const AuraLogo({
+    super.key,
+    this.size = 54,
+    this.circleColor = Colors.black,
+    this.waveColor = const Color(0xFFFEDBB3),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: circleColor,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.18),
+            blurRadius: size * 0.16,
+            offset: Offset(0, size * 0.06),
+          ),
+        ],
+      ),
+      child: CustomPaint(
+        painter: _AuraSoundwavePainter(waveColor),
+      ),
+    );
+  }
+}
+
+class _AuraSoundwavePainter extends CustomPainter {
+  final Color waveColor;
+  _AuraSoundwavePainter(this.waveColor);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = waveColor
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final cx = size.width * 0.50;
+    final cy = size.height * 0.54;
+
+    // Top arc (longest, thickest)
+    paint.strokeWidth = size.width * 0.088;
+    final r1 = size.width * 0.31;
+    final rect1 = Rect.fromCircle(center: Offset(cx, cy + r1 * 0.62), radius: r1);
+    canvas.drawArc(rect1, -2.40, 1.44, false, paint);
+
+    // Middle arc
+    paint.strokeWidth = size.width * 0.080;
+    final r2 = size.width * 0.22;
+    final rect2 = Rect.fromCircle(center: Offset(cx, cy + r2 * 0.58), radius: r2);
+    canvas.drawArc(rect2, -2.45, 1.40, false, paint);
+
+    // Bottom arc (shortest)
+    paint.strokeWidth = size.width * 0.072;
+    final r3 = size.width * 0.145;
+    final rect3 = Rect.fromCircle(center: Offset(cx, cy + r3 * 0.52), radius: r3);
+    canvas.drawArc(rect3, -2.52, 1.35, false, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class AuraBeatHomePage extends StatefulWidget {
-  const AuraBeatHomePage({super.key});
+  final bool isDarkEspresso;
+  final VoidCallback onToggleTheme;
+
+  const AuraBeatHomePage({
+    super.key,
+    required this.isDarkEspresso,
+    required this.onToggleTheme,
+  });
 
   @override
   State<AuraBeatHomePage> createState() => _AuraBeatHomePageState();
 }
 
 class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
-  int _selectedTab = 0;
+  int _selectedNav = 0;
   bool _isPlaying = false;
-  double _currentPosition = 18.0;
+  double _currentPosition = 24.0;
   double _volume = 0.85;
   bool _isLiked = false;
   bool _showLyrics = false;
@@ -240,123 +346,184 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = widget.isDarkEspresso;
+    final cardBg = isDark ? const Color(0xFF26201D) : const Color(0xFFFFF4E6);
+    final cardBorder = isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06);
+    final textPrimary = isDark ? const Color(0xFFFEDBB3) : const Color(0xFF141210);
+    final textMuted = isDark ? Colors.white.withOpacity(0.55) : const Color(0xFF756457);
+
     return Scaffold(
       body: Row(
         children: [
-          // Left Sidebar Navigation
-          NavigationRail(
-            backgroundColor: const Color(0xFF11131D),
-            selectedIndex: _selectedTab,
-            onDestinationSelected: (val) => setState(() => _selectedTab = val),
-            leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24.0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF8A2BE2), Color(0xFFFF2A6D)],
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF8A2BE2).withOpacity(0.5),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        )
-                      ],
-                    ),
-                    child: const Icon(Icons.graphic_eq, color: Colors.white, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Aura Beat',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            labelType: NavigationRailLabelType.all,
-            destinations: const [
-              NavigationRailDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home, color: Color(0xFFFF2A6D)),
-                label: Text('Home'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.explore_outlined),
-                selectedIcon: Icon(Icons.explore, color: Color(0xFFFF2A6D)),
-                label: Text('Explore'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.queue_music_outlined),
-                selectedIcon: Icon(Icons.queue_music, color: Color(0xFFFF2A6D)),
-                label: Text('Library'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.auto_awesome_outlined),
-                selectedIcon: Icon(Icons.auto_awesome, color: Color(0xFFFF2A6D)),
-                label: Text('Automix DJ'),
-              ),
-            ],
-          ),
+          // Left Aesthetic Navigation Rail
+          _buildSidebar(isDark, textPrimary, textMuted),
 
-          // Main Screen
+          // Main Center Content
           Expanded(
             child: Column(
               children: [
-                // Top Search Bar
-                _buildTopBar(),
-
-                // Scrollable Content
+                _buildHeader(isDark, cardBg, textPrimary, textMuted),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildHeroBanner(),
-                        const SizedBox(height: 32),
-                        _buildSectionHeader('Quick Picks & Recent', 'Listen again'),
+                        // Aesthetic Hero Banner featuring the Emblem
+                        _buildAestheticHero(isDark),
+                        const SizedBox(height: 36),
+
+                        // Section 1: Quick Picks
+                        _buildSectionHeader('Curated Atmosphere', 'Recently loved & recommended', textPrimary, textMuted),
                         const SizedBox(height: 16),
-                        _buildTrackList(),
-                        const SizedBox(height: 32),
-                        _buildSectionHeader('Explore Moods & Genres', 'Curated for you'),
+                        _buildSongList(isDark, cardBg, cardBorder, textPrimary, textMuted),
+                        const SizedBox(height: 36),
+
+                        // Section 2: Aesthetic Moods & Vibe Collections
+                        _buildSectionHeader('Aesthetic Vibes', 'Handcrafted frequencies', textPrimary, textMuted),
                         const SizedBox(height: 16),
-                        _buildGenreGrid(),
-                        const SizedBox(height: 40),
+                        _buildVibePills(isDark),
+                        const SizedBox(height: 48),
                       ],
                     ),
                   ),
                 ),
 
-                // Now Playing Bottom Player Bar
-                _buildBottomPlayerDock(),
+                // Floating Aesthetic Bottom Player Dock
+                _buildBottomPlayer(isDark),
               ],
             ),
           ),
 
-          // Right Lyrics Panel (Collapsible)
-          if (_showLyrics) _buildLyricsSidePanel(),
+          // Right Synced Lyrics Sheet (Collapsible)
+          if (_showLyrics) _buildLyricsDrawer(isDark, cardBg, textPrimary, textMuted),
         ],
       ),
     );
   }
 
-  Widget _buildTopBar() {
+  Widget _buildSidebar(bool isDark, Color textPrimary, Color textMuted) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+      width: 230,
       decoration: BoxDecoration(
-        color: const Color(0xFF11131D),
-        border: Border(bottom: BorderSide(color: Colors.white.withOpacity(0.06))),
+        color: isDark ? const Color(0xFF161210) : const Color(0xFFF9D0A3),
+        border: Border(
+          right: BorderSide(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06)),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Logo & Branding
+          Row(
+            children: [
+              const AuraLogo(
+                size: 38,
+                circleColor: Colors.black,
+                waveColor: Color(0xFFFEDBB3),
+              ),
+              const SizedBox(width: 14),
+              Text(
+                'Aura Beat',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.5,
+                  color: textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 36),
+
+          // Nav Items
+          _buildNavItem(0, Icons.home_rounded, 'Discover', isDark),
+          _buildNavItem(1, Icons.auto_awesome, 'Aura Mix', isDark),
+          _buildNavItem(2, Icons.favorite_rounded, 'Favorites', isDark),
+          _buildNavItem(3, Icons.album_rounded, 'Library', isDark),
+
+          const Spacer(),
+
+          // Minimalist theme switcher pill
+          InkWell(
+            onTap: widget.onToggleTheme,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                    size: 18,
+                    color: textPrimary,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    isDark ? 'Beige Mode' : 'Espresso Dark',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNavItem(int index, IconData icon, String label, bool isDark) {
+    final isSelected = _selectedNav == index;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: InkWell(
+        onTap: () => setState(() => _selectedNav = index),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? (isDark ? const Color(0xFFFEDBB3) : Colors.black)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: isSelected
+                    ? (isDark ? Colors.black : const Color(0xFFFEDBB3))
+                    : (isDark ? Colors.white60 : Colors.black54),
+              ),
+              const SizedBox(width: 14),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  color: isSelected
+                      ? (isDark ? Colors.black : const Color(0xFFFEDBB3))
+                      : (isDark ? Colors.white70 : Colors.black87),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(bool isDark, Color cardBg, Color textPrimary, Color textMuted) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 16),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1916) : const Color(0xFFFCD3A8),
+        border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05))),
       ),
       child: Row(
         children: [
@@ -364,20 +531,20 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             child: Container(
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1C29),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: Colors.white.withOpacity(0.08)),
+                color: isDark ? const Color(0xFF2A231F) : const Color(0xFFFFF2E2),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08)),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
                 children: [
-                  Icon(Icons.search, color: Colors.white.withOpacity(0.5)),
+                  Icon(Icons.search, size: 20, color: textMuted),
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextField(
                       decoration: InputDecoration(
-                        hintText: 'Search songs, albums, artists, or YouTube Music URLs...',
-                        hintStyle: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 14),
+                        hintText: 'Search songs, playlists, or YouTube Music audio...',
+                        hintStyle: TextStyle(color: textMuted, fontSize: 13),
                         border: InputBorder.none,
                       ),
                     ),
@@ -386,111 +553,133 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               ),
             ),
           ),
-          const SizedBox(width: 24),
+          const SizedBox(width: 20),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF8A2BE2).withOpacity(0.2),
+              color: isDark ? const Color(0xFF2E2622) : Colors.black,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF8A2BE2).withOpacity(0.5)),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.bolt, color: Color(0xFFFF2A6D), size: 16),
-                SizedBox(width: 6),
+                const Icon(Icons.graphic_eq, color: Color(0xFFFEDBB3), size: 16),
+                const SizedBox(width: 8),
                 Text(
-                  'Lossless 24-bit/96kHz',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                  'Lossless Stream',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? const Color(0xFFFEDBB3) : const Color(0xFFFEDBB3),
+                  ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 16),
-          const CircleAvatar(
-            radius: 18,
-            backgroundColor: Color(0xFF9D4EDD),
-            child: Text('A', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildHeroBanner() {
+  Widget _buildAestheticHero(bool isDark) {
     return Container(
       width: double.infinity,
-      height: 200,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF3A0CA3), Color(0xFF7209B7), Color(0xFFF72585)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: isDark ? const Color(0xFF241E1A) : const Color(0xFFFFF3E4),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7209B7).withOpacity(0.4),
+            color: Colors.black.withOpacity(isDark ? 0.35 : 0.08),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 32),
       child: Row(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    'AI AUTOMIX & SYNCED LYRICS',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2, color: Colors.white),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Next-Gen Audio Experience',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Stream YouTube Music catalogue with zero ads, smart beat transitions, and dynamic mesh gradients.',
-                  style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.85)),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: () => _selectSong(_songs.first),
-                  icon: const Icon(Icons.play_arrow, color: Colors.black),
-                  label: const Text('Play Featured Mix', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 20),
+          // Central Hero Image matching the User's uploaded picture
           Container(
             width: 140,
             height: 140,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              color: const Color(0xFFFEDBB3),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.black.withOpacity(0.12)),
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 16, offset: const Offset(0, 4)),
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.15),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
               ],
-              image: DecorationImage(
-                image: NetworkImage(_currentSong.coverUrl),
-                fit: BoxFit.cover,
+            ),
+            child: const Center(
+              child: AuraLogo(
+                size: 96,
+                circleColor: Colors.black,
+                waveColor: Color(0xFFFEDBB3),
               ),
+            ),
+          ),
+          const SizedBox(width: 32),
+
+          // Hero Text Content
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'BEIGE AESTHETIC EDITION',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.4,
+                      color: Color(0xFFFEDBB3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Pure Acoustic Harmony',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.6,
+                    color: isDark ? const Color(0xFFFEDBB3) : const Color(0xFF141210),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Stream the complete YouTube Music catalog with ad-free lossless audio, AI beat transitions, and calm aesthetic simplicity.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: isDark ? Colors.white70 : const Color(0xFF6B584C),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: () => _selectSong(_songs.first),
+                  icon: const Icon(Icons.play_arrow_rounded, color: Color(0xFFFEDBB3), size: 22),
+                  label: const Text(
+                    'Play Acoustic Flow',
+                    style: TextStyle(color: Color(0xFFFEDBB3), fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.black,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -498,76 +687,86 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
-  Widget _buildSectionHeader(String title, String subtitle) {
+  Widget _buildSectionHeader(String title, String subtitle, Color textPrimary, Color textMuted) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
-            Text(subtitle, style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.5))),
+            Text(
+              title,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textPrimary, letterSpacing: -0.3),
+            ),
+            Text(subtitle, style: TextStyle(fontSize: 13, color: textMuted)),
           ],
         ),
         TextButton(
           onPressed: () {},
-          child: const Text('See all', style: TextStyle(color: Color(0xFFFF2A6D))),
+          child: Text(
+            'Explore All',
+            style: TextStyle(color: textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildTrackList() {
+  Widget _buildSongList(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     return Column(
       children: _songs.map((song) {
         final isSelected = song.id == _currentSong.id;
         return Container(
-          margin: const EdgeInsets.only(bottom: 8),
+          margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF8A2BE2).withOpacity(0.15) : const Color(0xFF141724),
-            borderRadius: BorderRadius.circular(12),
+            color: isSelected
+                ? (isDark ? const Color(0xFF332A24) : Colors.black.withOpacity(0.06))
+                : cardBg,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isSelected ? const Color(0xFF8A2BE2).withOpacity(0.4) : Colors.transparent,
+              color: isSelected ? Colors.black : cardBorder,
+              width: isSelected ? 1.5 : 1.0,
             ),
           ),
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
             leading: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               child: Image.network(
                 song.coverUrl,
-                width: 48,
-                height: 48,
+                width: 46,
+                height: 46,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  width: 48,
-                  height: 48,
-                  color: const Color(0xFF232738),
-                  child: const Icon(Icons.music_note, color: Colors.white54),
+                errorBuilder: (_, __, ___) => Container(
+                  width: 46,
+                  height: 46,
+                  color: isDark ? Colors.white10 : Colors.black12,
+                  child: Icon(Icons.music_note, color: textPrimary),
                 ),
               ),
             ),
             title: Text(
               song.title,
               style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: isSelected ? const Color(0xFFFF2A6D) : Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: textPrimary,
               ),
             ),
             subtitle: Text(
               '${song.artist} • ${song.album}',
-              style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
+              style: TextStyle(color: textMuted, fontSize: 12),
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(song.duration, style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13)),
-                const SizedBox(width: 16),
+                Text(song.duration, style: TextStyle(color: textMuted, fontSize: 13, fontWeight: FontWeight.w500)),
+                const SizedBox(width: 14),
                 IconButton(
                   icon: Icon(
-                    isSelected && _isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
-                    color: isSelected ? const Color(0xFFFF2A6D) : Colors.white70,
-                    size: 32,
+                    isSelected && _isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                    color: Colors.black,
+                    size: 34,
                   ),
                   onPressed: () {
                     if (isSelected) {
@@ -585,65 +784,78 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
-  Widget _buildGenreGrid() {
-    final genres = [
-      {'name': 'Chill & Lo-Fi', 'color': const [Color(0xFF2B5876), Color(0xFF4E4376)]},
-      {'name': 'EDM & Dance', 'color': const [Color(0xFFFF0844), Color(0xFFFFB199)]},
-      {'name': 'Hip-Hop & R&B', 'color': const [Color(0xFFF12711), Color(0xFFF5AF19)]},
-      {'name': 'Synthwave / Retro', 'color': const [Color(0xFF8A2387), Color(0xFFE94057)]},
+  Widget _buildVibePills(bool isDark) {
+    final vibes = [
+      {'title': 'Coffeehouse Acoustic', 'count': '42 tracks', 'icon': Icons.local_cafe_rounded},
+      {'title': 'Minimal Sunset', 'count': '38 tracks', 'icon': Icons.wb_twilight_rounded},
+      {'title': 'Nordic Ambient', 'count': '55 tracks', 'icon': Icons.cloud_queue_rounded},
+      {'title': 'Pastel Lo-Fi Beats', 'count': '60 tracks', 'icon': Icons.headphones_rounded},
     ];
 
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: genres.length,
+      itemCount: vibes.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 4,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 1.6,
+        childAspectRatio: 1.8,
       ),
-      itemBuilder: (context, index) {
-        final g = genres[index];
-        final colors = g['color'] as List<Color>;
+      itemBuilder: (context, idx) {
+        final v = vibes[idx];
         return Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
-            boxShadow: [
-              BoxShadow(color: colors.first.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
-            ],
+            color: isDark ? const Color(0xFF28211D) : const Color(0xFFFFF4E6),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08)),
           ),
           padding: const EdgeInsets.all(16),
-          alignment: Alignment.bottomLeft,
-          child: Text(
-            g['name'] as String,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(v['icon'] as IconData, size: 22, color: Colors.black),
+              const Spacer(),
+              Text(
+                v['title'] as String,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black),
+              ),
+              Text(
+                v['count'] as String,
+                style: TextStyle(fontSize: 12, color: Colors.black.withOpacity(0.5)),
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _buildBottomPlayerDock() {
+  Widget _buildBottomPlayer(bool isDark) {
     return Container(
-      height: 90,
+      height: 94,
       decoration: BoxDecoration(
-        color: const Color(0xFF11131D),
-        border: Border(top: BorderSide(color: Colors.white.withOpacity(0.08))),
+        color: Colors.black,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.25),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 28),
       child: Row(
         children: [
-          // Current Track Info
+          // Track Info
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             child: Image.network(
               _currentSong.coverUrl,
               width: 54,
               height: 54,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(width: 54, height: 54, color: const Color(0xFF232738)),
             ),
           ),
           const SizedBox(width: 14),
@@ -651,19 +863,33 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(_currentSong.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white)),
+              Text(
+                _currentSong.title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: Color(0xFFFEDBB3),
+                ),
+              ),
               const SizedBox(height: 3),
-              Text(_currentSong.artist, style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.5))),
+              Text(
+                _currentSong.artist,
+                style: TextStyle(fontSize: 12, color: const Color(0xFFFEDBB3).withOpacity(0.65)),
+              ),
             ],
           ),
           IconButton(
-            icon: Icon(_isLiked ? Icons.favorite : Icons.favorite_border, color: _isLiked ? Colors.redAccent : Colors.white60),
+            icon: Icon(
+              _isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              color: _isLiked ? const Color(0xFFFEDBB3) : Colors.white54,
+              size: 20,
+            ),
             onPressed: () => setState(() => _isLiked = !_isLiked),
           ),
 
           const Spacer(),
 
-          // Central Controls & Scrubber
+          // Center Controls & Scrubber
           Expanded(
             flex: 3,
             child: Column(
@@ -673,46 +899,50 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.shuffle, size: 20, color: Colors.white60),
+                      icon: const Icon(Icons.shuffle, size: 18, color: Colors.white54),
                       onPressed: () {},
                     ),
                     IconButton(
-                      icon: const Icon(Icons.skip_previous, size: 26, color: Colors.white),
+                      icon: const Icon(Icons.skip_previous_rounded, size: 24, color: Color(0xFFFEDBB3)),
                       onPressed: _skipPrev,
                     ),
                     const SizedBox(width: 8),
                     Container(
                       decoration: const BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: [Color(0xFF8A2BE2), Color(0xFFFF2A6D)]),
+                        color: Color(0xFFFEDBB3),
                       ),
                       child: IconButton(
-                        icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow, size: 28, color: Colors.white),
+                        icon: Icon(
+                          _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          size: 26,
+                          color: Colors.black,
+                        ),
                         onPressed: _togglePlayPause,
                       ),
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      icon: const Icon(Icons.skip_next, size: 26, color: Colors.white),
+                      icon: const Icon(Icons.skip_next_rounded, size: 24, color: Color(0xFFFEDBB3)),
                       onPressed: _skipNext,
                     ),
                     IconButton(
-                      icon: const Icon(Icons.repeat, size: 20, color: Colors.white60),
+                      icon: const Icon(Icons.repeat, size: 18, color: Colors.white54),
                       onPressed: () {},
                     ),
                   ],
                 ),
                 Row(
                   children: [
-                    Text(_formatTime(_currentPosition), style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.5))),
+                    Text(_formatTime(_currentPosition), style: TextStyle(fontSize: 11, color: const Color(0xFFFEDBB3).withOpacity(0.6))),
                     Expanded(
                       child: SliderTheme(
                         data: SliderTheme.of(context).copyWith(
                           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
                           trackHeight: 3,
-                          activeTrackColor: const Color(0xFFFF2A6D),
+                          activeTrackColor: const Color(0xFFFEDBB3),
                           inactiveTrackColor: Colors.white.withOpacity(0.15),
-                          thumbColor: Colors.white,
+                          thumbColor: const Color(0xFFFEDBB3),
                         ),
                         child: Slider(
                           value: _currentPosition.clamp(0.0, _currentSong.durationSec.toDouble()),
@@ -725,7 +955,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         ),
                       ),
                     ),
-                    Text(_currentSong.duration, style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.5))),
+                    Text(_currentSong.duration, style: TextStyle(fontSize: 11, color: const Color(0xFFFEDBB3).withOpacity(0.6))),
                   ],
                 ),
               ],
@@ -736,21 +966,25 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
           // Right Controls (Lyrics, Volume)
           IconButton(
-            icon: Icon(Icons.lyrics, color: _showLyrics ? const Color(0xFFFF2A6D) : Colors.white60),
+            icon: Icon(
+              Icons.lyrics_rounded,
+              color: _showLyrics ? const Color(0xFFFEDBB3) : Colors.white54,
+              size: 20,
+            ),
             tooltip: 'Synced Lyrics',
             onPressed: () => setState(() => _showLyrics = !_showLyrics),
           ),
-          const SizedBox(width: 8),
-          const Icon(Icons.volume_up, size: 18, color: Colors.white60),
+          const SizedBox(width: 10),
+          const Icon(Icons.volume_up_rounded, size: 18, color: Color(0xFFFEDBB3)),
           SizedBox(
-            width: 100,
+            width: 90,
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
                 trackHeight: 2,
-                activeTrackColor: Colors.white70,
+                activeTrackColor: const Color(0xFFFEDBB3),
                 inactiveTrackColor: Colors.white.withOpacity(0.15),
-                thumbColor: Colors.white,
+                thumbColor: const Color(0xFFFEDBB3),
               ),
               child: Slider(
                 value: _volume,
@@ -763,36 +997,36 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
-  Widget _buildLyricsSidePanel() {
+  Widget _buildLyricsDrawer(bool isDark, Color cardBg, Color textPrimary, Color textMuted) {
     return Container(
-      width: 300,
+      width: 320,
       decoration: BoxDecoration(
-        color: const Color(0xFF141724),
-        border: Border(left: BorderSide(color: Colors.white.withOpacity(0.08))),
+        color: isDark ? const Color(0xFF1E1815) : const Color(0xFFFFF0DE),
+        border: Border(left: BorderSide(color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08))),
       ),
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(26),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Synced Lyrics',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textPrimary),
               ),
               IconButton(
-                icon: const Icon(Icons.close, size: 20, color: Colors.white60),
+                icon: Icon(Icons.close_rounded, size: 20, color: textMuted),
                 onPressed: () => setState(() => _showLyrics = false),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
-            'Provider: LRCLIB (Auto-synced)',
-            style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.5)),
+            'Real-time lyric sync from LRCLIB',
+            style: TextStyle(fontSize: 12, color: textMuted),
           ),
-          const Divider(height: 32, color: Colors.white10),
+          Divider(height: 30, color: isDark ? Colors.white10 : Colors.black12),
           Expanded(
             child: ListView.builder(
               itemCount: _currentSong.lyrics.length,
@@ -801,12 +1035,23 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 final isCurrentLine = idx == 2;
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Text(
-                    line,
-                    style: TextStyle(
-                      fontSize: isCurrentLine ? 18 : 15,
-                      fontWeight: isCurrentLine ? FontWeight.bold : FontWeight.normal,
-                      color: isCurrentLine ? const Color(0xFFFF2A6D) : Colors.white.withOpacity(0.4),
+                  child: Container(
+                    padding: isCurrentLine ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8) : EdgeInsets.zero,
+                    decoration: isCurrentLine
+                        ? BoxDecoration(
+                            color: Colors.black,
+                            borderRadius: BorderRadius.circular(12),
+                          )
+                        : null,
+                    child: Text(
+                      line,
+                      style: TextStyle(
+                        fontSize: isCurrentLine ? 16 : 14,
+                        fontWeight: isCurrentLine ? FontWeight.bold : FontWeight.w500,
+                        color: isCurrentLine
+                            ? const Color(0xFFFEDBB3)
+                            : (isDark ? Colors.white54 : Colors.black54),
+                      ),
                     ),
                   ),
                 );

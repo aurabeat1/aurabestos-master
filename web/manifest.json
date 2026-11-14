@@ -1,11 +1,11 @@
 {
-    "name": "auraios",
-    "short_name": "auraios",
+    "name": "Aura Beat",
+    "short_name": "Aura Beat",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FEDBB3",
+    "theme_color": "#FEDBB3",
+    "description": "Aura Beat - Minimalist Aesthetic Music Player",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
