@@ -25,6 +25,46 @@ jobs:
             -not -path "./.git/*" -not -path "./build/*" \
             -exec perl -i -pe 's/^\xEF\xBB\xBF// if $. == 1; close ARGV if eof' {} +
 
+      - name: Fix file encoding (Windows-1252 to UTF-8)
+        run: |
+          python3 - << 'EOF'
+          import codecs, os
+
+          def handler(e):
+              bad = e.object[e.start:e.end]
+              try:
+                  s = bad.decode("cp1252")
+              except UnicodeDecodeError:
+                  s = bad.decode("latin-1")
+              return (s, e.end)
+
+          codecs.register_error("cp1252_fallback", handler)
+
+          EXT = (".swift", ".sh", ".plist", ".strings", ".xcstrings", ".json", ".h", ".m",
+                 ".mm", ".c", ".cpp", ".hpp", ".entitlements", ".xcconfig", ".pbxproj",
+                 ".xcscheme", ".xctestplan")
+          SKIP = (".git", "/build", ".derived", ".dart_tool", "/.idea")
+          fixed = 0
+          for root, dirs, files in os.walk("."):
+              if any(s in root for s in SKIP):
+                  continue
+              for f in files:
+                  if not f.endswith(EXT):
+                      continue
+                  p = os.path.join(root, f)
+                  b = open(p, "rb").read()
+                  try:
+                      b.decode("utf-8")
+                      continue
+                  except UnicodeDecodeError:
+                      pass
+                  text = b.decode("utf-8", errors="cp1252_fallback")
+                  open(p, "wb").write(text.encode("utf-8"))
+                  fixed += 1
+                  print("fixed:", p)
+          print("total fixed:", fixed)
+          EOF
+
       - name: List installed Xcode versions
         run: ls -d /Applications/Xcode*.app
 
@@ -36,15 +76,10 @@ jobs:
           echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
           xcodebuild -version
 
-      - name: Patch build script (no coverage, no explicit modules)
-        run: |
-          perl -pi -e 's/ -quiet//; s/CODE_SIGN_IDENTITY=""/CODE_SIGN_IDENTITY="" CLANG_COVERAGE_MAPPING=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO COMPILER_INDEX_STORE_ENABLE=NO -skipMacroValidation -skipPackagePluginValidation/' scripts/make-ipa.sh
-          grep -n "CLANG_COVERAGE_MAPPING" scripts/make-ipa.sh
-
       - name: Build AuraBeat IPA
         run: |
           chmod +x scripts/*.sh
-          export JOBS=1
+          export JOBS=3
           set -o pipefail
           scripts/make-ipa.sh 2>&1 | tee build.log
 
@@ -52,24 +87,15 @@ jobs:
         if: failure()
         run: |
           grep -n -E "error:|Fatal error|Assertion failed|Stack dump|Please submit a bug" build.log | head -40
-          echo "===== crash reports ====="
-          ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null | tail -20
+          echo "===== last 60 lines ====="
+          tail -60 build.log
 
-      - name: Collect crash reports
-        if: failure()
-        run: |
-          mkdir -p crash
-          cp ~/Library/Logs/DiagnosticReports/* crash/ 2>/dev/null || true
-          cp -R .derived-release/Logs crash/ 2>/dev/null || true
-
-      - name: Upload logs
+      - name: Upload log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs
-          path: |
-            build.log
-            crash/
+          name: build-log
+          path: build.log
           if-no-files-found: ignore
 
       - name: Upload IPA
