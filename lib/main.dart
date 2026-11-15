@@ -268,10 +268,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   int _selectedSettingsCategory = 0; // 0: All, 1: Audio Quality, 2: Playback & DSP, 3: Appearance, 4: Downloads & Storage, 5: Your Data & Backup, 6: About
   String _settingsSearchQuery = '';
   String _homeSearchQuery = '';
+  int _addonSearchLimit = 4;
+  bool _isLoadingMoreAddon = false;
+  bool _allAddonResultsLoaded = false;
   String _selectedCategoryFilter = 'All';
   final Set<String> _likedSongIds = {'1', '3'};
 
-  // Audio Quality & BitChord Engine Settings (Phase 5, 11)
+  // Audio Quality & AuraBeat Master Engine Settings (Phase 5, 11)
   GlobalQualityProfile _globalStreamingProfile = GlobalQualityProfile.hires;
   String _preferredAudioFormat = 'Auto';
   bool _preferFlac = true;
@@ -834,7 +837,364 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       lyrics: [
         '[Lush Analog Synth Frequencies]',
       ],
-    ),  ];
+    ),
+    const SongItem(
+      id: '25',
+      title: '295',
+      artist: 'Sidhu Moose Wala',
+      album: 'Moosetape',
+      duration: '4:30',
+      durationSec: 270,
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
+      genre: 'Punjabi Hip-Hop',
+      subgenres: ['Desi Hip-Hop', 'Gangsta Rap', 'Punjabi'],
+      year: 2021,
+      bpm: 90,
+      mood: 'Intense',
+      language: 'Punjabi',
+      popularity: 98,
+      lyrics: [
+        'Dass keda jamm peya jehda saade moohre khad ju',
+        '295 kardi aa gall baat ni',
+      ],
+    ),
+    const SongItem(
+      id: '26',
+      title: 'Excuses',
+      artist: 'AP Dhillon',
+      album: 'Hidden Gems',
+      duration: '2:56',
+      durationSec: 176,
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+      genre: 'Punjabi Pop',
+      subgenres: ['R&B', 'Desi Pop', 'Urban Punjabi'],
+      year: 2020,
+      bpm: 96,
+      mood: 'Chill',
+      language: 'Punjabi',
+      popularity: 95,
+      lyrics: [
+        'Dil nu dilaase den waleya',
+        'Tu kehde paase tur geya ae',
+      ],
+    ),
+    const SongItem(
+      id: '27',
+      title: 'Lover',
+      artist: 'Diljit Dosanjh',
+      album: 'MoonChild Era',
+      duration: '3:07',
+      durationSec: 187,
+      coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
+      genre: 'Punjabi Pop',
+      subgenres: ['Dance Pop', 'Electro Punjabi', 'Party'],
+      year: 2021,
+      bpm: 110,
+      mood: 'Party',
+      language: 'Punjabi',
+      popularity: 94,
+      lyrics: [
+        'Tera ni lover, koi hor na howe',
+        'Akhiyan ch tere meri jaan lukowe',
+      ],
+    ),
+    const SongItem(
+      id: '28',
+      title: 'Softly',
+      artist: 'Karan Aujla',
+      album: 'Making Memories',
+      duration: '2:36',
+      durationSec: 156,
+      coverUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=300&q=80',
+      genre: 'Punjabi Pop',
+      subgenres: ['Desi Hip-Hop', 'Urban Punjabi'],
+      year: 2023,
+      bpm: 98,
+      mood: 'Smooth',
+      language: 'Punjabi',
+      popularity: 93,
+      lyrics: [
+        'Take it softly, dilaan di gal aayi ae',
+      ],
+    ),
+    const SongItem(
+      id: '29',
+      title: 'Baller',
+      artist: 'Shubh',
+      album: 'No Love',
+      duration: '2:28',
+      durationSec: 148,
+      coverUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
+      genre: 'Punjabi Hip-Hop',
+      subgenres: ['Trap', 'Desi Rap'],
+      year: 2022,
+      bpm: 140,
+      mood: 'Energetic',
+      language: 'Punjabi',
+      popularity: 92,
+      lyrics: [
+        'Baller, life living large in the city lights',
+      ],
+    ),
+    const SongItem(
+      id: '30',
+      title: 'Kesariya',
+      artist: 'Arijit Singh',
+      album: 'Brahmāstra',
+      duration: '4:28',
+      durationSec: 268,
+      coverUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&q=80',
+      genre: 'Bollywood / Hindi',
+      subgenres: ['Romantic', 'Sufi Pop', 'Acoustic'],
+      year: 2022,
+      bpm: 94,
+      mood: 'Romantic',
+      language: 'Hindi',
+      popularity: 97,
+      lyrics: [
+        'Kesariya tera ishq hai piya',
+        'Rang jaaun jo main haath lagaun',
+      ],
+    ),
+    const SongItem(
+      id: '31',
+      title: 'Tum Hi Ho',
+      artist: 'Arijit Singh',
+      album: 'Aashiqui 2',
+      duration: '4:22',
+      durationSec: 262,
+      coverUrl: 'https://images.unsplash.com/photo-1445985543470-41fdd5c31447?w=300&q=80',
+      genre: 'Bollywood / Hindi',
+      subgenres: ['Ballad', 'Romantic', 'Melancholy'],
+      year: 2013,
+      bpm: 85,
+      mood: 'Melancholic',
+      language: 'Hindi',
+      popularity: 96,
+      lyrics: [
+        'Hum tere bin ab reh nahi sakte',
+        'Tere bina kya wajood mera',
+        'Kyunki tum hi ho, ab tum hi ho',
+      ],
+    ),
+    const SongItem(
+      id: '32',
+      title: 'Kun Faya Kun',
+      artist: 'A.R. Rahman',
+      album: 'Rockstar',
+      duration: '7:53',
+      durationSec: 473,
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
+      genre: 'Sufi / Bollywood',
+      subgenres: ['Devotional', 'Qawwali', 'Spiritual'],
+      year: 2011,
+      bpm: 76,
+      mood: 'Spiritual',
+      language: 'Hindi',
+      popularity: 95,
+      lyrics: [
+        'Kun Faya Kun, Kun Faya Kun',
+        'Jab kahin pe kuch nahi bhi nahi tha',
+      ],
+    ),
+    const SongItem(
+      id: '33',
+      title: 'Maan Meri Jaan',
+      artist: 'King',
+      album: 'Champagne Talk',
+      duration: '3:14',
+      durationSec: 194,
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+      genre: 'Hindi Pop',
+      subgenres: ['Melodic Rap', 'R&B'],
+      year: 2022,
+      bpm: 98,
+      mood: 'Romantic',
+      language: 'Hindi',
+      popularity: 94,
+      lyrics: [
+        'Tu maan meri jaan, main tujhe jaane na dunga',
+      ],
+    ),
+    const SongItem(
+      id: '34',
+      title: 'Zara Sa',
+      artist: 'KK',
+      album: 'Jannat',
+      duration: '5:03',
+      durationSec: 303,
+      coverUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&q=80',
+      genre: 'Bollywood / Hindi',
+      subgenres: ['Rock Ballad', 'Nostalgia'],
+      year: 2008,
+      bpm: 115,
+      mood: 'Passionate',
+      language: 'Hindi',
+      popularity: 93,
+      lyrics: [
+        'Zara sa jhoom loon main, are na re na re na',
+        'Zara sa dil mein de jagah tu',
+      ],
+    ),
+    const SongItem(
+      id: '35',
+      title: 'HUMBLE.',
+      artist: 'Kendrick Lamar',
+      album: 'DAMN.',
+      duration: '2:57',
+      durationSec: 177,
+      coverUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
+      genre: 'Hip-Hop / Rap',
+      subgenres: ['Trap', 'Conscious Rap', 'West Coast'],
+      year: 2017,
+      bpm: 150,
+      mood: 'Energetic',
+      language: 'English',
+      popularity: 96,
+      lyrics: [
+        'Nobody pray for me',
+        'It been that day for me',
+        'Be humble, sit down',
+      ],
+    ),
+    const SongItem(
+      id: '36',
+      title: 'Lose Yourself',
+      artist: 'Eminem',
+      album: '8 Mile',
+      duration: '5:26',
+      durationSec: 326,
+      coverUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=300&q=80',
+      genre: 'Hip-Hop / Rap',
+      subgenres: ['Hardcore Rap', 'Motivational'],
+      year: 2002,
+      bpm: 171,
+      mood: 'Intense',
+      language: 'English',
+      popularity: 97,
+      lyrics: [
+        'Look, if you had one shot or one opportunity',
+        'To seize everything you ever wanted in one moment',
+      ],
+    ),
+    const SongItem(
+      id: '37',
+      title: 'God\'s Plan',
+      artist: 'Drake',
+      album: 'Scorpion',
+      duration: '3:18',
+      durationSec: 198,
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+      genre: 'Hip-Hop / Rap',
+      subgenres: ['Trap', 'Pop Rap'],
+      year: 2018,
+      bpm: 77,
+      mood: 'Uplifting',
+      language: 'English',
+      popularity: 95,
+      lyrics: [
+        'They wishin\' and wishin\' and wishin\' and wishin\'',
+        'They wishin\' on me, yeah',
+        'God\'s plan, God\'s plan',
+      ],
+    ),
+    const SongItem(
+      id: '38',
+      title: 'Animals',
+      artist: 'Martin Garrix',
+      album: 'Gold Skies',
+      duration: '5:04',
+      durationSec: 304,
+      coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
+      genre: 'EDM / Electronic',
+      subgenres: ['Big Room House', 'Festival', 'Electro'],
+      year: 2013,
+      bpm: 128,
+      mood: 'Party',
+      language: 'Instrumental',
+      popularity: 93,
+      lyrics: [
+        '[Massive Big Room Electro Drop]',
+      ],
+    ),
+    const SongItem(
+      id: '39',
+      title: 'Wake Me Up',
+      artist: 'Avicii',
+      album: 'True',
+      duration: '4:07',
+      durationSec: 247,
+      coverUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&q=80',
+      genre: 'EDM / Electronic',
+      subgenres: ['Folktronica', 'Melodic House'],
+      year: 2013,
+      bpm: 124,
+      mood: 'Uplifting',
+      language: 'English',
+      popularity: 95,
+      lyrics: [
+        'Feeling my way through the darkness',
+        'Guided by a beating heart',
+      ],
+    ),
+    const SongItem(
+      id: '40',
+      title: 'Nuvole Bianche',
+      artist: 'Ludovico Einaudi',
+      album: 'Una Mattina',
+      duration: '5:57',
+      durationSec: 357,
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
+      genre: 'Classical / Instrumental',
+      subgenres: ['Neoclassical', 'Piano Solo', 'Minimalism'],
+      year: 2004,
+      bpm: 72,
+      mood: 'Peaceful',
+      language: 'Instrumental',
+      popularity: 91,
+      lyrics: [
+        '[Harmonic Neoclassical Piano Reverberation]',
+      ],
+    ),
+    const SongItem(
+      id: '41',
+      title: 'Raga Bhupali (Bansuri & Tabla)',
+      artist: 'Ustad Zakir Hussain',
+      album: 'Echoes of the Valley',
+      duration: '6:45',
+      durationSec: 405,
+      coverUrl: 'https://images.unsplash.com/photo-1445985543470-41fdd5c31447?w=300&q=80',
+      genre: 'Classical / Instrumental',
+      subgenres: ['Hindustani', 'Flute & Tabla', 'Meditation'],
+      year: 2018,
+      bpm: 84,
+      mood: 'Meditative',
+      language: 'Instrumental',
+      popularity: 89,
+      lyrics: [
+        '[Transcendental Bansuri & Tabla Improvisation]',
+      ],
+    ),
+    const SongItem(
+      id: '42',
+      title: 'Clair de Lune',
+      artist: 'Claude Debussy',
+      album: 'Suite Bergamasque',
+      duration: '5:02',
+      durationSec: 302,
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+      genre: 'Classical / Instrumental',
+      subgenres: ['Impressionism', 'Piano Solo', 'Romantic'],
+      year: 1905,
+      bpm: 60,
+      mood: 'Dreamy',
+      language: 'Instrumental',
+      popularity: 94,
+      lyrics: [
+        '[Poetic Impressionist Piano Solo]',
+      ],
+    ),
+  ];
 
   final List<AlbumItem> _albums = const [
     AlbumItem(
@@ -891,6 +1251,69 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       trackCount: '13 tracks',
       genre: 'Synthwave / Electro',
     ),
+    AlbumItem(
+      id: 'a7',
+      title: 'Moosetape',
+      artist: 'Sidhu Moose Wala',
+      year: '2021',
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
+      trackCount: '32 tracks',
+      genre: 'Punjabi Hip-Hop',
+    ),
+    AlbumItem(
+      id: 'a8',
+      title: 'MoonChild Era',
+      artist: 'Diljit Dosanjh',
+      year: '2021',
+      coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&q=80',
+      trackCount: '9 tracks',
+      genre: 'Punjabi Pop',
+    ),
+    AlbumItem(
+      id: 'a9',
+      title: 'Brahmāstra',
+      artist: 'Pritam',
+      year: '2022',
+      coverUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=400&q=80',
+      trackCount: '8 tracks',
+      genre: 'Bollywood / Hindi',
+    ),
+    AlbumItem(
+      id: 'a10',
+      title: 'Rockstar',
+      artist: 'A.R. Rahman',
+      year: '2011',
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
+      trackCount: '14 tracks',
+      genre: 'Sufi / Bollywood',
+    ),
+    AlbumItem(
+      id: 'a11',
+      title: 'DAMN.',
+      artist: 'Kendrick Lamar',
+      year: '2017',
+      coverUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400&q=80',
+      trackCount: '14 tracks',
+      genre: 'Hip-Hop / Rap',
+    ),
+    AlbumItem(
+      id: 'a12',
+      title: 'Una Mattina',
+      artist: 'Ludovico Einaudi',
+      year: '2004',
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
+      trackCount: '13 tracks',
+      genre: 'Classical / Instrumental',
+    ),
+    AlbumItem(
+      id: 'a13',
+      title: 'True',
+      artist: 'Avicii',
+      year: '2013',
+      coverUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=400&q=80',
+      trackCount: '10 tracks',
+      genre: 'EDM / Electronic',
+    ),
   ];
 
   final List<ArtistItem> _artists = const [
@@ -935,6 +1358,62 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       genre: 'Indie Synthpop',
       avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=300&q=80',
       monthlyListeners: '4.9M monthly',
+    ),
+    ArtistItem(
+      id: 'ar7',
+      name: 'Sidhu Moose Wala',
+      genre: 'Punjabi Hip-Hop / Rap',
+      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&q=80',
+      monthlyListeners: '18.4M monthly',
+    ),
+    ArtistItem(
+      id: 'ar8',
+      name: 'AP Dhillon',
+      genre: 'Punjabi Pop / R&B',
+      avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&q=80',
+      monthlyListeners: '12.8M monthly',
+    ),
+    ArtistItem(
+      id: 'ar9',
+      name: 'Diljit Dosanjh',
+      genre: 'Punjabi Pop',
+      avatarUrl: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=300&q=80',
+      monthlyListeners: '16.5M monthly',
+    ),
+    ArtistItem(
+      id: 'ar10',
+      name: 'Arijit Singh',
+      genre: 'Bollywood / Hindi',
+      avatarUrl: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=300&q=80',
+      monthlyListeners: '44.2M monthly',
+    ),
+    ArtistItem(
+      id: 'ar11',
+      name: 'A.R. Rahman',
+      genre: 'Sufi / World / Film Score',
+      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&q=80',
+      monthlyListeners: '20.1M monthly',
+    ),
+    ArtistItem(
+      id: 'ar12',
+      name: 'Kendrick Lamar',
+      genre: 'Hip-Hop / Conscious Rap',
+      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&q=80',
+      monthlyListeners: '55.3M monthly',
+    ),
+    ArtistItem(
+      id: 'ar13',
+      name: 'Ludovico Einaudi',
+      genre: 'Classical / Instrumental',
+      avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&q=80',
+      monthlyListeners: '8.9M monthly',
+    ),
+    ArtistItem(
+      id: 'ar14',
+      name: 'Martin Garrix',
+      genre: 'EDM / Festival House',
+      avatarUrl: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=300&q=80',
+      monthlyListeners: '22.4M monthly',
     ),
   ];
 
@@ -1397,7 +1876,11 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
-                      onChanged: (val) => setState(() => _homeSearchQuery = val),
+                      onChanged: (val) => setState(() {
+                        _homeSearchQuery = val;
+                        _addonSearchLimit = 4;
+                        _allAddonResultsLoaded = false;
+                      }),
                       controller: TextEditingController(text: _homeSearchQuery)..selection = TextSelection.fromPosition(TextPosition(offset: _homeSearchQuery.length)),
                       decoration: InputDecoration(
                         hintText: 'Search songs, artists, playlists, or albums...',
@@ -1411,7 +1894,11 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   if (_homeSearchQuery.isNotEmpty)
                     IconButton(
                       icon: Icon(Icons.close_rounded, size: 16, color: textMuted),
-                      onPressed: () => setState(() => _homeSearchQuery = ''),
+                      onPressed: () => setState(() {
+                        _homeSearchQuery = '';
+                        _addonSearchLimit = 4;
+                        _allAddonResultsLoaded = false;
+                      }),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                     ),
@@ -1631,8 +2118,15 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   }
 
   Widget _buildSongList(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    final activeSongs = (_selectedCategoryFilter == 'All' || _selectedCategoryFilter == 'Music')
+        ? _songs
+        : _songs.where((s) =>
+            s.genre.toLowerCase().contains(_selectedCategoryFilter.toLowerCase()) ||
+            s.subgenres.any((sub) => sub.toLowerCase().contains(_selectedCategoryFilter.toLowerCase()))).toList();
+    final displaySongs = activeSongs.isEmpty ? _songs : activeSongs;
+
     return Column(
-      children: _songs.asMap().entries.map((entry) {
+      children: displaySongs.asMap().entries.map((entry) {
         final idx = entry.key;
         final song = entry.value;
         final isSelected = song.id == _currentSong.id;
@@ -2130,7 +2624,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
   // Category filter chips above quick access
   Widget _buildHomeCategoryPills(bool isDark, Color textPrimary, Color textMuted) {
-    final filters = ['All', 'Music', 'Synthwave', 'Chillout', 'French Touch', 'Ambient'];
+    final filters = ['All', 'Music', 'Punjabi', 'Bollywood', 'Hip-Hop', 'EDM', 'Classical', 'Synthwave', 'Chillout'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -3229,10 +3723,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             FutureBuilder<List<Map<String, dynamic>>>(
               future: AddonSearchService.instance.searchAllSources(
                 query: _homeSearchQuery,
-                limitPerSource: 4,
+                limitPerSource: _addonSearchLimit,
               ),
               builder: (context, snapshot) {
                 final addonTracks = snapshot.data ?? [];
+                if (addonTracks.isEmpty && snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFEDBB3))),
+                  );
+                }
                 if (addonTracks.isEmpty) return const SizedBox.shrink();
 
                 return Column(
@@ -3261,7 +3761,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Text(
-                            'BITCHORD WIRE',
+                            'AURABEAT ENGINE',
                             style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.purpleAccent),
                           ),
                         ),
@@ -3388,6 +3888,57 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         );
                       }).toList(),
                     ),
+                    const SizedBox(height: 12),
+                    // Dynamic Search Pagination & Continuous Discovery Controls (Phase 7)
+                    Center(
+                      child: !_allAddonResultsLoaded
+                          ? OutlinedButton.icon(
+                              onPressed: _isLoadingMoreAddon
+                                  ? null
+                                  : () async {
+                                      setState(() => _isLoadingMoreAddon = true);
+                                      await Future.delayed(const Duration(milliseconds: 300));
+                                      setState(() {
+                                        _addonSearchLimit += 4;
+                                        _isLoadingMoreAddon = false;
+                                        if (_addonSearchLimit >= 16) {
+                                          _allAddonResultsLoaded = true;
+                                        }
+                                      });
+                                    },
+                              icon: _isLoadingMoreAddon
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFEDBB3)),
+                                    )
+                                  : const Icon(Icons.expand_more_rounded, size: 16),
+                              label: Text(_isLoadingMoreAddon ? 'Querying Add-on Sources...' : 'Load More Hi-Res Results'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFFEDBB3),
+                                side: const BorderSide(color: Color(0xFFFEDBB3)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              ),
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.04),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.check_circle_outline_rounded, size: 14, color: Colors.cyanAccent),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'All available multi-source tracks indexed (${addonTracks.length} tracks)',
+                                    style: TextStyle(color: textMuted, fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
                     const SizedBox(height: 32),
                   ],
                 );
@@ -3484,7 +4035,291 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 );
               }).toList(),
             ),
+            const SizedBox(height: 32),
           ],
+
+          // 5. MORE FROM THIS ARTIST (Phase 5 Recommendation Module)
+          () {
+            final leadArtist = (searchResult.bestMatchSong as SongItem?)?.artist ??
+                (searchResult.matchingSongs.isNotEmpty ? (searchResult.matchingSongs.first as SongItem).artist : null) ??
+                (searchResult.bestMatchArtist as ArtistItem?)?.name;
+            if (leadArtist == null || leadArtist.isEmpty) return const SizedBox.shrink();
+
+            final artistTracks = _songs
+                .where((s) => s.artist.toLowerCase().contains(leadArtist.toLowerCase()) && s.id != (searchResult.bestMatchSong as SongItem?)?.id)
+                .take(4)
+                .toList();
+            if (artistTracks.isEmpty) return const SizedBox.shrink();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('More From $leadArtist', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
+                const SizedBox(height: 12),
+                Column(
+                  children: artistTracks.map((song) {
+                    final isSelected = song.id == _currentSong.id;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(
+                        color: isSelected ? (isDark ? const Color(0xFF332A24) : Colors.black.withOpacity(0.06)) : cardBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: isSelected ? const Color(0xFFFEDBB3) : cardBorder),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            song.coverUrl,
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 44,
+                              height: 44,
+                              color: const Color(0xFF24201A),
+                              child: const Icon(Icons.music_note, size: 20, color: Color(0xFFFEDBB3)),
+                            ),
+                          ),
+                        ),
+                        title: Text(song.title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textPrimary)),
+                        subtitle: Text('${song.album} • ${song.year}', style: TextStyle(color: textMuted, fontSize: 11)),
+                        trailing: IconButton(
+                          icon: Icon(
+                            isSelected && _isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                            color: textPrimary,
+                            size: 28,
+                          ),
+                          onPressed: () => isSelected ? _togglePlayPause() : _selectSong(song),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 32),
+              ],
+            );
+          }(),
+
+          // 6. RELATED ALBUMS (Phase 5 Recommendation Module)
+          () {
+            final albumsToDisplay = searchResult.matchingAlbums.isNotEmpty
+                ? searchResult.matchingAlbums
+                : searchResult.relatedAlbums;
+            if (albumsToDisplay.isEmpty) return const SizedBox.shrink();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Related Albums & Collections', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 180,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: albumsToDisplay.length,
+                    itemBuilder: (context, idx) {
+                      final alb = albumsToDisplay[idx] as AlbumItem;
+                      return Container(
+                        width: 140,
+                        margin: const EdgeInsets.only(right: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.network(
+                                alb.coverUrl,
+                                width: 140,
+                                height: 110,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  width: 140,
+                                  height: 110,
+                                  color: const Color(0xFF24201A),
+                                  child: const Icon(Icons.album_rounded, color: Color(0xFFFEDBB3)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(alb.title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary), maxLines: 1),
+                            Text('${alb.artist} • ${alb.year}', style: TextStyle(fontSize: 10, color: textMuted), maxLines: 1),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 32),
+              ],
+            );
+          }(),
+
+          // 7. RELATED ARTISTS (Phase 5 Recommendation Module)
+          () {
+            final artistsToDisplay = searchResult.matchingArtists.isNotEmpty
+                ? searchResult.matchingArtists
+                : searchResult.similarArtists;
+            if (artistsToDisplay.isEmpty) return const SizedBox.shrink();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Related Artists', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 120,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: artistsToDisplay.length,
+                    itemBuilder: (context, idx) {
+                      final art = artistsToDisplay[idx] as ArtistItem;
+                      return Container(
+                        width: 90,
+                        margin: const EdgeInsets.only(right: 16),
+                        child: InkWell(
+                          onTap: () {
+                            final st = _recEngine.createRadioForArtist(art.name, _songs);
+                            setState(() {
+                              _activeRadioStation = st;
+                              _selectedNav = 3;
+                            });
+                            if (st.queue.isNotEmpty) _selectSong(st.queue.first as SongItem);
+                          },
+                          borderRadius: BorderRadius.circular(45),
+                          child: Column(
+                            children: [
+                              ClipOval(
+                                child: Image.network(
+                                  art.avatarUrl,
+                                  width: 70,
+                                  height: 70,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    width: 70,
+                                    height: 70,
+                                    color: const Color(0xFF24201A),
+                                    alignment: Alignment.center,
+                                    child: Text(art.name[0], style: const TextStyle(color: Color(0xFFFEDBB3), fontSize: 24)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                art.name,
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textPrimary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                              ),
+                              Text(
+                                art.genre,
+                                style: TextStyle(fontSize: 9, color: textMuted),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 32),
+              ],
+            );
+          }(),
+
+          // 8. SAME GENRE DISCOVERY (Phase 5 Recommendation Module)
+          () {
+            final targetGenre = (searchResult.bestMatchSong as SongItem?)?.genre ??
+                (searchResult.matchingSongs.isNotEmpty ? (searchResult.matchingSongs.first as SongItem).genre : null);
+            if (targetGenre == null || targetGenre.isEmpty) return const SizedBox.shrink();
+
+            final sameGenreSongs = _songs
+                .where((s) => s.genre.toLowerCase() == targetGenre.toLowerCase() && s.id != (searchResult.bestMatchSong as SongItem?)?.id)
+                .take(5)
+                .toList();
+            if (sameGenreSongs.isEmpty) return const SizedBox.shrink();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('More in $targetGenre', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 175,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: sameGenreSongs.length,
+                    itemBuilder: (context, idx) {
+                      final song = sameGenreSongs[idx];
+                      return Container(
+                        width: 140,
+                        margin: const EdgeInsets.only(right: 14),
+                        child: InkWell(
+                          onTap: () => _selectSong(song),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Image.network(
+                                  song.coverUrl,
+                                  width: 140,
+                                  height: 105,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    width: 140,
+                                    height: 105,
+                                    color: const Color(0xFF24201A),
+                                    child: const Icon(Icons.music_note, color: Color(0xFFFEDBB3)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(song.title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary), maxLines: 1),
+                              Text(song.artist, style: TextStyle(fontSize: 10, color: textMuted), maxLines: 1),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 32),
+              ],
+            );
+          }(),
+
+          // 9. CONTINUOUS DISCOVERY & INDEXING FOOTER BANNER
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF241E1A) : const Color(0xFFF6EDE2),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: cardBorder),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_awesome, size: 20, color: Color(0xFFFEDBB3)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('AuraBeat Universal Discovery Engine', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                      Text('Dynamic multi-source search across Punjabi, Hindi, Pop, Hip-Hop, EDM & Studio Masters', style: TextStyle(fontSize: 10, color: textMuted)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 36),
         ],
       ),
     );
@@ -3968,7 +4803,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
   Widget _buildAudioQualitySettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     return _buildSettingSectionContainer(
-      'Audio Quality & BitChord Engine',
+      'Audio Quality & AuraBeat Engine',
       'Studio Master FLAC, intelligent multi-source negotiation, strict lossless & Dolby Atmos bitstream',
       Icons.graphic_eq_rounded,
       Colors.purpleAccent,
@@ -3976,7 +4811,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         // Global Streaming Profile Selector (Phase 5, 11)
         _buildSettingChoiceRow(
           'Global Streaming Quality',
-          'Primary fidelity target negotiated with BitChord add-on sources',
+          'Primary fidelity target negotiated with add-on sources',
           _globalStreamingProfile.label,
           ['MAX', 'HI-RES', 'LOSSLESS', 'HIGH', 'LOW', 'AUTO'],
           (val) {
@@ -4926,6 +5761,25 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           textPrimary,
           textMuted,
           icon: Icons.history_toggle_off_rounded,
+        ),
+        _buildDivider(isDark),
+        _buildSettingActionRow(
+          'Clear Listening History',
+          'Remove all played tracks and clear session history from memory',
+          'Clear Plays',
+          () {
+            setState(() {
+              _recEngine.profile.clearHistory();
+              _sessionHistory.clear();
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Listening history and session tracks successfully cleared.')),
+            );
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          icon: Icons.playlist_remove_rounded,
         ),
         _buildDivider(isDark),
         _buildSettingActionRow(
@@ -6248,7 +7102,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'AuraBeat BitChord Audio Engine v2.0 · Live Stream Telemetry',
+                            'AuraBeat Master Audio Engine v2.0 · Live Stream Telemetry',
                             style: TextStyle(fontSize: 11, color: textMuted),
                           ),
                         ],
