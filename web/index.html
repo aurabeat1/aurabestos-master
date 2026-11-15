@@ -39,7 +39,7 @@
     }
   </style>
   <script>
-    // AuraBeat Web Audio Spatial Engine
+    // AuraBeat Web Audio Spatial Engine with 7-Band Equalizer & Sub-Bass DSP
     window.AuraBeatAudio = (function() {
       var ctx = null;
       var isPlaying = false;
@@ -47,6 +47,8 @@
       var spatialWidth = 1.8;
       var spatialDepth = 0.45;
       var spatialIntensity = 0.90;
+      var isBassBoost = true;
+      var bassGainDb = 9.0;
       var masterGain = null;
       var currentVolume = 1.0;
       var channelLeftGain = null;
@@ -59,6 +61,10 @@
       var delayR = null;
       var filterL = null;
       var filterR = null;
+      var bassBoostFilter = null;
+      var subBassFilter = null;
+      var eqFrequencies = [32, 64, 250, 1000, 4000, 8000, 16000];
+      var eqFilters = [];
       var oscList = [];
       var chordTimer = null;
 
@@ -83,6 +89,46 @@
         channelLeftGain = ctx.createGain();
         channelRightGain = ctx.createGain();
 
+        // 7-Band Equalizer Pipeline
+        eqFilters = [];
+        for (var i = 0; i < eqFrequencies.length; i++) {
+          var eqNode = ctx.createBiquadFilter();
+          eqNode.frequency.setValueAtTime(eqFrequencies[i], ctx.currentTime);
+          if (i === 0) {
+            eqNode.type = 'lowshelf';
+          } else if (i === eqFrequencies.length - 1) {
+            eqNode.type = 'highshelf';
+          } else {
+            eqNode.type = 'peaking';
+            eqNode.Q.setValueAtTime(1.2, ctx.currentTime);
+          }
+          eqNode.gain.setValueAtTime(0.0, ctx.currentTime);
+          eqFilters.push(eqNode);
+        }
+
+        // Chain the 7 EQ bands in series
+        for (var j = 0; j < eqFilters.length - 1; j++) {
+          eqFilters[j].connect(eqFilters[j + 1]);
+        }
+
+        // Dedicated Sub-Bass & Bass Boost Filters
+        bassBoostFilter = ctx.createBiquadFilter();
+        bassBoostFilter.type = 'lowshelf';
+        bassBoostFilter.frequency.setValueAtTime(80, ctx.currentTime);
+        bassBoostFilter.gain.setValueAtTime(isBassBoost ? bassGainDb : 0.0, ctx.currentTime);
+
+        subBassFilter = ctx.createBiquadFilter();
+        subBassFilter.type = 'peaking';
+        subBassFilter.frequency.setValueAtTime(45, ctx.currentTime);
+        subBassFilter.Q.setValueAtTime(1.4, ctx.currentTime);
+        subBassFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 0.85) : 0.0, ctx.currentTime);
+
+        // Connect EQ output -> bassBoostFilter -> subBassFilter -> masterGain
+        eqFilters[eqFilters.length - 1].connect(bassBoostFilter);
+        bassBoostFilter.connect(subBassFilter);
+        subBassFilter.connect(masterGain);
+
+        // Binaural / Spatial HRTF network
         delayL = ctx.createDelay(0.05);
         delayR = ctx.createDelay(0.05);
         delayL.delayTime.setValueAtTime(0.0012, ctx.currentTime); // ~1.2ms HRTF ITD
@@ -123,11 +169,12 @@
           filterR.connect(crossGainR);
           crossGainR.connect(leftPanner);
 
-          leftPanner.connect(masterGain);
-          rightPanner.connect(masterGain);
+          // Connect panners to input of EQ chain
+          leftPanner.connect(eqFilters[0]);
+          rightPanner.connect(eqFilters[0]);
         } else {
-          channelLeftGain.connect(masterGain);
-          channelRightGain.connect(masterGain);
+          channelLeftGain.connect(eqFilters[0]);
+          channelRightGain.connect(eqFilters[0]);
         }
 
         masterGain.connect(ctx.destination);
@@ -143,30 +190,61 @@
         if (rightPanner) rightPanner.pan.setTargetAtTime(pan, ctx.currentTime, 0.05);
         if (crossGainL) crossGainL.gain.setTargetAtTime(effCross, ctx.currentTime, 0.05);
         if (crossGainR) crossGainR.gain.setTargetAtTime(effCross, ctx.currentTime, 0.05);
+
+        var targetBass = isBassBoost ? bassGainDb : 0.0;
+        if (bassBoostFilter) bassBoostFilter.gain.setTargetAtTime(targetBass, ctx.currentTime, 0.05);
+        if (subBassFilter) subBassFilter.gain.setTargetAtTime(targetBass * 0.85, ctx.currentTime, 0.05);
       }
 
       var chords = [
-        [220.0, 261.63, 329.63, 392.0],
-        [174.61, 220.0, 261.63, 329.63],
-        [261.63, 329.63, 392.0, 493.88],
-        [196.0, 246.94, 293.66, 392.0]
+        { bass: 55.0, notes: [220.0, 261.63, 329.63, 392.0] }, // Am7: A1 bass (55Hz)
+        { bass: 43.65, notes: [174.61, 220.0, 261.63, 329.63] }, // Fmaj7: F1 bass (43.65Hz)
+        { bass: 65.41, notes: [261.63, 329.63, 392.0, 493.88] }, // Cmaj7: C2 bass (65.41Hz)
+        { bass: 49.0, notes: [196.0, 246.94, 293.66, 392.0] } // G7: G1 bass (49Hz)
       ];
       var chordIndex = 0;
 
       function playChord() {
         if (!isPlaying || !ctx) return;
         stopOscillators();
-        var chord = chords[chordIndex % chords.length];
+        var chordObj = chords[chordIndex % chords.length];
         chordIndex++;
 
-        chord.forEach(function(freq, i) {
+        // Deep 808 Sub-Bass punch generator
+        var bassOsc = ctx.createOscillator();
+        var bassGain = ctx.createGain();
+        bassOsc.type = 'sine';
+        bassOsc.frequency.setValueAtTime(chordObj.bass, ctx.currentTime);
+        bassOsc.frequency.exponentialRampToValueAtTime(chordObj.bass * 0.96, ctx.currentTime + 0.15);
+
+        var bassVol = isBassBoost ? 0.95 : 0.65;
+        bassGain.gain.setValueAtTime(0.001, ctx.currentTime);
+        bassGain.gain.linearRampToValueAtTime(bassVol, ctx.currentTime + 0.05);
+        bassGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.6);
+
+        bassOsc.connect(bassGain);
+        if (channelLeftGain && channelRightGain) {
+          bassGain.connect(channelLeftGain);
+          bassGain.connect(channelRightGain);
+        } else if (eqFilters.length > 0) {
+          bassGain.connect(eqFilters[0]);
+        } else {
+          bassGain.connect(masterGain);
+        }
+
+        bassOsc.start();
+        bassOsc.stop(ctx.currentTime + 3.8);
+        oscList.push(bassOsc);
+
+        // Chord Harmony Oscillators
+        chordObj.notes.forEach(function(freq, i) {
           var osc = ctx.createOscillator();
           var gain = ctx.createGain();
           osc.type = i % 2 === 0 ? 'sine' : 'triangle';
           osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
           gain.gain.setValueAtTime(0.001, ctx.currentTime);
-          gain.gain.linearRampToValueAtTime(0.65 / Math.sqrt(chord.length), ctx.currentTime + 0.5);
+          gain.gain.linearRampToValueAtTime(0.55 / Math.sqrt(chordObj.notes.length), ctx.currentTime + 0.5);
           gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.8);
 
           osc.connect(gain);
@@ -174,6 +252,8 @@
             gain.connect(channelLeftGain);
           } else if (channelRightGain) {
             gain.connect(channelRightGain);
+          } else if (eqFilters.length > 0) {
+            gain.connect(eqFilters[0]);
           } else {
             gain.connect(masterGain);
           }
@@ -211,15 +291,33 @@
         },
         setSpatial: function(enabled, width, depth, intensity) {
           isSpatial = enabled;
-          spatialWidth = width;
-          spatialDepth = depth;
-          spatialIntensity = intensity;
+          spatialWidth = typeof width === 'number' ? width : 1.8;
+          spatialDepth = typeof depth === 'number' ? depth : 0.45;
+          spatialIntensity = typeof intensity === 'number' ? intensity : 0.90;
           updateDSP();
         },
         setVolume: function(vol) {
           currentVolume = typeof vol === 'number' ? Math.max(0, Math.min(vol, 1.0)) : 1.0;
           if (masterGain && ctx) {
             masterGain.gain.setTargetAtTime(currentVolume, ctx.currentTime, 0.03);
+          }
+        },
+        setBassBoost: function(enabled, gainDb) {
+          isBassBoost = !!enabled;
+          if (typeof gainDb === 'number') bassGainDb = gainDb;
+          updateDSP();
+        },
+        setEqBand: function(index, gainDb) {
+          if (eqFilters[index] && ctx) {
+            eqFilters[index].gain.setTargetAtTime(gainDb, ctx.currentTime, 0.05);
+          }
+        },
+        setEqualizer: function(bands) {
+          if (!bands || !bands.length) return;
+          for (var i = 0; i < bands.length; i++) {
+            if (eqFilters[i] && ctx) {
+              eqFilters[i].gain.setTargetAtTime(bands[i], ctx.currentTime, 0.05);
+            }
           }
         }
       };

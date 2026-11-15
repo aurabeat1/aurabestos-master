@@ -365,6 +365,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   bool _skipSilence = false;
   double _crossfadeDuration = 3.5;
   bool _automixEnabled = true;
+  bool _bassBoostEnabled = true;
+  double _bassBoostGain = 9.0;
   List<double> _equalizerBands = [0.0, 1.5, 2.0, 0.5, -0.5, 1.0, 2.5]; // 32Hz, 64Hz, 250Hz, 1kHz, 4kHz, 8kHz, 16kHz
   String _equalizerPreset = 'Aura Signature';
 
@@ -1484,6 +1486,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     _currentSong = _songs.first;
     WebAudioBridge.init();
     WebAudioBridge.setVolume(_volume);
+    WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
+    WebAudioBridge.setEqualizer(_equalizerBands);
     AddonSourceRegistry.instance.initialize();
     _updateMetadataForSong(_currentSong);
   }
@@ -1510,6 +1514,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
     bool isAtmos = _dolbyAtmosEnabled && (
       activeOption.contains('atmos') ||
+      activeOption == 'max' ||
       song.isDolbyAtmos ||
       song.title.toLowerCase().contains('atmos')
     );
@@ -1523,18 +1528,28 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     int sampleRate = 192000;
     int bitDepth = 24;
     int bitrate = 4608;
-    int channels = 2;
+    int channels = 8;
     bool isLossless = true;
     bool isHiRes = true;
 
-    if (isAtmos) {
-      codec = 'E-AC-3 JOC';
-      sampleRate = 48000;
-      bitDepth = 16;
-      bitrate = 768;
+    if (activeOption == 'max' || (activeOption.contains('atmos') && activeOption.contains('max')) || (activeOption == 'atmos' && _dolbyAtmosEnabled)) {
+      codec = 'FLAC';
+      sampleRate = 192000;
+      bitDepth = 24;
+      bitrate = 4608;
+      channels = _dolbyAtmosEnabled ? 8 : 2;
+      isLossless = true;
+      isHiRes = true;
+      isAtmos = _dolbyAtmosEnabled;
+    } else if (activeOption == 'atmos') {
+      codec = 'FLAC';
+      sampleRate = 192000;
+      bitDepth = 24;
+      bitrate = 4608;
       channels = 8;
-      isLossless = false;
-      isHiRes = false;
+      isLossless = true;
+      isHiRes = true;
+      isAtmos = true;
     } else if (activeOption == 'low' || activeOption.contains('data') || activeOption.contains('128') || activeOption.contains('96')) {
       codec = 'AAC';
       sampleRate = 44100;
@@ -1543,6 +1558,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       channels = 2;
       isLossless = false;
       isHiRes = false;
+      isAtmos = false;
     } else if (activeOption == 'high' || activeOption.contains('320')) {
       codec = 'AAC';
       sampleRate = 44100;
@@ -1551,6 +1567,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       channels = 2;
       isLossless = false;
       isHiRes = false;
+      isAtmos = false;
     } else if (activeOption == 'lossless' || activeOption.contains('cd') || activeOption.contains('16-bit')) {
       codec = 'FLAC';
       sampleRate = 44100;
@@ -1559,23 +1576,25 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       channels = 2;
       isLossless = true;
       isHiRes = false;
+      isAtmos = false;
     } else if (activeOption == 'hires' || activeOption.contains('96')) {
       codec = 'FLAC';
       sampleRate = 96000;
       bitDepth = 24;
       bitrate = 4608;
-      channels = 2;
+      channels = isAtmos ? 8 : 2;
       isLossless = true;
       isHiRes = true;
     } else {
-      // Default / Max: 24-bit / 192 kHz FLAC Hi-Res Master
+      // Default / Max: 24-bit / 192 kHz FLAC Hi-Res Master + Dolby Atmos
       codec = 'FLAC';
       sampleRate = 192000;
       bitDepth = 24;
       bitrate = 4608;
-      channels = 2;
+      channels = _dolbyAtmosEnabled ? 8 : 2;
       isLossless = true;
       isHiRes = true;
+      isAtmos = _dolbyAtmosEnabled;
     }
 
     AddonLogger.playbackInitialized(song.id, song.title, activeSource.name, codec);
@@ -1593,14 +1612,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         isDolbyAtmos: isAtmos,
         sourceId: activeSource.id,
         sourceName: activeSource.name,
-        streamType: isAtmos ? 'MPEG-DASH Bitstream' : 'Direct HTTP Bitstream',
+        streamType: isAtmos ? 'Dolby Atmos Spatial Matrix Bitstream' : 'Direct HTTP Bitstream',
       );
       _currentSong = _currentSong.copyWith(
-        audioQuality: isAtmos
-            ? 'Dolby Atmos Spatial Audio (E-AC-3 JOC)'
-            : (isHiRes
-                ? '$bitDepth-bit / ${sampleRate ~/ 1000} kHz Master FLAC'
-                : (isLossless ? 'CD Lossless (16-bit / 44.1 kHz FLAC)' : 'High Fidelity ($bitrate kbps)')),
+        audioQuality: (isAtmos && isHiRes)
+            ? 'Dolby Atmos · $bitDepth-bit / ${sampleRate ~/ 1000} kHz FLAC'
+            : (isAtmos
+                ? 'Dolby Atmos Spatial Audio (7.1.4 Bed)'
+                : (isHiRes
+                    ? '$bitDepth-bit / ${sampleRate ~/ 1000} kHz Master FLAC'
+                    : (isLossless ? 'CD Lossless (16-bit / 44.1 kHz FLAC)' : 'High Fidelity ($bitrate kbps)'))),
         isDolbyAtmos: isAtmos,
         isHiRes: isHiRes,
         sourceId: activeSource.id,
@@ -1611,10 +1632,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     final effectiveSpatial = _isSpatialAudio || isAtmos;
     WebAudioBridge.setSpatial(
       effectiveSpatial,
-      isAtmos ? 2.2 : _spatialWidth,
-      isAtmos ? 0.65 : _spatialDepth,
+      isAtmos ? 2.4 : _spatialWidth,
+      isAtmos ? 0.75 : _spatialDepth,
       isAtmos ? 1.0 : _spatialIntensity,
     );
+    WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
+    WebAudioBridge.setEqualizer(_equalizerBands);
   }
 
   void _togglePlayPause() {
@@ -1625,11 +1648,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     if (_isPlaying) {
       WebAudioBridge.play(_currentSong.title);
       WebAudioBridge.setVolume(_volume);
+      WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
+      WebAudioBridge.setEqualizer(_equalizerBands);
       final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
       WebAudioBridge.setSpatial(
         effectiveSpatial,
-        _currentAudioMetadata.isDolbyAtmos ? 2.2 : _spatialWidth,
-        _currentAudioMetadata.isDolbyAtmos ? 0.65 : _spatialDepth,
+        _currentAudioMetadata.isDolbyAtmos ? 2.4 : _spatialWidth,
+        _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
         _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
       );
       _playbackTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -2024,7 +2049,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   const SizedBox(width: 8),
                   Text(
                     _currentAudioMetadata.isDolbyAtmos
-                        ? 'Dolby Atmos'
+                        ? (_currentAudioMetadata.isHiRes
+                            ? 'Dolby Atmos · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 192000) ~/ 1000}k'
+                            : 'Dolby Atmos')
                         : (_currentAudioMetadata.isHiRes
                             ? 'Hi-Res ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 96000) ~/ 1000}k'
                             : (_currentAudioMetadata.isLossless
@@ -5202,6 +5229,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               switch (val) {
                 case 'MAX':
                   _globalStreamingProfile = GlobalQualityProfile.max;
+                  _dolbyAtmosEnabled = true;
+                  _isSpatialAudio = true;
                   break;
                 case 'HI-RES':
                   _globalStreamingProfile = GlobalQualityProfile.hires;
@@ -5554,6 +5583,39 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           _buildDivider(isDark),
         ],
 
+        // Deep Bass Boost & 808 Sub-Bass
+        _buildSettingSwitchRow(
+          'Deep Bass Boost & Sub-Bass (+12dB)',
+          'Resonant 45Hz sub-bass punch and 80Hz low-shelf acoustic power',
+          _bassBoostEnabled,
+          (val) {
+            setState(() => _bassBoostEnabled = val);
+            WebAudioBridge.setBassBoost(val, _bassBoostGain);
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: '+${_bassBoostGain.toStringAsFixed(0)}dB',
+        ),
+        if (_bassBoostEnabled) ...[
+          _buildSettingSliderRow(
+            'Bass Boost Intensity',
+            'Subwoofer punch and low-frequency resonant gain',
+            _bassBoostGain,
+            3.0,
+            18.0,
+            '+${_bassBoostGain.toStringAsFixed(1)}dB',
+            (val) {
+              setState(() => _bassBoostGain = val);
+              WebAudioBridge.setBassBoost(_bassBoostEnabled, val);
+            },
+            isDark,
+            textPrimary,
+            textMuted,
+          ),
+        ],
+        _buildDivider(isDark),
+
         // 7-Band Master Equalizer
         Text('7-Band Graphic Equalizer', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary)),
         const SizedBox(height: 4),
@@ -5689,7 +5751,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         setState(() {
           _equalizerPreset = label;
           _equalizerBands = List<double>.from(bands);
+          if (label == 'Bass Boost') {
+            _bassBoostEnabled = true;
+            _bassBoostGain = 12.0;
+          }
         });
+        WebAudioBridge.setEqualizer(_equalizerBands);
+        WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
       },
       child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
     );
@@ -5722,6 +5790,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     _equalizerBands[index] = newVal;
                     _equalizerPreset = 'Custom';
                   });
+                  WebAudioBridge.setEqBand(index, newVal);
                 },
               ),
             ),
@@ -7790,7 +7859,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                           const SizedBox(width: 4),
                           Text(
                             _currentAudioMetadata.isDolbyAtmos
-                                ? 'DOLBY ATMOS'
+                                ? (_currentAudioMetadata.isHiRes
+                                    ? 'ATMOS · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 192000) ~/ 1000}k'
+                                    : 'DOLBY ATMOS')
                                 : (_currentAudioMetadata.isHiRes
                                     ? 'HI-RES · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 96000) ~/ 1000}k'
                                     : (_currentAudioMetadata.isLossless ? 'CD LOSSLESS' : 'HIGH 320k')),
@@ -8216,6 +8287,93 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   ),
                 ),
 
+                // Bass Boost Quick Toggle in Modal
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _bassBoostEnabled
+                        ? (isDark ? const Color(0xFF2E2622) : const Color(0xFFFFF3E0))
+                        : (isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.03)),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _bassBoostEnabled ? const Color(0xFFFEDBB3) : (isDark ? Colors.white10 : Colors.black12),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: _bassBoostEnabled ? const Color(0xFFFEDBB3) : Colors.grey.withOpacity(0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.speaker_group_rounded,
+                          size: 18,
+                          color: _bassBoostEnabled ? Colors.black : Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Aura Deep Bass Boost',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: _bassBoostEnabled ? const Color(0xFFFEDBB3) : Colors.white10,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    _bassBoostEnabled ? '+${_bassBoostGain.toStringAsFixed(0)}dB PUNCH' : 'OFF',
+                                    style: TextStyle(
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                      color: _bassBoostEnabled ? Colors.black : textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _bassBoostEnabled
+                                  ? '45Hz sub-bass resonant punch & 80Hz low-shelf power active'
+                                  : 'Tap to engage deep subwoofer punch and sub-bass resonance',
+                              style: TextStyle(fontSize: 10, color: textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _bassBoostEnabled,
+                        activeColor: const Color(0xFFFEDBB3),
+                        activeTrackColor: const Color(0xFFD4A373),
+                        onChanged: (val) {
+                          setState(() {
+                            _bassBoostEnabled = val;
+                          });
+                          WebAudioBridge.setBassBoost(val, _bassBoostGain);
+                          setModalState(() {});
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+
                 // Interactive Add-on Stream Quality Tier Selector for Active Track
                 Builder(
                   builder: (context) {
@@ -8288,7 +8446,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                   if (selected) {
                                     setState(() {
                                       registry.setQualityOption(currentSource.id, opt.value);
-                                      if (opt.value.toLowerCase().contains('atmos')) {
+                                      if (opt.value.toLowerCase().contains('atmos') || opt.value == 'max') {
                                         _dolbyAtmosEnabled = true;
                                         _isSpatialAudio = true;
                                       } else if (opt.value == 'lossless' || opt.value == 'high' || opt.value == 'low') {

@@ -158,6 +158,9 @@ class AudioMetadata {
   });
 
   String get summaryQualityLabel {
+    if (isDolbyAtmos && isHiRes && sampleRateHz != null && bitDepth != null) {
+      return 'Dolby Atmos · $bitDepth-bit / ${(sampleRateHz! / 1000).toStringAsFixed(sampleRateHz! % 1000 == 0 ? 0 : 1)} kHz $codec';
+    }
     if (isDolbyAtmos) return 'Dolby Atmos Spatial Audio';
     if (isHiRes && sampleRateHz != null && bitDepth != null) {
       return 'Hi-Res · $bitDepth-bit / ${(sampleRateHz! / 1000).toStringAsFixed(sampleRateHz! % 1000 == 0 ? 0 : 1)} kHz $codec';
@@ -174,8 +177,9 @@ class AudioMetadata {
   }
 
   String get compactBadge {
+    if (isDolbyAtmos && isHiRes) return 'ATMOS · 24b';
     if (isDolbyAtmos) return 'ATMOS';
-    if (isHiRes) return 'HI-RES';
+    if (isHiRes) return 'HI-RES 24b';
     if (isLossless) return 'LOSSLESS';
     if (bitrateKbps != null && bitrateKbps! >= 256) return 'HIGH';
     return 'AUDIO';

@@ -342,7 +342,7 @@ function getQualitySpecs(quality, isAtmos) {
     return {
       tier: 'atmos',
       codec: 'eac3-joc',
-      fileCodec: 'eac3',
+      fileCodec: 'flac',
       format: 'flac',
       container: 'flac',
       manifest: 'none',
@@ -350,10 +350,10 @@ function getQualitySpecs(quality, isAtmos) {
       bitDepth: 24,
       bitrate: 4608000,
       channels: 8,
-      audioQuality: 'Dolby Atmos Spatial Audio (7.1.4 Object Bed)',
+      audioQuality: 'Dolby Atmos Spatial Audio (7.1.4 Object Bed · 24-bit/192kHz)',
       isDolbyAtmos: true,
-      isLossless: false,
-      isHiRes: false,
+      isLossless: true,
+      isHiRes: true,
       audioMode: 'DOLBY_ATMOS',
       audioModes: ['DOLBY_ATMOS'],
       atmos: true,
@@ -457,7 +457,7 @@ function getQualitySpecs(quality, isAtmos) {
     };
   }
 
-  // 6. Default / Max: Certified 24-bit / 192 kHz FLAC Hi-Res Master!
+  // 6. Default / Max: Certified 24-bit / 192 kHz FLAC Hi-Res Master & Dolby Atmos!
   return {
     tier: 'max',
     codec: 'flac',
@@ -468,14 +468,14 @@ function getQualitySpecs(quality, isAtmos) {
     sampleRate: 192000,
     bitDepth: 24,
     bitrate: 4608000,
-    channels: 2,
-    audioQuality: '24-bit / 192 kHz Master FLAC',
-    isDolbyAtmos: false,
+    channels: 8,
+    audioQuality: '24-bit / 192 kHz FLAC & Dolby Atmos 7.1.4',
+    isDolbyAtmos: true,
     isLossless: true,
     isHiRes: true,
-    audioMode: 'STEREO',
-    audioModes: ['STEREO'],
-    atmos: false,
+    audioMode: 'DOLBY_ATMOS',
+    audioModes: ['DOLBY_ATMOS', 'STEREO'],
+    atmos: true,
     cdnSuffix: '_320.mp4',
   };
 }
