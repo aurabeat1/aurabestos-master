@@ -189,8 +189,9 @@ void main() {
       final registry = AddonSourceRegistry.instance;
       await registry.initialize();
 
-      // Ensure all 6 sources exist
-      expect(registry.allSources.length, 6);
+      // Ensure all 6 default sources exist
+      expect(registry.defaultSources.length, 6);
+      expect(registry.allSources.length, greaterThanOrEqualTo(6));
     });
 
     test('8. Stream Resolver skips allowDownloads: false when isDownload: true', () async {

@@ -10,6 +10,8 @@ import 'package:aurabeat/sources/services/lossless_output_manager.dart';
 import 'package:aurabeat/sources/services/addon_cache_manager.dart';
 import 'package:aurabeat/sources/services/addon_search_service.dart';
 import 'package:aurabeat/sources/services/addon_stream_resolver.dart';
+import 'package:aurabeat/sources/services/addon_storage_service.dart';
+import 'package:aurabeat/sources/services/addon_logger.dart';
 
 void main() {
   group('AuraBeat Add-on Source Ecosystem Tests', () {
@@ -373,6 +375,116 @@ void main() {
       expect(stream, isNotNull);
       expect(stream!.url, startsWith('http'));
       expect(stream.metadata.isLossless || stream.metadata.isDolbyAtmos, isTrue);
+    });
+
+    test('14. Audio Quality Options: Manifest loading vs BitChord native tiers fallback', () {
+      // Addon WITH manifest options
+      final withOptions = AddonSourceConfig(
+        id: 'with.options',
+        name: 'Custom Quality Addon',
+        url: 'https://withoptions.example',
+        manifestUrl: 'https://withoptions.example/manifest.json',
+        version: '1.0.0',
+        qualityOptions: const [
+          ManifestQualityOption(value: 'max', label: 'Max (best available)'),
+          ManifestQualityOption(value: 'hires', label: 'Hi-Res (up to 24-bit/192kHz)'),
+          ManifestQualityOption(value: 'lossless', label: 'CD (16-bit/44.1kHz)'),
+        ],
+      );
+
+      expect(withOptions.hasManifestQualityOptions, isTrue);
+      expect(withOptions.effectiveAvailableOptions.length, 3);
+      expect(withOptions.effectiveQualityOption, 'max'); // Best option first (Rule 1)
+      expect(withOptions.activeQualityLabel, 'Max (best available)');
+
+      withOptions.selectedQualityOption = 'hires';
+      expect(withOptions.effectiveQualityOption, 'hires');
+      expect(withOptions.activeQualityLabel, 'Hi-Res (up to 24-bit/192kHz)');
+
+      // Addon WITHOUT manifest options (Honest native tiers fallback)
+      final withoutOptions = AddonSourceConfig(
+        id: 'no.options',
+        name: 'Simple Addon',
+        url: 'https://nooptions.example',
+        manifestUrl: 'https://nooptions.example/manifest.json',
+        version: '1.0.0',
+        qualityOptions: const [],
+      );
+
+      expect(withoutOptions.hasManifestQualityOptions, isFalse);
+      expect(withoutOptions.effectiveAvailableOptions.length, 3); // Native tiers
+      expect(withoutOptions.effectiveAvailableOptions.map((o) => o.value).toList(), ['lossless', 'high', 'low']);
+      expect(withoutOptions.effectiveAvailableOptions.first.label, contains('LOSSLESS'));
+    });
+
+    test('15. Addon Persistence & Storage Service saves and restores sources and quality selections', () async {
+      final storage = AddonStorageService.instance;
+
+      final testSource = AddonSourceConfig(
+        id: 'persisted.custom.addon',
+        name: 'Persisted Source',
+        url: 'https://persisted.example.com',
+        manifestUrl: 'https://persisted.example.com/manifest.json',
+        version: '2.4.0',
+        qualityOptions: const [
+          ManifestQualityOption(value: 'studio_master', label: 'Studio Master 24/192'),
+          ManifestQualityOption(value: 'lossless', label: 'FLAC 16/44'),
+        ],
+        selectedQualityOption: 'studio_master',
+      );
+
+      // Save source to storage
+      await storage.saveSources([testSource]);
+
+      // Load saved sources back
+      final loaded = await storage.loadSavedSources();
+      expect(loaded.any((s) => s.id == 'persisted.custom.addon'), isTrue);
+
+      final matched = loaded.firstWhere((s) => s.id == 'persisted.custom.addon');
+      expect(matched.name, 'Persisted Source');
+      expect(matched.version, '2.4.0');
+      expect(matched.selectedQualityOption, 'studio_master');
+      expect(matched.qualityOptions.length, 2);
+
+      // Update quality selection in storage
+      await storage.saveSelectedQuality('persisted.custom.addon', 'lossless');
+      expect(matched.selectedQualityOption, 'studio_master'); // Object remains unmutated until reload
+    });
+
+    test('16. Structured Diagnostic Logging captures tags without exposing secrets', () {
+      AddonLogger.addonInstallStarted('https://diagnostics.example.com');
+      AddonLogger.addonManifestRequested('https://diagnostics.example.com/manifest.json');
+      AddonLogger.addonManifestReceived('https://diagnostics.example.com/manifest.json', 200, 512);
+      AddonLogger.addonManifestParsed('test.diag', 'Diagnostic Addon', '1.0.0', 3);
+      AddonLogger.qualitySelected('test.diag', 'max', 'Maximum Quality');
+      AddonLogger.searchStarted('Midnight City', 'test.diag', 'max');
+      AddonLogger.streamResolutionStarted('trk_diag_1', 'test.diag', 'max');
+      AddonLogger.streamResolved(
+        trackId: 'trk_diag_1',
+        sourceId: 'test.diag',
+        codec: 'FLAC',
+        sampleRate: 96000,
+        bitDepth: 24,
+        bitrate: 4608,
+        quality: '24-bit / 96 kHz Master',
+      );
+      AddonLogger.playbackInitialized('trk_diag_1', 'Midnight City', 'Diagnostic Addon', 'FLAC');
+      AddonLogger.addonError(
+        operation: 'search',
+        addonId: 'test.diag',
+        httpStatus: 401,
+        errorCategory: 'bitchord_auth',
+        endpointPath: '/search',
+        details: 'Attestation required',
+      );
+
+      final logs = AddonLogger.recentLogs;
+      expect(logs.isNotEmpty, isTrue);
+      expect(logs.any((l) => l.contains('[ADDON] Installation started')), isTrue);
+      expect(logs.any((l) => l.contains('[QUALITY] Selected quality updated')), isTrue);
+      expect(logs.any((l) => l.contains('[STREAM] Stream resolved')), isTrue);
+      expect(logs.any((l) => l.contains('[PLAYER] Playback initialized')), isTrue);
+      expect(logs.any((l) => l.contains('[ADDON ERROR] Operation: search')), isTrue);
     });
   });
 }

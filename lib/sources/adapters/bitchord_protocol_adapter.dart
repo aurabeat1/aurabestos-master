@@ -207,7 +207,7 @@ class BitChordProtocolAdapter extends AddonProtocolAdapter {
       return null;
     }
 
-    final effectiveQuality = config.effectiveQualityOption;
+    final effectiveQuality = config.selectedQualityOption ?? quality;
 
     // Check in-memory stream cache
     final cachedStream = _cache.getResolvedStream(

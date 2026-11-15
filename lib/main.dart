@@ -2020,7 +2020,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${(idx + 1).toString().padLeft(2, '0')}',
+                  (idx + 1).toString().padLeft(2, '0'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -3522,7 +3522,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     Text(
                       _homeSearchQuery.isEmpty
                           ? 'Search & Discover'
-                          : 'Results for "${_homeSearchQuery}"',
+                          : 'Results for "$_homeSearchQuery"',
                       style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: textPrimary),
                     ),
                     const SizedBox(height: 4),
@@ -4577,20 +4577,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
-  Widget _buildLibraryContent(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionHeader('Your Library', 'Playlists, albums & cached streams', textPrimary, textMuted),
-          const SizedBox(height: 16),
-          _buildSongList(isDark, cardBg, cardBorder, textPrimary, textMuted),
-        ],
-      ),
-    );
-  }
-
   // ==========================================
   // ALL CATEGORIES SETTINGS DASHBOARD
   // ==========================================
@@ -4797,7 +4783,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   Icon(Icons.search_off_rounded, size: 48, color: textMuted),
                   const SizedBox(height: 12),
                   Text(
-                    'No settings match "${_settingsSearchQuery}"',
+                    'No settings match "$_settingsSearchQuery"',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary),
                   ),
                   const SizedBox(height: 8),
@@ -4840,7 +4826,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           final id = cat['id'] as int;
           final label = cat['label'] as String;
           final icon = cat['icon'] as IconData;
-          final color = cat['color'] as Color;
           final isSelected = _selectedSettingsCategory == id;
 
           return Padding(
@@ -5681,7 +5666,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               ),
               const SizedBox(height: 6),
               Text(
-                '${_cachedSongsCount} tracks cached locally for instant zero-latency playback',
+                '$_cachedSongsCount tracks cached locally for instant zero-latency playback',
                 style: TextStyle(fontSize: 11, color: textMuted),
               ),
             ],
@@ -6763,10 +6748,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
-  void _showConfihDetailsModal(BuildContext context, AddonSourceConfig config, bool isDark, Color textPrimary, Color textMuted) {
-    _showSourceDiagnosticsModal(context, config, isDark, textPrimary, textMuted);
-  }
-
   void _showSourceDiagnosticsModal(BuildContext context, AddonSourceConfig config, bool isDark, Color textPrimary, Color textMuted) {
     final outputManager = LosslessOutputManager.instance;
     final isLosslessOutput = outputManager.isLosslessQualified;
@@ -7019,9 +7000,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               onPressed: isProbing
                   ? null
                   : () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final nav = Navigator.of(ctx);
+
                       var url = urlController.text.trim();
                       if (url.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           const SnackBar(content: Text('Please enter an add-on server address or manifest URL.')),
                         );
                         return;
@@ -7040,7 +7024,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
                       if (inspected.status == AddonConnectionStatus.offline) {
                         setModalState(() => isProbing = false);
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           SnackBar(
                             content: Text(inspected.lastError ?? 'Failed to find a valid manifest at $url'),
                             backgroundColor: Colors.redAccent,
@@ -7051,9 +7035,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
                       final added = AddonSourceRegistry.instance.addSource(inspected);
                       if (added) {
-                        Navigator.pop(ctx);
-                        setState(() {});
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        nav.pop();
+                        if (mounted) setState(() {});
+                        messenger.showSnackBar(
                           SnackBar(
                             content: Text(
                               'Installed "${inspected.name}" v${inspected.version} (${inspected.qualityOptions.length} quality options loaded).',
@@ -7063,7 +7047,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         );
                       } else {
                         setModalState(() => isProbing = false);
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           const SnackBar(content: Text('This add-on source ID or URL is already registered.')),
                         );
                       }
