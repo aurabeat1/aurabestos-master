@@ -180,6 +180,32 @@ class AddonDiscoveryService {
         }
       }
 
+      // BitChord Fallback: If quality options were not nested inside settings, check top-level quality array
+      if (qualityOptions.isEmpty && manifestJson.containsKey('quality') && manifestJson['quality'] is List) {
+        final optsList = manifestJson['quality'] as List;
+        final parsedOptions = <ManifestQualityOption>[];
+        for (final opt in optsList) {
+          if (opt is Map) {
+            final val = opt['value']?.toString() ?? '';
+            final lbl = opt['label']?.toString() ?? val;
+            if (val.isNotEmpty) {
+              parsedOptions.add(ManifestQualityOption(value: val, label: lbl));
+            }
+          } else if (opt != null) {
+            final str = opt.toString().trim();
+            if (str.isNotEmpty) {
+              parsedOptions.add(ManifestQualityOption(value: str, label: str));
+            }
+          }
+        }
+        if (parsedOptions.isNotEmpty) {
+          qualityOptions = parsedOptions;
+          qualityTiers = parsedOptions.map((o) => o.label).toList();
+          defaultQualityOption = parsedOptions.first.value;
+          AddonLogger.qualityOptionsLoaded(id ?? baseUrl, parsedOptions.map((o) => o.toString()).toList());
+        }
+      }
+
       AddonLogger.addonManifestParsed(id ?? 'unknown', name ?? 'Unnamed', version, qualityOptions.length);
     } else {
       lastError = 'Unable to fetch a valid addon manifest from $rawUrl';
