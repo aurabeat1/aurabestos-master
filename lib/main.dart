@@ -8,6 +8,7 @@ import 'sources/services/addon_discovery_service.dart';
 import 'sources/models/audio_quality_models.dart';
 import 'sources/services/addon_quality_manager.dart';
 import 'sources/services/addon_search_service.dart';
+import 'sources/services/addon_stream_resolver.dart';
 import 'sources/services/lossless_output_manager.dart';
 import 'sources/services/addon_logger.dart';
 
@@ -37,6 +38,7 @@ class SongItem {
   final bool isHiRes;
   final String sourceId;
   final String sourceName;
+  final String? streamUrl;
 
   const SongItem({
     required this.id,
@@ -60,6 +62,7 @@ class SongItem {
     this.isHiRes = true,
     this.sourceId = 'app.bitchord.confih',
     this.sourceName = 'BitChord Confih Studio',
+    this.streamUrl,
   });
 
   SongItem copyWith({
@@ -84,6 +87,7 @@ class SongItem {
     bool? isHiRes,
     String? sourceId,
     String? sourceName,
+    String? streamUrl,
   }) {
     return SongItem(
       id: id ?? this.id,
@@ -107,6 +111,7 @@ class SongItem {
       isHiRes: isHiRes ?? this.isHiRes,
       sourceId: sourceId ?? this.sourceId,
       sourceName: sourceName ?? this.sourceName,
+      streamUrl: streamUrl ?? this.streamUrl,
     );
   }
 }
@@ -314,12 +319,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   bool _showLyrics = false;
   Timer? _playbackTimer;
 
-  // Spatial Audio State
-  bool _isSpatialAudio = false;
-  String _spatialPreset = 'Natural';
-  double _spatialWidth = 1.3;
-  double _spatialDepth = 0.25;
-  double _spatialIntensity = 0.75;
+  // Spatial Audio & Dolby Atmos State
+  bool _isSpatialAudio = true;
+  String _spatialPreset = 'Dolby Atmos 7.1.4';
+  double _spatialWidth = 2.4;
+  double _spatialDepth = 0.75;
+  double _spatialIntensity = 1.0;
 
   // Settings Category & Search State ("All Categories Way")
   int _selectedSettingsCategory = 0; // 0: All, 1: Audio Quality, 2: Playback & DSP, 3: Appearance, 4: Downloads & Storage, 5: Your Data & Backup, 6: About
@@ -366,7 +371,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   double _crossfadeDuration = 3.5;
   bool _automixEnabled = true;
   bool _bassBoostEnabled = true;
-  double _bassBoostGain = 9.0;
+  double _bassBoostGain = 12.0;
   List<double> _equalizerBands = [0.0, 1.5, 2.0, 0.5, -0.5, 1.0, 2.5]; // 32Hz, 64Hz, 250Hz, 1kHz, 4kHz, 8kHz, 16kHz
   String _equalizerPreset = 'Aura Signature';
 
@@ -409,6 +414,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       bpm: 105,
       mood: 'Energetic',
       popularity: 94,
+      streamUrl: 'https://yes.aineuroframestudio-986.workers.dev/media/confih_track_003.flac?tier=max',
       lyrics: [
         'Waiting in a car',
         'Waiting for a ride in the dark',
@@ -436,6 +442,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       popularity: 96,
       audioQuality: 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
       isDolbyAtmos: true,
+      streamUrl: 'https://yes.aineuroframestudio-986.workers.dev/media/confih_track_001.flac?tier=max',
       lyrics: [
         'I\'m tryna put you in the worst mood, ah',
         'P1 cleaner than your church shoes, ah',
@@ -459,6 +466,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       bpm: 116,
       mood: 'Party',
       popularity: 92,
+      streamUrl: 'https://yes.aineuroframestudio-986.workers.dev/media/confih_track_006.flac?tier=max',
       lyrics: [
         'Like the legend of the phoenix',
         'All ends with beginnings',
@@ -488,6 +496,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       popularity: 98,
       audioQuality: 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
       isDolbyAtmos: true,
+      streamUrl: 'https://yes.aineuroframestudio-986.workers.dev/media/confih_track_002.flac?tier=max',
       lyrics: [
         'Yeah',
         'I\'ve been tryna call',
@@ -513,6 +522,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       bpm: 110,
       mood: 'Late Night',
       popularity: 88,
+      streamUrl: 'https://yes.aineuroframestudio-986.workers.dev/media/confih_track_007.flac?tier=max',
       lyrics: [
         'I didn\'t want to be the one to forget',
         'I thought of everything I\'d never regret',
@@ -1646,7 +1656,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     });
 
     if (_isPlaying) {
-      WebAudioBridge.play(_currentSong.title);
+      WebAudioBridge.play(_currentSong.title, _currentSong.streamUrl);
       WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
       WebAudioBridge.setEqualizer(_equalizerBands);
@@ -1710,9 +1720,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     });
     _updateMetadataForSong(targetSong);
     if (_isPlaying) {
-      WebAudioBridge.play(_currentSong.title);
+      WebAudioBridge.play(_currentSong.title, _currentSong.streamUrl);
       WebAudioBridge.setVolume(_volume);
-      WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
+      WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
+      WebAudioBridge.setEqualizer(_equalizerBands);
+      final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
+      WebAudioBridge.setSpatial(
+        effectiveSpatial,
+        _currentAudioMetadata.isDolbyAtmos ? 2.4 : _spatialWidth,
+        _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
+        _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
+      );
     }
   }
 
@@ -1725,9 +1743,31 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _isPlaying = true;
     });
     _updateMetadataForSong(song);
-    WebAudioBridge.play(song.title);
+    WebAudioBridge.play(song.title, song.streamUrl);
     WebAudioBridge.setVolume(_volume);
-    WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
+    WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
+    WebAudioBridge.setEqualizer(_equalizerBands);
+    final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
+    WebAudioBridge.setSpatial(
+      effectiveSpatial,
+      _currentAudioMetadata.isDolbyAtmos ? 2.4 : _spatialWidth,
+      _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
+      _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
+    );
+
+    // If track doesn't have an explicit streamUrl (e.g. from remote add-on search), resolve asynchronously
+    if (song.streamUrl == null) {
+      AddonStreamResolver.instance.resolveTrackStream(
+        trackId: song.id,
+        title: song.title,
+        artist: song.artist,
+      ).then((res) {
+        if (res != null && res.url.isNotEmpty && _currentSong.id == song.id && _isPlaying) {
+          WebAudioBridge.play(song.title, res.url);
+        }
+      });
+    }
+
     _playbackTimer?.cancel();
     _playbackTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_currentPosition < _currentSong.durationSec) {

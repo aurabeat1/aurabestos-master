@@ -9,7 +9,7 @@ class _AuraBeatAudioJs {}
 
 extension _AuraBeatAudioJsExtension on _AuraBeatAudioJs {
   external void init();
-  external void play(String title);
+  external void play(String title, [String? url]);
   external void pause();
   external void setSpatial(bool enabled, double width, double depth, double intensity);
   external void setVolume(double volume);
@@ -24,9 +24,13 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
-  static void play(String title) {
+  static void play(String title, [String? url]) {
     try {
-      _auraBeatAudio?.play(title);
+      if (url != null) {
+        _auraBeatAudio?.play(title, url);
+      } else {
+        _auraBeatAudio?.play(title);
+      }
     } catch (_) {}
   }
 

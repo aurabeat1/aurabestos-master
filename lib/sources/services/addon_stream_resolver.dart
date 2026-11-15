@@ -99,18 +99,18 @@ class AddonStreamResolver {
           q.toLowerCase().contains('max'));
 
       final metadata = AudioMetadata(
-        codec: isAtmosTarget ? 'E-AC-3 JOC' : 'FLAC',
-        container: isAtmosTarget ? 'mp4' : 'flac',
-        bitrateKbps: isAtmosTarget ? 768 : (isHires ? 4608 : 1411),
-        sampleRateHz: isAtmosTarget ? 48000 : (isHires ? 192000 : 44100),
-        bitDepth: isAtmosTarget ? 16 : (isHires ? 24 : 16),
+        codec: isAtmosTarget ? (isHires ? 'FLAC' : 'E-AC-3 JOC') : (isHires ? 'FLAC' : 'FLAC'),
+        container: isAtmosTarget ? (isHires ? 'flac' : 'mp4') : 'flac',
+        bitrateKbps: isHires ? 4608 : (isAtmosTarget ? 768 : 1411),
+        sampleRateHz: isHires ? 192000 : (isAtmosTarget ? 48000 : 44100),
+        bitDepth: isHires ? 24 : 16,
         channels: isAtmosTarget ? 8 : 2,
-        isLossless: !isAtmosTarget,
-        isHiRes: isHires && !isAtmosTarget,
+        isLossless: isHires || !isAtmosTarget,
+        isHiRes: isHires,
         isDolbyAtmos: isAtmosTarget,
         sourceId: primary.id,
         sourceName: primary.name,
-        streamType: isAtmosTarget ? 'MPEG-DASH Bitstream' : 'Direct Studio Bitstream',
+        streamType: isAtmosTarget ? 'Dolby Atmos Spatial Matrix Bitstream' : 'Direct Studio Bitstream',
       );
 
       final resolved = ResolvedStream(

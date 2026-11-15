@@ -43,12 +43,12 @@
     window.AuraBeatAudio = (function() {
       var ctx = null;
       var isPlaying = false;
-      var isSpatial = false;
-      var spatialWidth = 1.8;
-      var spatialDepth = 0.45;
-      var spatialIntensity = 0.90;
+      var isSpatial = true;
+      var spatialWidth = 2.4;
+      var spatialDepth = 0.75;
+      var spatialIntensity = 1.0;
       var isBassBoost = true;
-      var bassGainDb = 9.0;
+      var bassGainDb = 12.0;
       var masterGain = null;
       var currentVolume = 1.0;
       var channelLeftGain = null;
@@ -63,10 +63,14 @@
       var filterR = null;
       var bassBoostFilter = null;
       var subBassFilter = null;
+      var punchFilter = null;
       var eqFrequencies = [32, 64, 250, 1000, 4000, 8000, 16000];
       var eqFilters = [];
       var oscList = [];
       var chordTimer = null;
+      var audioEl = null;
+      var mediaSourceNode = null;
+      var mediaSourceCreated = false;
 
       function initContext() {
         if (!ctx) {
@@ -111,7 +115,7 @@
           eqFilters[j].connect(eqFilters[j + 1]);
         }
 
-        // Dedicated Sub-Bass & Bass Boost Filters
+        // Dedicated Sub-Bass, Bass Boost & Mid-Punch Filters
         bassBoostFilter = ctx.createBiquadFilter();
         bassBoostFilter.type = 'lowshelf';
         bassBoostFilter.frequency.setValueAtTime(80, ctx.currentTime);
@@ -121,12 +125,19 @@
         subBassFilter.type = 'peaking';
         subBassFilter.frequency.setValueAtTime(45, ctx.currentTime);
         subBassFilter.Q.setValueAtTime(1.4, ctx.currentTime);
-        subBassFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 0.85) : 0.0, ctx.currentTime);
+        subBassFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 0.9) : 0.0, ctx.currentTime);
 
-        // Connect EQ output -> bassBoostFilter -> subBassFilter -> masterGain
+        punchFilter = ctx.createBiquadFilter();
+        punchFilter.type = 'peaking';
+        punchFilter.frequency.setValueAtTime(120, ctx.currentTime);
+        punchFilter.Q.setValueAtTime(1.2, ctx.currentTime);
+        punchFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 0.5) : 0.0, ctx.currentTime);
+
+        // Connect EQ output -> bassBoostFilter -> subBassFilter -> punchFilter -> masterGain
         eqFilters[eqFilters.length - 1].connect(bassBoostFilter);
         bassBoostFilter.connect(subBassFilter);
-        subBassFilter.connect(masterGain);
+        subBassFilter.connect(punchFilter);
+        punchFilter.connect(masterGain);
 
         // Binaural / Spatial HRTF network
         delayL = ctx.createDelay(0.05);
@@ -183,7 +194,7 @@
       function updateDSP() {
         if (!ctx) return;
         var effWidth = isSpatial ? (1.0 + (spatialWidth - 1.0) * spatialIntensity) : 1.0;
-        var effCross = isSpatial ? (0.35 * spatialDepth * spatialIntensity) : 0.0;
+        var effCross = isSpatial ? (0.42 * spatialDepth * spatialIntensity) : 0.0;
         var pan = Math.min(Math.max((effWidth - 1.0) * 0.7 + 0.35, 0.35), 1.0);
 
         if (leftPanner) leftPanner.pan.setTargetAtTime(-pan, ctx.currentTime, 0.05);
@@ -193,7 +204,49 @@
 
         var targetBass = isBassBoost ? bassGainDb : 0.0;
         if (bassBoostFilter) bassBoostFilter.gain.setTargetAtTime(targetBass, ctx.currentTime, 0.05);
-        if (subBassFilter) subBassFilter.gain.setTargetAtTime(targetBass * 0.85, ctx.currentTime, 0.05);
+        if (subBassFilter) subBassFilter.gain.setTargetAtTime(targetBass * 0.9, ctx.currentTime, 0.05);
+        if (punchFilter) punchFilter.gain.setTargetAtTime(targetBass * 0.5, ctx.currentTime, 0.05);
+      }
+
+      function playAudioUrl(url) {
+        try {
+          if (!audioEl) {
+            audioEl = new Audio();
+            audioEl.crossOrigin = 'anonymous';
+            audioEl.preload = 'auto';
+          }
+          if (ctx && ctx.createMediaElementSource && !mediaSourceCreated) {
+            try {
+              mediaSourceNode = ctx.createMediaElementSource(audioEl);
+              if (channelLeftGain && channelRightGain) {
+                mediaSourceNode.connect(channelLeftGain);
+                mediaSourceNode.connect(channelRightGain);
+              } else if (eqFilters.length > 0) {
+                mediaSourceNode.connect(eqFilters[0]);
+              } else {
+                mediaSourceNode.connect(masterGain);
+              }
+              mediaSourceCreated = true;
+            } catch (nodeErr) {
+              console.warn('[AUDIO DSP] MediaElementSource creation notice:', nodeErr);
+            }
+          }
+          if (audioEl.src !== url) {
+            audioEl.src = url;
+          }
+          audioEl.currentTime = 0;
+          audioEl.volume = currentVolume;
+          var p = audioEl.play();
+          if (p !== undefined) {
+            p.catch(function(err) {
+              console.warn('[AUDIO] Media play rejected, playing synth fallback:', err);
+              playChord();
+            });
+          }
+        } catch (err) {
+          console.warn('[AUDIO] Error in playAudioUrl:', err);
+          playChord();
+        }
       }
 
       var chords = [
@@ -210,33 +263,49 @@
         var chordObj = chords[chordIndex % chords.length];
         chordIndex++;
 
-        // Deep 808 Sub-Bass punch generator
+        // Deep 808 Sub-Bass fundamental punch oscillator
         var bassOsc = ctx.createOscillator();
         var bassGain = ctx.createGain();
         bassOsc.type = 'sine';
         bassOsc.frequency.setValueAtTime(chordObj.bass, ctx.currentTime);
-        bassOsc.frequency.exponentialRampToValueAtTime(chordObj.bass * 0.96, ctx.currentTime + 0.15);
+        bassOsc.frequency.exponentialRampToValueAtTime(chordObj.bass * 0.95, ctx.currentTime + 0.16);
 
-        var bassVol = isBassBoost ? 0.95 : 0.65;
+        // Sub-Bass 2nd harmonic oscillator (acoustic warmth & punch)
+        var subHarmonicOsc = ctx.createOscillator();
+        var subHarmonicGain = ctx.createGain();
+        subHarmonicOsc.type = 'triangle';
+        subHarmonicOsc.frequency.setValueAtTime(chordObj.bass * 2.0, ctx.currentTime);
+
+        var bassVol = isBassBoost ? 1.0 : 0.65;
         bassGain.gain.setValueAtTime(0.001, ctx.currentTime);
-        bassGain.gain.linearRampToValueAtTime(bassVol, ctx.currentTime + 0.05);
+        bassGain.gain.linearRampToValueAtTime(bassVol, ctx.currentTime + 0.04);
         bassGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.6);
 
+        subHarmonicGain.gain.setValueAtTime(0.001, ctx.currentTime);
+        subHarmonicGain.gain.linearRampToValueAtTime(bassVol * 0.35, ctx.currentTime + 0.05);
+        subHarmonicGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.2);
+
         bassOsc.connect(bassGain);
-        if (channelLeftGain && channelRightGain) {
-          bassGain.connect(channelLeftGain);
-          bassGain.connect(channelRightGain);
-        } else if (eqFilters.length > 0) {
+        subHarmonicOsc.connect(subHarmonicGain);
+
+        // Feed MONO directly to EQ & Bass Boost chain to eliminate spatial phase cancellation:
+        if (eqFilters.length > 0) {
           bassGain.connect(eqFilters[0]);
+          subHarmonicGain.connect(eqFilters[0]);
         } else {
           bassGain.connect(masterGain);
+          subHarmonicGain.connect(masterGain);
         }
 
         bassOsc.start();
         bassOsc.stop(ctx.currentTime + 3.8);
         oscList.push(bassOsc);
 
-        // Chord Harmony Oscillators
+        subHarmonicOsc.start();
+        subHarmonicOsc.stop(ctx.currentTime + 3.5);
+        oscList.push(subHarmonicOsc);
+
+        // Chord Harmony Oscillators (Panned across Dolby Atmos 7.1.4 Soundstage)
         chordObj.notes.forEach(function(freq, i) {
           var osc = ctx.createOscillator();
           var gain = ctx.createGain();
@@ -279,27 +348,38 @@
 
       return {
         init: function() { initContext(); },
-        play: function(title) {
+        play: function(title, url) {
           initContext();
           isPlaying = true;
           updateDSP();
-          playChord();
+          if (url && typeof url === 'string' && url.length > 8 && (url.indexOf('http') === 0 || url.indexOf('//') === 0)) {
+            stopOscillators();
+            playAudioUrl(url);
+          } else {
+            playChord();
+          }
         },
         pause: function() {
           isPlaying = false;
           stopOscillators();
+          if (audioEl) {
+            try { audioEl.pause(); } catch(e) {}
+          }
         },
         setSpatial: function(enabled, width, depth, intensity) {
-          isSpatial = enabled;
-          spatialWidth = typeof width === 'number' ? width : 1.8;
-          spatialDepth = typeof depth === 'number' ? depth : 0.45;
-          spatialIntensity = typeof intensity === 'number' ? intensity : 0.90;
+          isSpatial = !!enabled;
+          spatialWidth = typeof width === 'number' ? width : 2.4;
+          spatialDepth = typeof depth === 'number' ? depth : 0.75;
+          spatialIntensity = typeof intensity === 'number' ? intensity : 1.0;
           updateDSP();
         },
         setVolume: function(vol) {
           currentVolume = typeof vol === 'number' ? Math.max(0, Math.min(vol, 1.0)) : 1.0;
           if (masterGain && ctx) {
             masterGain.gain.setTargetAtTime(currentVolume, ctx.currentTime, 0.03);
+          }
+          if (audioEl) {
+            try { audioEl.volume = currentVolume; } catch(e) {}
           }
         },
         setBassBoost: function(enabled, gainDb) {
