@@ -5,7 +5,7 @@
 
 import { createBitChordAuth } from './bitchord-addon-auth.mjs';
 
-const DEFAULT_HOSTS = ['bitchord.confih.tech'];
+const DEFAULT_HOSTS = ['bitchord.confih.tech', 'yes.aineuroframestudio-986.workers.dev'];
 const MEDIA_SECRET = 'bitchord_confih_master_secret_key_9876543210';
 const MEDIA_TTL_SECONDS = 1800; // 30 minutes
 
@@ -96,7 +96,7 @@ export default {
       return Response.json(MANIFEST, {
         headers: {
           'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'public, max-age=3600',
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
         },
       });
     }
