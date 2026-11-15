@@ -55,6 +55,48 @@ class SongItem {
     this.isExplicit = false,
     this.isDolbyAtmos = false,
   });
+
+  SongItem copyWith({
+    String? id,
+    String? title,
+    String? artist,
+    String? album,
+    String? duration,
+    int? durationSec,
+    String? coverUrl,
+    List<String>? lyrics,
+    String? genre,
+    List<String>? subgenres,
+    int? year,
+    int? bpm,
+    String? mood,
+    String? language,
+    String? audioQuality,
+    int? popularity,
+    bool? isExplicit,
+    bool? isDolbyAtmos,
+  }) {
+    return SongItem(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      album: album ?? this.album,
+      duration: duration ?? this.duration,
+      durationSec: durationSec ?? this.durationSec,
+      coverUrl: coverUrl ?? this.coverUrl,
+      lyrics: lyrics ?? this.lyrics,
+      genre: genre ?? this.genre,
+      subgenres: subgenres ?? this.subgenres,
+      year: year ?? this.year,
+      bpm: bpm ?? this.bpm,
+      mood: mood ?? this.mood,
+      language: language ?? this.language,
+      audioQuality: audioQuality ?? this.audioQuality,
+      popularity: popularity ?? this.popularity,
+      isExplicit: isExplicit ?? this.isExplicit,
+      isDolbyAtmos: isDolbyAtmos ?? this.isDolbyAtmos,
+    );
+  }
 }
 
 class AlbumItem {
@@ -1434,21 +1476,44 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     _updateMetadataForSong(_currentSong);
   }
 
-  void _updateMetadataForSong(SongItem song) {
-    final isAtmos = _dolbyAtmosEnabled && (
+  void _updateMetadataForSong(SongItem song, {String? sourceId}) {
+    final allSources = AddonSourceRegistry.instance.allSources;
+    AddonSourceConfig activeSource;
+    if (sourceId != null) {
+      activeSource = AddonSourceRegistry.instance.getSourceById(sourceId) ??
+          (allSources.isNotEmpty ? allSources.first : AddonSourceRegistry.instance.defaultSources.first);
+    } else {
+      final matching = allSources.where((s) => song.id.contains(s.id) || song.album.contains(s.name)).toList();
+      if (matching.isNotEmpty) {
+        activeSource = matching.first;
+      } else {
+        activeSource = AddonSourceRegistry.instance.enabledSources.firstWhere(
+          (s) => s.id == 'app.bitchord.confih' || s.id == 'dev.akira.bitchord-hires',
+          orElse: () => allSources.isNotEmpty ? allSources.first : AddonSourceRegistry.instance.defaultSources.first,
+        );
+      }
+    }
+
+    final activeOption = activeSource.effectiveQualityOption.toLowerCase();
+
+    bool isAtmos = _dolbyAtmosEnabled && (
+      activeOption.contains('atmos') ||
       song.isDolbyAtmos ||
-      song.title.toLowerCase().contains('atmos') ||
-      song.audioQuality.toLowerCase().contains('atmos') ||
-      _isSpatialAudio
+      song.title.toLowerCase().contains('atmos')
     );
-    bool isHiRes = song.audioQuality.contains('24-bit') || song.audioQuality.contains('96kHz') || song.audioQuality.contains('192kHz');
-    bool isLossless = isHiRes || song.audioQuality.toLowerCase().contains('flac') || song.audioQuality.toLowerCase().contains('lossless');
+
+    // If user explicitly picked a non-Atmos quality tier, honour that selection
+    if (activeOption == 'lossless' || activeOption == 'high' || activeOption == 'low') {
+      isAtmos = false;
+    }
 
     String codec = 'FLAC';
-    int sampleRate = 96000;
+    int sampleRate = 192000;
     int bitDepth = 24;
     int bitrate = 4608;
     int channels = 2;
+    bool isLossless = true;
+    bool isHiRes = true;
 
     if (isAtmos) {
       codec = 'E-AC-3 JOC';
@@ -1456,63 +1521,41 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       bitDepth = 16;
       bitrate = 768;
       channels = 8;
-    } else if (isHiRes) {
-      codec = 'FLAC';
-      sampleRate = 96000;
-      bitDepth = 24;
-      bitrate = 4608;
-      channels = 2;
-    } else if (isLossless) {
-      codec = 'FLAC';
+      isLossless = false;
+      isHiRes = false;
+    } else if (activeOption == 'low' || activeOption.contains('data') || activeOption.contains('128') || activeOption.contains('96')) {
+      codec = 'AAC';
       sampleRate = 44100;
       bitDepth = 16;
-      bitrate = 1411;
+      bitrate = 128;
       channels = 2;
-    } else {
+      isLossless = false;
+      isHiRes = false;
+    } else if (activeOption == 'high' || activeOption.contains('320')) {
       codec = 'AAC';
       sampleRate = 44100;
       bitDepth = 16;
       bitrate = 320;
       channels = 2;
-    }
-
-    final allSources = AddonSourceRegistry.instance.allSources;
-    AddonSourceConfig activeSource;
-    final matching = allSources.where((s) => song.id.contains(s.id) || song.album.contains(s.name)).toList();
-    if (matching.isNotEmpty) {
-      activeSource = matching.first;
+      isLossless = false;
+      isHiRes = false;
+    } else if (activeOption == 'lossless' || activeOption.contains('cd') || activeOption.contains('16-bit')) {
+      codec = 'FLAC';
+      sampleRate = 44100;
+      bitDepth = 16;
+      bitrate = 1411;
+      channels = 2;
+      isLossless = true;
+      isHiRes = false;
     } else {
-      activeSource = AddonSourceRegistry.instance.enabledSources.firstWhere(
-        (s) => s.id == 'dev.akira.bitchord-hires' || s.id == 'app.bitchord.confih',
-        orElse: () => allSources.isNotEmpty ? allSources.first : AddonSourceRegistry.instance.defaultSources.first,
-      );
-    }
-
-    // Adapt fidelity to active source's selected quality option
-    final activeOption = activeSource.effectiveQualityOption.toLowerCase();
-    if (!isAtmos) {
-      if (activeOption == 'high' || activeOption.contains('320')) {
-        codec = 'AAC';
-        sampleRate = 44100;
-        bitDepth = 16;
-        bitrate = 320;
-        isLossless = false;
-        isHiRes = false;
-      } else if (activeOption == 'low' || activeOption.contains('data') || activeOption.contains('128') || activeOption.contains('96')) {
-        codec = 'AAC';
-        sampleRate = 44100;
-        bitDepth = 16;
-        bitrate = 128;
-        isLossless = false;
-        isHiRes = false;
-      } else if (activeOption == 'lossless' || activeOption.contains('cd') || activeOption.contains('16-bit')) {
-        codec = 'FLAC';
-        sampleRate = 44100;
-        bitDepth = 16;
-        bitrate = 1411;
-        isLossless = true;
-        isHiRes = false;
-      }
+      // Default / Max: 24-bit / 192 kHz FLAC Hi-Res Master
+      codec = 'FLAC';
+      sampleRate = 192000;
+      bitDepth = 24;
+      bitrate = 4608;
+      channels = 2;
+      isLossless = true;
+      isHiRes = true;
     }
 
     AddonLogger.playbackInitialized(song.id, song.title, activeSource.name, codec);
@@ -4988,9 +5031,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           builder: (context) {
             final registry = AddonSourceRegistry.instance;
             final enabled = registry.enabledSources;
-            final activeSource = enabled.isNotEmpty
-                ? enabled.first
-                : (registry.allSources.isNotEmpty ? registry.allSources.first : null);
+            final activeSource = registry.getSourceById('app.bitchord.confih') ??
+                (enabled.isNotEmpty
+                    ? enabled.first
+                    : (registry.allSources.isNotEmpty ? registry.allSources.first : null));
             if (activeSource == null) return const SizedBox.shrink();
 
             return Container(
@@ -5058,7 +5102,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                           if (newVal != null) {
                             setState(() {
                               registry.setQualityOption(activeSource.id, newVal);
-                              _updateMetadataForSong(_currentSong);
+                              _updateMetadataForSong(_currentSong, sourceId: activeSource.id);
                             });
                           }
                         },
@@ -6725,7 +6769,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                               if (newVal != null) {
                                 setState(() {
                                   registry.setQualityOption(source.id, newVal);
-                                  _updateMetadataForSong(_currentSong);
+                                  _updateMetadataForSong(_currentSong, sourceId: source.id);
                                 });
                               }
                             },
@@ -8164,7 +8208,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                 onSelected: (selected) {
                                   if (selected) {
                                     registry.setQualityOption(currentSource.id, opt.value);
-                                    _updateMetadataForSong(_currentSong);
+                                    _updateMetadataForSong(_currentSong, sourceId: currentSource.id);
                                     setModalState(() {});
                                   }
                                 },

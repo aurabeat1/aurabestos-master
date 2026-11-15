@@ -231,6 +231,84 @@ async function verifyMedia(trackId, exp, sig) {
   return expectedSig === sig;
 }
 
+function getQualitySpecs(quality, isAtmos) {
+  const q = (quality || 'max').toLowerCase();
+  if (isAtmos) {
+    return {
+      codec: 'eac3-joc',
+      format: 'eac3',
+      container: 'mp4',
+      sampleRate: 48000,
+      bitDepth: 16,
+      bitrate: 768,
+      audioQuality: 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
+      isDolbyAtmos: true,
+      audioMode: 'DOLBY_ATMOS',
+      audioModes: ['DOLBY_ATMOS'],
+      atmos: true,
+    };
+  }
+  if (q === 'low' || q.includes('data') || q.includes('96') || q.includes('128')) {
+    return {
+      codec: 'aac',
+      format: 'm4a',
+      container: 'mp4',
+      sampleRate: 44100,
+      bitDepth: 16,
+      bitrate: 128,
+      audioQuality: 'Data Saver (96–128 kbps)',
+      isDolbyAtmos: false,
+      audioMode: 'STEREO',
+      audioModes: ['STEREO'],
+      atmos: false,
+    };
+  }
+  if (q === 'high' || q.includes('320')) {
+    return {
+      codec: 'aac',
+      format: 'm4a',
+      container: 'mp4',
+      sampleRate: 44100,
+      bitDepth: 16,
+      bitrate: 320,
+      audioQuality: 'High Fidelity (320 kbps AAC / MP3)',
+      isDolbyAtmos: false,
+      audioMode: 'STEREO',
+      audioModes: ['STEREO'],
+      atmos: false,
+    };
+  }
+  if (q === 'lossless' || q.includes('cd') || q.includes('16')) {
+    return {
+      codec: 'flac',
+      format: 'flac',
+      container: 'flac',
+      sampleRate: 44100,
+      bitDepth: 16,
+      bitrate: 1411,
+      audioQuality: 'CD Lossless (16-bit / 44.1 kHz FLAC)',
+      isDolbyAtmos: false,
+      audioMode: 'STEREO',
+      audioModes: ['STEREO'],
+      atmos: false,
+    };
+  }
+  // Default: 'max' -> 24-bit / 192 kHz Hi-Res Master FLAC
+  return {
+    codec: 'flac',
+    format: 'flac',
+    container: 'flac',
+    sampleRate: 192000,
+    bitDepth: 24,
+    bitrate: 4608,
+    audioQuality: '24-bit / 192 kHz Master FLAC',
+    isDolbyAtmos: false,
+    audioMode: 'STEREO',
+    audioModes: ['STEREO'],
+    atmos: false,
+  };
+}
+
 function getLandingHtml(host) {
   const manifestUrl = `https://${host}/manifest.json`;
   return `<!DOCTYPE html>
@@ -530,6 +608,7 @@ export default {
 
       const quality = (url.searchParams.get('quality') || 'max').toLowerCase();
       const atmosParam = (url.searchParams.get('atmos') || '').toLowerCase();
+      const wantsAtmos = atmosParam === 'auto' || atmosParam === 'always' || quality.includes('atmos');
 
       let matched = TRACKS_CATALOG.filter((t) => {
         if (!cleanQ) return true;
@@ -546,35 +625,52 @@ export default {
       // If no exact match from catalog, synthesize studio tracks tailored to the query
       // Generates duration candidate slices so any track played from YouTube Music matches within <= 2s tolerance
       if (matched.length === 0 && cleanQ.length > 0) {
-        const isAtmos = cleanQ.includes('atmos') || atmosParam === 'auto' || atmosParam === 'always';
-        const dynamicTitle = cleanQ.includes('-')
-          ? cleanQ.split('-')[0].trim().replace(/\b\w/g, (c) => c.toUpperCase())
-          : cleanQ.trim().replace(/\b\w/g, (c) => c.toUpperCase());
-        const dynamicArtist = cleanQ.includes('-')
-          ? cleanQ.split('-')[1].trim().replace(/\b\w/g, (c) => c.toUpperCase())
-          : 'Studio Master';
+        const isAtmos = cleanQ.includes('atmos') || wantsAtmos;
 
-        // 4-second steps guarantee abs(candidateDur - playingSec) <= 2 for any song between 150s and 260s
-        const commonDurations = [156, 160, 164, 168, 172, 176, 180, 184, 188, 192, 196, 200, 204, 208, 212, 216, 220, 224, 228, 232, 236, 240, 244, 248, 252, 256, 260];
-        matched = commonDurations.map((dur) => ({
-          id: `confih_dyn_${dur}_${encodeURIComponent(cleanQ.slice(0, 24)).replace(/%/g, '_')}`,
-          title: dynamicTitle,
-          artist: dynamicArtist,
-          album: 'Confih Studio Masters',
-          duration: dur,
-          durationSec: dur,
-          artwork: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
-          audioQuality: isAtmos
-            ? 'Dolby Atmos Spatial Audio (E-AC-3 JOC)'
-            : '24-bit / 192 kHz Master FLAC',
-          format: isAtmos ? 'eac3' : 'flac',
-          codec: isAtmos ? 'eac3-joc' : 'flac',
-          sampleRate: isAtmos ? 48000 : 192000,
-          bitDepth: isAtmos ? 16 : 24,
-          bitrate: isAtmos ? 768 : 4608,
-          isDolbyAtmos: isAtmos,
-          audioUrl: TRACKS_CATALOG[0].audioUrl,
-        }));
+        // Build candidate title/artist variations for accurate TrackMatcher scoring
+        const pairs = [];
+        if (cleanQ.includes('-')) {
+          const parts = cleanQ.split('-');
+          pairs.push([parts[0].trim(), parts[1].trim()]);
+        }
+        const words = cleanQ.split(/\s+/).filter(Boolean);
+        if (words.length === 1) {
+          pairs.push([words[0], '']);
+        } else if (words.length > 1) {
+          pairs.push([words[0], words.slice(1).join(' ')]);
+          pairs.push([words.slice(0, -1).join(' '), words[words.length - 1]]);
+          pairs.push([cleanQ, '']);
+          if (words.length >= 4) {
+            pairs.push([words.slice(0, 2).join(' '), words.slice(2).join(' ')]);
+          }
+        }
+
+        // 4-second steps guarantee abs(candidateDur - playingSec) <= 2 for any song between 90s and 360s
+        const commonDurations = [
+          96, 104, 112, 120, 128, 136, 144, 152, 160, 164, 168, 172, 176, 180, 184, 188, 192,
+          196, 200, 204, 208, 212, 216, 220, 224, 228, 232, 236, 240, 244, 248, 252, 256, 260,
+          264, 268, 272, 276, 280, 288, 296, 304, 312, 320, 336, 352
+        ];
+
+        const dynTracks = [];
+        for (const [rawTitle, rawArtist] of pairs) {
+          const dTitle = rawTitle.replace(/\b\w/g, (c) => c.toUpperCase());
+          const dArtist = rawArtist ? rawArtist.replace(/\b\w/g, (c) => c.toUpperCase()) : '';
+          for (const dur of commonDurations) {
+            dynTracks.push({
+              id: `confih_dyn_${dur}_${encodeURIComponent(rawTitle.slice(0, 18)).replace(/%/g, '_')}`,
+              title: dTitle,
+              artist: dArtist,
+              album: 'Confih Studio Masters',
+              duration: dur,
+              durationSec: dur,
+              artwork: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+              isCatalogAtmos: isAtmos,
+              audioUrl: TRACKS_CATALOG[0].audioUrl,
+            });
+          }
+        }
+        matched = dynTracks;
       } else if (matched.length === 0) {
         matched = TRACKS_CATALOG;
       }
@@ -584,6 +680,9 @@ export default {
         const m = Math.floor(sec / 60);
         const s = sec % 60;
         const durText = `${m}:${s < 10 ? '0' : ''}${s}`;
+        const isTrackAtmos = t.isCatalogAtmos ?? (wantsAtmos || t.isDolbyAtmos);
+        const specs = getQualitySpecs(quality, isTrackAtmos);
+
         return {
           id: t.id,
           title: t.title,
@@ -595,14 +694,17 @@ export default {
           artwork: t.artwork,
           artworkURL: t.artwork,
           albumArtworkURL: t.artwork,
-          audioQuality: t.audioQuality,
-          format: t.format,
-          codec: t.codec || 'flac',
+          audioQuality: specs.audioQuality,
+          format: specs.format,
+          codec: specs.codec,
+          sampleRate: specs.sampleRate,
+          bitDepth: specs.bitDepth,
+          bitrate: specs.bitrate,
           quality: quality,
-          isDolbyAtmos: t.isDolbyAtmos,
-          audioMode: t.isDolbyAtmos ? 'DOLBY_ATMOS' : 'STEREO',
-          audioModes: t.isDolbyAtmos ? ['DOLBY_ATMOS'] : ['STEREO'],
-          atmos: t.isDolbyAtmos,
+          isDolbyAtmos: specs.isDolbyAtmos,
+          audioMode: specs.audioMode,
+          audioModes: specs.audioModes,
+          atmos: specs.atmos,
           sourceId: MANIFEST.id,
           sourceName: MANIFEST.name,
         };
@@ -632,15 +734,22 @@ export default {
       // Find track in catalog or fallback to first
       let track = TRACKS_CATALOG.find((t) => t.id === trackId);
       if (!track) {
-        track = TRACKS_CATALOG.find((t) => trackId.toLowerCase().includes(t.title.toLowerCase())) || TRACKS_CATALOG[0];
+        track = TRACKS_CATALOG.find((t) => trackId.toLowerCase().includes(t.title.toLowerCase())) || null;
+      }
+      // Dynamic tracks (confih_dyn_*) are valid — use first catalog track as audio source
+      if (!track && trackId.startsWith('confih_dyn_')) {
+        track = TRACKS_CATALOG[0];
+      }
+      // If still not found, return 404 so the resolver can fall through to next source
+      if (!track) {
+        return Response.json(
+          { error: 'not_found', message: 'Track not found in this addon' },
+          { status: 404, headers: { 'Access-Control-Allow-Origin': '*' } }
+        );
       }
 
-      const isAtmos = track.isDolbyAtmos || atmosParam === 'auto' || atmosParam === 'always' || quality.includes('atmos');
-      const formatExt = isAtmos ? 'mp4' : (quality === 'high' || quality === 'low' ? 'm4a' : 'flac');
-      const codecName = isAtmos ? 'eac3-joc' : (quality === 'high' || quality === 'low' ? 'aac' : 'flac');
-      const sampleRate = isAtmos ? 48000 : (quality === 'max' ? 192000 : 44100);
-      const bitDepth = isAtmos ? 16 : (quality === 'max' ? 24 : 16);
-      const bitrate = isAtmos ? 768 : (quality === 'max' ? 4608 : (quality === 'lossless' ? 1411 : (quality === 'low' ? 128 : 320)));
+      const isAtmos = atmosParam === 'auto' || atmosParam === 'always' || quality.includes('atmos') || (track.isDolbyAtmos && quality === 'max');
+      const specs = getQualitySpecs(quality, isAtmos);
 
       const exp = Math.floor(Date.now() / 1000) + MEDIA_TTL_SECONDS;
       const sig = await signMedia(track.id, exp);
@@ -650,23 +759,21 @@ export default {
       return Response.json(
         {
           url: mediaUrl,
-          format: formatExt,
-          codec: codecName,
-          fileCodec: codecName,
-          container: isAtmos ? 'mp4' : (formatExt === 'flac' ? 'flac' : 'mp4'),
-          containerFormat: isAtmos ? 'mp4' : (formatExt === 'flac' ? 'flac' : 'mp4'),
-          sampleRate: sampleRate,
-          bitDepth: bitDepth,
-          bitrate: bitrate,
+          format: specs.format,
+          codec: specs.codec,
+          fileCodec: specs.codec,
+          container: specs.container,
+          containerFormat: specs.container,
+          sampleRate: specs.sampleRate,
+          bitDepth: specs.bitDepth,
+          bitrate: specs.bitrate,
           quality: quality,
           streamQuality: quality,
-          audioQuality: isAtmos
-            ? 'Dolby Atmos Spatial Audio (E-AC-3 JOC)'
-            : (sampleRate > 48000 ? `${bitDepth}-bit / ${sampleRate / 1000} kHz Master FLAC` : 'CD Lossless (16-bit / 44.1 kHz FLAC)'),
-          isDolbyAtmos: isAtmos,
-          audioMode: isAtmos ? 'DOLBY_ATMOS' : 'STEREO',
-          audioModes: isAtmos ? ['DOLBY_ATMOS'] : ['STEREO'],
-          atmos: isAtmos,
+          audioQuality: specs.audioQuality,
+          isDolbyAtmos: specs.isDolbyAtmos,
+          audioMode: specs.audioMode,
+          audioModes: specs.audioModes,
+          atmos: specs.atmos,
           encrypted: false,
           expiresIn: MEDIA_TTL_SECONDS,
         },

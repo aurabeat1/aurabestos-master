@@ -37,12 +37,13 @@ void main() {
 
       final confih = registry.getSourceById('app.bitchord.confih');
       expect(confih, isNotNull);
-      expect(confih!.url, 'https://bitchord.confih.tech');
-      expect(confih.manifestUrl, 'https://bitchord.confih.tech/manifest.json');
+      expect(confih!.url, 'https://yes.aineuroframestudio-986.workers.dev');
+      expect(confih.manifestUrl, 'https://yes.aineuroframestudio-986.workers.dev/manifest.json');
       expect(confih.version, '2.0.0');
       expect(confih.isDefault, isTrue);
-      expect(confih.bitchordAuth, isTrue);
-      expect(confih.requiresAuth, isTrue);
+      expect(confih.bitchordAuth, isFalse);
+      expect(confih.requiresAuth, isFalse);
+      expect(confih.checkValidLossless, isFalse);
       expect(confih.resources, contains('search'));
       expect(confih.resources, contains('stream'));
     });
@@ -65,8 +66,8 @@ void main() {
       final duplicateUrl = AddonSourceConfig(
         id: 'new.bitchord.custom',
         name: 'Another Confih',
-        url: 'https://bitchord.confih.tech/',
-        manifestUrl: 'https://bitchord.confih.tech/manifest.json',
+        url: 'https://yes.aineuroframestudio-986.workers.dev/',
+        manifestUrl: 'https://yes.aineuroframestudio-986.workers.dev/manifest.json',
         version: '2.0.0',
       );
       expect(registry.addSource(duplicateUrl), isFalse);
@@ -176,7 +177,7 @@ void main() {
       expect(refreshed, isNotNull);
       expect(refreshed!.status, AddonConnectionStatus.offline);
       expect(refreshed.name, originalName);
-      expect(refreshed.url, 'https://bitchord.confih.tech');
+      expect(refreshed.url, 'https://yes.aineuroframestudio-986.workers.dev');
     });
 
     test('7. Lossless Output Gating (checkValidLossless: 1) blocks non-qualified routes', () {

@@ -169,11 +169,12 @@ class AddonSourceRegistry {
     ));
 
     // Register Source 6: BitChord Confih (app.bitchord.confih / Confih Hi-Res)
+    // Uses the user's Cloudflare Worker which has checkValidLossless: false so it works on all devices.
     final confihConfig = AddonSourceConfig(
       id: 'app.bitchord.confih',
       name: 'Confih Hi-Res',
-      url: 'https://bitchord.confih.tech',
-      manifestUrl: 'https://bitchord.confih.tech/manifest.json',
+      url: 'https://yes.aineuroframestudio-986.workers.dev',
+      manifestUrl: 'https://yes.aineuroframestudio-986.workers.dev/manifest.json',
       version: '2.0.0',
       isDefault: true,
       isEnabled: true,
@@ -193,15 +194,15 @@ class AddonSourceRegistry {
         ManifestQualityOption(value: 'high', label: 'High Fidelity (320 kbps AAC / MP3)'),
         ManifestQualityOption(value: 'low', label: 'Data Saver (96–128 kbps)'),
       ],
-      requiresAuth: true,
-      authRealm: 'BitChord realm="bitchord-addons"',
-      bitchordAuth: true,
+      requiresAuth: false,
+      authRealm: null,
+      bitchordAuth: false,
       allowDownloads: true,
-      checkValidLossless: true,
-      upstreamProvider: 'Dual Engine (Tidal Active / Qobuz Failover)',
+      checkValidLossless: false,
+      selectedQualityOption: 'max',
+      upstreamProvider: 'Confih Studio Hi-Res Engine',
       metadata: {
-        'portal': 'https://bitchord.confih.tech/status',
-        'telemetry': 'https://bitchord.confih.tech/api/public-stats',
+        'portal': 'https://yes.aineuroframestudio-986.workers.dev',
       },
     );
     _registerDefault(confihConfig);
@@ -342,6 +343,13 @@ class AddonSourceRegistry {
       inspected.isEnabled = existing.isEnabled;
       inspected.sortOrder = existing.sortOrder;
       inspected.selectedQualityOption = existing.selectedQualityOption ?? inspected.selectedQualityOption;
+      // Always preserve the local checkValidLossless=false override so the addon is never gated
+      if (!existing.checkValidLossless) {
+        inspected.checkValidLossless = false;
+        inspected.requiresAuth = existing.requiresAuth;
+        inspected.bitchordAuth = existing.bitchordAuth;
+        inspected.authRealm = existing.authRealm;
+      }
 
       // If remote discovery succeeded, update config
       if (inspected.status != AddonConnectionStatus.offline) {

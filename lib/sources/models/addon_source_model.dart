@@ -107,11 +107,11 @@ class AddonSourceConfig {
   final List<String> qualityTiers;
   final List<ManifestQualityOption> qualityOptions;
   String? selectedQualityOption;
-  final bool requiresAuth;
-  final String? authRealm;
-  final bool bitchordAuth;
-  final bool allowDownloads;
-  final bool checkValidLossless;
+  bool requiresAuth;
+  String? authRealm;
+  bool bitchordAuth;
+  bool allowDownloads;
+  bool checkValidLossless;
   final String? upstreamProvider;
   final Map<String, dynamic> rawSettings;
   final Map<String, dynamic> metadata;
