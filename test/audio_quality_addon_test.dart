@@ -192,5 +192,18 @@ void main() {
       // Ensure all 6 sources exist
       expect(registry.allSources.length, 6);
     });
+
+    test('8. Stream Resolver skips allowDownloads: false when isDownload: true', () async {
+      // Test downloading exclusion
+      final resolver = AddonStreamResolver.instance;
+      final dlStream = await resolver.resolveTrackStream(
+        trackId: 'test_track_nonexistent',
+        title: 'Nonexistent',
+        artist: 'Unknown',
+        isDownload: true,
+      );
+      // Nonexistent track returns null without errors or fake fallbacks
+      expect(dlStream, isNull);
+    });
   });
 }

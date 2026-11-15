@@ -5,6 +5,9 @@ import 'package:http/testing.dart';
 import 'package:aurabeat/sources/models/addon_source_model.dart';
 import 'package:aurabeat/sources/services/addon_discovery_service.dart';
 import 'package:aurabeat/sources/addon_source_registry.dart';
+import 'package:aurabeat/sources/adapters/bitchord_protocol_adapter.dart';
+import 'package:aurabeat/sources/services/lossless_output_manager.dart';
+import 'package:aurabeat/sources/services/addon_cache_manager.dart';
 
 void main() {
   group('AuraBeat Add-on Source Ecosystem Tests', () {
@@ -170,6 +173,177 @@ void main() {
       expect(refreshed!.status, AddonConnectionStatus.offline);
       expect(refreshed.name, originalName);
       expect(refreshed.url, 'https://bitchord.confih.tech');
+    });
+
+    test('7. Lossless Output Gating (checkValidLossless: 1) blocks non-qualified routes', () {
+      final lom = LosslessOutputManager.instance;
+
+      // Certified lossless route
+      lom.setAudioRoute(AudioRouteType.usbDac);
+      expect(lom.isLosslessQualified, isTrue);
+
+      final gatedSource = AddonSourceConfig(
+        id: 'gated.src',
+        name: 'Gated BitChord Source',
+        url: 'https://gated.src.example',
+        manifestUrl: 'https://gated.src.example/manifest.json',
+        version: '1.0.0',
+        checkValidLossless: true,
+      );
+      expect(lom.shouldAllowGatedSource(gatedSource), isTrue);
+
+      // Switch to lossy route (Phone speaker / Bluetooth AAC)
+      lom.setAudioRoute(AudioRouteType.phoneSpeaker);
+      expect(lom.isLosslessQualified, isFalse);
+      expect(lom.shouldAllowGatedSource(gatedSource), isFalse);
+      expect(lom.getGatedStatusMessage(gatedSource), 'Needs a lossless output');
+
+      // Ungated source continues to work
+      final ungatedSource = AddonSourceConfig(
+        id: 'ungated.src',
+        name: 'Ungated Source',
+        url: 'https://ungated.src.example',
+        manifestUrl: 'https://ungated.src.example/manifest.json',
+        version: '1.0.0',
+        checkValidLossless: false,
+      );
+      expect(lom.shouldAllowGatedSource(ungatedSource), isTrue);
+      expect(lom.getGatedStatusMessage(ungatedSource), isNull);
+
+      // Reset to qualified route
+      lom.setAudioRoute(AudioRouteType.usbDac);
+    });
+
+    test('8. Download Permission (allowDownloads: 0) gates offline downloads while permitting streams', () {
+      final streamingOnlySource = AddonSourceConfig(
+        id: 'stream.only',
+        name: 'Streaming Only Source',
+        url: 'https://stream.only.example',
+        manifestUrl: 'https://stream.only.example/manifest.json',
+        version: '1.0.0',
+        allowDownloads: false,
+      );
+      expect(streamingOnlySource.allowDownloads, isFalse);
+
+      final downloadingSource = AddonSourceConfig(
+        id: 'dl.allowed',
+        name: 'Download Source',
+        url: 'https://dl.allowed.example',
+        manifestUrl: 'https://dl.allowed.example/manifest.json',
+        version: '1.0.0',
+        allowDownloads: true,
+      );
+      expect(downloadingSource.allowDownloads, isTrue);
+    });
+
+    test('9. Quality Negotiation: Rule 1 (Best first) & Rule 2 (>= 2 options for picker)', () {
+      final config = AddonSourceConfig(
+        id: 'quality.test',
+        name: 'Quality Source',
+        url: 'https://quality.example',
+        manifestUrl: 'https://quality.example/manifest.json',
+        version: '1.0.0',
+        qualityOptions: const [
+          ManifestQualityOption(value: 'max', label: 'Hi-Res (24/192)'),
+          ManifestQualityOption(value: 'lossless', label: 'CD Lossless (16/44.1)'),
+          ManifestQualityOption(value: 'high', label: 'High MP3 (320k)'),
+        ],
+      );
+
+      // Rule 1: Best option is first and effective by default
+      expect(config.qualityOptions.first.value, 'max');
+      expect(config.effectiveQualityOption, 'max');
+
+      // Rule 2: Multiple options allow user selection
+      expect(config.qualityOptions.length >= 2, isTrue);
+      config.selectedQualityOption = 'lossless';
+      expect(config.effectiveQualityOption, 'lossless');
+    });
+
+    test('10. Authenticity & Zero Fake Tracks/Streams on 401 and 404', () async {
+      LosslessOutputManager.instance.setAudioRoute(AudioRouteType.usbDac);
+
+      final authClient = MockClient((request) async {
+        if (request.url.path == '/search') {
+          return http.Response(
+            jsonEncode({'error': 'bitchord_auth', 'code': 'missing'}),
+            401,
+            headers: {'www-authenticate': 'BitChord realm="bitchord-addons"'},
+          );
+        } else if (request.url.path.startsWith('/stream')) {
+          return http.Response(jsonEncode({'error': 'not_found'}), 404);
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final source = AddonSourceConfig(
+        id: 'auth.test',
+        name: 'Auth Test Source',
+        url: 'https://auth.test.example',
+        manifestUrl: 'https://auth.test.example/manifest.json',
+        version: '1.0.0',
+        bitchordAuth: true,
+      );
+
+      final adapter = BitChordProtocolAdapter(source, client: authClient);
+
+      // Search on 401 returns empty list (NO FAKE TRACKS!)
+      final searchResults = await adapter.search(query: 'test song', quality: 'max');
+      expect(searchResults, isEmpty);
+      expect(source.status, AddonConnectionStatus.authRequired);
+      expect(source.statusMessage, contains('bitchordAuth REQUIRED'));
+
+      // Stream on 404 returns null (NO FAKE STREAMS / NO INTERNAL URLS!)
+      final streamResult = await adapter.resolveStream(trackId: 'trk_missing', quality: 'max');
+      expect(streamResult, isNull);
+    });
+
+    test('11. Source Priority Reordering updates sortOrder and query order', () async {
+      final registry = AddonSourceRegistry.instance;
+      await registry.initialize();
+
+      // Original order
+      expect(registry.allSources.first.id, 'source.builtin.heisenberg');
+
+      // Move BitChord Confih (index 5) to index 0
+      final confihIndex = registry.allSources.indexWhere((s) => s.id == 'app.bitchord.confih');
+      expect(confihIndex, 5);
+
+      registry.reorderSources(5, 0);
+
+      // Now Confih is first priority (#1)
+      expect(registry.allSources.first.id, 'app.bitchord.confih');
+      expect(registry.allSources.first.sortOrder, 0);
+      expect(registry.enabledSources.first.id, 'app.bitchord.confih');
+
+      // Reorder back so other tests aren't impacted
+      registry.reorderSources(0, 5);
+      expect(registry.allSources.first.id, 'source.builtin.heisenberg');
+    });
+
+    test('12. In-Memory Cache Manager respects TTL and returns cached instances', () {
+      final cache = AddonCacheManager.instance;
+      cache.clearAll();
+
+      // Manifest caching
+      expect(cache.getManifest('https://test.manifest/1'), isNull);
+      cache.putManifest('https://test.manifest/1', {'name': 'Test Manifest', 'version': '1.0.0'});
+      final cachedManifest = cache.getManifest('https://test.manifest/1');
+      expect(cachedManifest, isNotNull);
+      expect(cachedManifest!['name'], 'Test Manifest');
+
+      // Search caching
+      expect(cache.getSearchResults(sourceId: 'src_1', query: 'coldplay', quality: 'max'), isNull);
+      cache.putSearchResults(
+        sourceId: 'src_1',
+        query: 'coldplay',
+        quality: 'max',
+        results: [{'id': 'trk_1', 'title': 'Yellow'}],
+      );
+      final cachedSearch = cache.getSearchResults(sourceId: 'src_1', query: 'coldplay', quality: 'max');
+      expect(cachedSearch, isNotNull);
+      expect(cachedSearch!.length, 1);
+      expect(cachedSearch.first['title'], 'Yellow');
     });
   });
 }

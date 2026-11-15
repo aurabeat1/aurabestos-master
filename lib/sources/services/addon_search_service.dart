@@ -3,10 +3,12 @@ import '../addon_source_registry.dart';
 import '../adapters/bitchord_protocol_adapter.dart';
 import '../models/audio_quality_models.dart';
 import 'addon_quality_manager.dart';
+import 'lossless_output_manager.dart';
 
 /// Centralized Multi-Source Search Aggregator
-/// Queries all enabled add-on sources in parallel, normalizes track rows,
-/// deduplicates tracks, and preserves verified source attribution.
+/// Queries all enabled add-on sources in prioritized order,
+/// filters out gated sources when output does not qualify,
+/// normalizes track rows, deduplicates tracks, and preserves verified source attribution.
 class AddonSearchService {
   static final AddonSearchService instance = AddonSearchService._internal();
 
@@ -23,15 +25,25 @@ class AddonSearchService {
     if (enabledSources.isEmpty || query.trim().isEmpty) return [];
 
     final profile = qualityProfile ?? AddonQualityManager.instance.preferences.streamingQuality;
+    final outputManager = LosslessOutputManager.instance;
 
-    final searchFutures = enabledSources.map((source) async {
-      final quality = AddonQualityManager.instance.mapQuality(
-        requested: profile,
-        supportedOptions: source.qualityTiers,
-      );
+    // Filter out sources that are gated by checkValidLossless when audio route is not qualified
+    final qualifyingSources = enabledSources.where((source) {
+      return outputManager.shouldAllowGatedSource(source);
+    }).toList();
+
+    if (qualifyingSources.isEmpty) return [];
+
+    final searchFutures = qualifyingSources.map((source) async {
+      final quality = source.selectedQualityOption ??
+          AddonQualityManager.instance.mapQuality(
+            requested: profile,
+            supportedOptions: source.qualityTiers,
+          );
 
       final atmos = AddonQualityManager.instance.negotiateAtmos(
-        atmosSupported: source.resources.contains('atmos') || source.qualityTiers.any((q) => q.toLowerCase().contains('atmos')),
+        atmosSupported: source.resources.contains('atmos') ||
+            source.qualityTiers.any((q) => q.toLowerCase().contains('atmos')),
       );
 
       final adapter = BitChordProtocolAdapter(source);

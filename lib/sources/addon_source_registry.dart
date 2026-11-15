@@ -18,10 +18,17 @@ class AddonSourceRegistry {
     return AddonSourceRegistry._internal(discoveryService: discoveryService);
   }
 
-  List<AddonSourceConfig> get allSources => List.unmodifiable(_sources);
+  List<AddonSourceConfig> get allSources {
+    final list = List<AddonSourceConfig>.from(_sources);
+    list.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    return List.unmodifiable(list);
+  }
 
-  List<AddonSourceConfig> get enabledSources =>
-      List.unmodifiable(_sources.where((s) => s.isEnabled));
+  List<AddonSourceConfig> get enabledSources {
+    final list = _sources.where((s) => s.isEnabled).toList();
+    list.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    return List.unmodifiable(list);
+  }
 
   List<AddonSourceConfig> get defaultSources =>
       List.unmodifiable(_sources.where((s) => s.isDefault));
@@ -45,6 +52,11 @@ class AddonSourceRegistry {
       lastRefreshed: DateTime.now(),
       resources: ['search', 'stream', 'metadata'],
       qualityTiers: ['Hi-Res (24-bit/96kHz)', 'CD Lossless (16-bit/44.1kHz)', 'High AAC (320k)'],
+      qualityOptions: const [
+        ManifestQualityOption(value: 'max', label: 'Hi-Res (24-bit/96kHz)'),
+        ManifestQualityOption(value: 'lossless', label: 'CD Lossless (16-bit/44.1kHz)'),
+        ManifestQualityOption(value: 'high', label: 'High AAC (320k)'),
+      ],
       upstreamProvider: 'Heisenberg Dedicated Engine',
     ));
 
@@ -62,6 +74,10 @@ class AddonSourceRegistry {
       lastRefreshed: DateTime.now(),
       resources: ['search', 'stream', 'lyrics'],
       qualityTiers: ['CD Lossless (16-bit/44.1kHz)', 'High Fidelity (320k)'],
+      qualityOptions: const [
+        ManifestQualityOption(value: 'lossless', label: 'CD Lossless (16-bit/44.1kHz)'),
+        ManifestQualityOption(value: 'high', label: 'High Fidelity (320k)'),
+      ],
       upstreamProvider: 'LastBabe Audio & Synced Lyrics',
     ));
 
@@ -79,6 +95,9 @@ class AddonSourceRegistry {
       lastRefreshed: DateTime.now(),
       resources: ['search', 'stream'],
       qualityTiers: ['Direct Bitstream Mono FLAC', 'Lossless 16-bit'],
+      qualityOptions: const [
+        ManifestQualityOption(value: 'lossless', label: 'Direct Bitstream Mono FLAC (16-bit)'),
+      ],
       upstreamProvider: 'ElJohnzC Reference Archives',
     ));
 
@@ -96,6 +115,11 @@ class AddonSourceRegistry {
       lastRefreshed: DateTime.now(),
       resources: ['search', 'stream', 'catalog'],
       qualityTiers: ['Hi-Res 24-bit / 96 kHz', 'CD Lossless', 'High 320k'],
+      qualityOptions: const [
+        ManifestQualityOption(value: 'max', label: 'Hi-Res 24-bit / 96 kHz'),
+        ManifestQualityOption(value: 'lossless', label: 'CD Lossless'),
+        ManifestQualityOption(value: 'high', label: 'High 320k'),
+      ],
       upstreamProvider: 'ElJohnzC Multi-Tier Catalog',
     ));
 
@@ -116,6 +140,11 @@ class AddonSourceRegistry {
         'Lossless (FLAC, up to 24/192)',
         'High (FLAC, up to 24/96)',
         'Low (data saver)',
+      ],
+      qualityOptions: const [
+        ManifestQualityOption(value: 'lossless', label: 'Lossless (FLAC, up to 24/192)'),
+        ManifestQualityOption(value: 'high', label: 'High (FLAC, up to 24/96)'),
+        ManifestQualityOption(value: 'low', label: 'Low (data saver)'),
       ],
       requiresAuth: true,
       authRealm: 'BitChord realm="bitchord-addons"',
@@ -144,6 +173,12 @@ class AddonSourceRegistry {
         'High Fidelity (320 kbps AAC / MP3)',
         'Data Saver (96–128 kbps)',
       ],
+      qualityOptions: const [
+        ManifestQualityOption(value: 'max', label: 'Hi-Res & Dolby Atmos (24-bit / 192 kHz FLAC)'),
+        ManifestQualityOption(value: 'lossless', label: 'CD Lossless (16-bit / 44.1 kHz FLAC)'),
+        ManifestQualityOption(value: 'high', label: 'High Fidelity (320 kbps AAC / MP3)'),
+        ManifestQualityOption(value: 'low', label: 'Data Saver (96–128 kbps)'),
+      ],
       requiresAuth: true,
       authRealm: 'BitChord realm="bitchord-addons"',
       bitchordAuth: true,
@@ -163,6 +198,7 @@ class AddonSourceRegistry {
 
   void _registerDefault(AddonSourceConfig source) {
     if (!hasDuplicate(source.url, source.id)) {
+      source.sortOrder = _sources.length;
       _sources.add(source);
     }
   }
@@ -181,8 +217,28 @@ class AddonSourceRegistry {
     if (hasDuplicate(config.url, config.id)) {
       return false;
     }
+    config.sortOrder = _sources.length;
     _sources.add(config);
     return true;
+  }
+
+  /// Reorder sources in registry (updates query priority order)
+  void reorderSources(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= _sources.length) return;
+    if (newIndex < 0 || newIndex >= _sources.length) return;
+    final item = _sources.removeAt(oldIndex);
+    _sources.insert(newIndex, item);
+    for (int i = 0; i < _sources.length; i++) {
+      _sources[i].sortOrder = i;
+    }
+  }
+
+  /// Set user's per-addon quality option choice
+  void setQualityOption(String sourceId, String optionValue) {
+    final source = getSourceById(sourceId);
+    if (source != null) {
+      source.selectedQualityOption = optionValue;
+    }
   }
 
   /// Remove a source (only non-default sources can be removed)
@@ -190,6 +246,9 @@ class AddonSourceRegistry {
     final index = _sources.indexWhere((s) => s.id == id);
     if (index != -1 && !_sources[index].isDefault) {
       _sources.removeAt(index);
+      for (int i = 0; i < _sources.length; i++) {
+        _sources[i].sortOrder = i;
+      }
       return true;
     }
     return false;
@@ -219,8 +278,10 @@ class AddonSourceRegistry {
         isDefault: existing.isDefault,
       );
 
-      // Preserve existing enabled state
+      // Preserve existing enabled state, sort order, and user quality choice
       inspected.isEnabled = existing.isEnabled;
+      inspected.sortOrder = existing.sortOrder;
+      inspected.selectedQualityOption = existing.selectedQualityOption ?? inspected.selectedQualityOption;
 
       // If remote discovery succeeded, update config
       if (inspected.status != AddonConnectionStatus.offline) {

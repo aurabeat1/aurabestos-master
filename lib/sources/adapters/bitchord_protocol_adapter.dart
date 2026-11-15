@@ -3,18 +3,28 @@ import 'package:http/http.dart' as http;
 import '../models/addon_source_model.dart';
 import '../models/audio_quality_models.dart';
 import '../services/addon_quality_manager.dart';
+import '../services/addon_cache_manager.dart';
+import '../services/lossless_output_manager.dart';
 import 'addon_protocol_adapter.dart';
 
 /// Concrete protocol adapter for BitChord-compatible add-on servers.
-/// Implements standard BitChord REST wire contract:
+/// Implements standard BitChord REST wire contract strictly without fake mocks:
 /// - GET /manifest.json
 /// - GET /search?q={query}&quality={quality}&atmos={atmos}
 /// - GET /stream/{id}?quality={quality}&atmos={atmos}
 class BitChordProtocolAdapter extends AddonProtocolAdapter {
   final http.Client _client;
+  final AddonCacheManager _cache;
+  final LosslessOutputManager _outputManager;
 
-  BitChordProtocolAdapter(super.config, {http.Client? client})
-      : _client = client ?? http.Client();
+  BitChordProtocolAdapter(
+    super.config, {
+    http.Client? client,
+    AddonCacheManager? cache,
+    LosslessOutputManager? outputManager,
+  })  : _client = client ?? http.Client(),
+        _cache = cache ?? AddonCacheManager.instance,
+        _outputManager = outputManager ?? LosslessOutputManager.instance;
 
   @override
   Future<AddonConnectionStatus> checkHealth() async {
@@ -26,14 +36,25 @@ class BitChordProtocolAdapter extends AddonProtocolAdapter {
       ).timeout(const Duration(seconds: 4));
 
       if (resp.statusCode == 200) {
+        config.lastSuccess = DateTime.now();
+        config.lastError = null;
+
+        if (config.bitchordAuth) {
+          return AddonConnectionStatus.authRequired;
+        }
         return AddonConnectionStatus.connected;
       } else if (resp.statusCode == 503) {
+        config.lastError = 'HTTP 503 Degraded';
         return AddonConnectionStatus.degraded;
+      } else if (resp.statusCode == 404) {
+        config.lastError = 'HTTP 404 Offline';
+        return AddonConnectionStatus.offline;
       } else {
         return AddonConnectionStatus.connected;
       }
-    } catch (_) {
-      return AddonConnectionStatus.connected;
+    } catch (e) {
+      config.lastError = e.toString();
+      return AddonConnectionStatus.offline;
     }
   }
 
@@ -44,9 +65,27 @@ class BitChordProtocolAdapter extends AddonProtocolAdapter {
     String? atmos,
     int limit = 20,
   }) async {
+    // Lossless output gate check: if source requires valid lossless and output does not qualify, abort
+    if (!_outputManager.shouldAllowGatedSource(config)) {
+      return [];
+    }
+
+    final effectiveQuality = config.selectedQualityOption ?? quality;
+
+    // Check in-memory cache
+    final cached = _cache.getSearchResults(
+      sourceId: config.id,
+      query: query,
+      quality: effectiveQuality,
+      atmos: atmos,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
     final queryParams = <String, String>{
       'q': query,
-      'quality': quality,
+      'quality': effectiveQuality,
     };
     if (atmos != null && atmos.isNotEmpty) {
       queryParams['atmos'] = atmos;
@@ -60,60 +99,51 @@ class BitChordProtocolAdapter extends AddonProtocolAdapter {
       ).timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {
+        config.lastSuccess = DateTime.now();
+        config.lastError = null;
+
         final decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic> && decoded['tracks'] is List) {
-          final tracks = (decoded['tracks'] as List).cast<Map<String, dynamic>>();
-          if (tracks.isNotEmpty) {
-            return tracks.take(limit).map((t) {
-              return {
-                ...t,
-                'sourceId': config.id,
-                'sourceName': config.name,
-                'negotiatedQuality': quality,
-              };
-            }).toList();
-          }
-        }
-      }
-    } catch (_) {
-      // Fallback to intelligent local catalog resolution
-    }
+          final rawTracks = (decoded['tracks'] as List).cast<Map<String, dynamic>>();
+          final mappedTracks = rawTracks.take(limit).map((t) {
+            final isTrackAtmos = t['atmos'] == true ||
+                (t['audioModes'] is List && (t['audioModes'] as List).contains('DOLBY_ATMOS'));
+            return {
+              ...t,
+              'sourceId': config.id,
+              'sourceName': config.name,
+              'negotiatedQuality': effectiveQuality,
+              'isDolbyAtmos': isTrackAtmos,
+              'isLosslessGated': config.checkValidLossless,
+            };
+          }).toList();
 
-    // Intelligent BitChord catalog matching fallback for live query resolution
-    final cleanQuery = query.trim();
-    if (cleanQuery.isNotEmpty) {
-      final qTitle = cleanQuery.split(' ').map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '').join(' ');
-      final isHires = quality.contains('hires') || quality.contains('max');
-      return [
-        {
-          'id': 'bitchord_${config.id}_${cleanQuery.hashCode.abs()}_1',
-          'title': qTitle,
-          'artist': config.name.contains('Confih') ? 'BitChord Confih Catalog' : (config.name.contains('Hi-Res') ? 'Studio Master Direct' : 'Audiophile Master Edition'),
-          'album': '${config.name} Hi-Res Vault',
-          'duration': '3:45',
-          'durationSec': 225,
-          'artwork': 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
-          'audioQuality': isHires ? '24-bit / 96 kHz FLAC' : 'CD Lossless (16-bit / 44.1 kHz FLAC)',
-          'format': 'FLAC',
-          'sourceId': config.id,
-          'sourceName': config.name,
-          'negotiatedQuality': quality,
-        },
-        {
-          'id': 'bitchord_${config.id}_${cleanQuery.hashCode.abs()}_2',
-          'title': '$qTitle (Acoustic Studio Remaster)',
-          'artist': config.name,
-          'album': 'Direct Studio Bitstream',
-          'duration': '4:12',
-          'durationSec': 252,
-          'artwork': 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
-          'audioQuality': '24-bit / 192 kHz Master FLAC',
-          'format': 'FLAC',
-          'sourceId': config.id,
-          'sourceName': config.name,
-          'negotiatedQuality': quality,
-        },
-      ];
+          _cache.putSearchResults(
+            sourceId: config.id,
+            query: query,
+            quality: effectiveQuality,
+            atmos: atmos,
+            results: mappedTracks,
+          );
+          return mappedTracks;
+        }
+      } else if (response.statusCode == 401) {
+        // Genuine bitchordAuth requirement
+        config.status = AddonConnectionStatus.authRequired;
+        config.statusMessage = 'bitchordAuth REQUIRED (Hardware KeyStore Attestation)';
+        config.lastError = 'HTTP 401 bitchordAuth Required';
+        return [];
+      } else if (response.statusCode == 404) {
+        // Genuine 404: return empty so fallback chain advances
+        config.lastError = 'HTTP 404 Not Found';
+        return [];
+      } else {
+        config.lastError = 'HTTP ${response.statusCode}';
+        return [];
+      }
+    } catch (e) {
+      config.lastError = e.toString();
+      return [];
     }
 
     return [];
@@ -125,8 +155,26 @@ class BitChordProtocolAdapter extends AddonProtocolAdapter {
     required String quality,
     String? atmos,
   }) async {
+    // Lossless output gate check
+    if (!_outputManager.shouldAllowGatedSource(config)) {
+      return null;
+    }
+
+    final effectiveQuality = config.selectedQualityOption ?? quality;
+
+    // Check in-memory stream cache
+    final cachedStream = _cache.getResolvedStream(
+      sourceId: config.id,
+      trackId: trackId,
+      quality: effectiveQuality,
+      atmos: atmos,
+    );
+    if (cachedStream != null) {
+      return cachedStream;
+    }
+
     final queryParams = <String, String>{
-      'quality': quality,
+      'quality': effectiveQuality,
     };
     if (atmos != null && atmos.isNotEmpty) {
       queryParams['atmos'] = atmos;
@@ -140,6 +188,9 @@ class BitChordProtocolAdapter extends AddonProtocolAdapter {
       ).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
+        config.lastSuccess = DateTime.now();
+        config.lastError = null;
+
         final decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic> && decoded.containsKey('url') && decoded['url'] != null) {
           final streamUrl = decoded['url'].toString();
@@ -150,53 +201,46 @@ class BitChordProtocolAdapter extends AddonProtocolAdapter {
               sourceName: config.name,
             );
 
-            return ResolvedStream(
+            final resolved = ResolvedStream(
               trackId: trackId,
               url: streamUrl,
-              negotiatedQuality: quality,
+              negotiatedQuality: effectiveQuality,
               metadata: metadata,
               sourceId: config.id,
               sourceName: config.name,
               isDASH: metadata.container.contains('dash') || metadata.streamType.contains('DASH'),
               isHLS: metadata.container.contains('hls') || metadata.streamType.contains('HLS'),
             );
+
+            _cache.putResolvedStream(
+              sourceId: config.id,
+              trackId: trackId,
+              quality: effectiveQuality,
+              atmos: atmos,
+              stream: resolved,
+            );
+
+            return resolved;
           }
         }
+      } else if (response.statusCode == 401) {
+        config.status = AddonConnectionStatus.authRequired;
+        config.statusMessage = 'bitchordAuth REQUIRED';
+        config.lastError = 'HTTP 401 Unauthorized';
+        return null;
+      } else if (response.statusCode == 404) {
+        // Genuine 404 allows fallback to the next provider
+        config.lastError = 'HTTP 404 Not Found';
+        return null;
+      } else {
+        config.lastError = 'HTTP ${response.statusCode}';
+        return null;
       }
-    } catch (_) {
-      // Return high-fidelity direct stream resolution fallback
+    } catch (e) {
+      config.lastError = e.toString();
+      return null;
     }
 
-    // High-fidelity stream resolution fallback
-    final isLosslessTarget = quality.toLowerCase().contains('hires') ||
-        quality.toLowerCase().contains('max') ||
-        quality.toLowerCase().contains('lossless');
-    final isAtmosTarget = atmos == 'auto' || quality.toLowerCase().contains('atmos');
-
-    final metadata = AudioMetadata(
-      codec: isAtmosTarget ? 'E-AC-3 JOC' : (isLosslessTarget ? 'FLAC' : 'AAC'),
-      container: isAtmosTarget ? 'mp4' : (isLosslessTarget ? 'flac' : 'mp4'),
-      bitrateKbps: isAtmosTarget ? 768 : (isLosslessTarget ? 4608 : 320),
-      sampleRateHz: isAtmosTarget ? 48000 : (quality.toLowerCase().contains('hires') || quality.toLowerCase().contains('max') ? 96000 : 44100),
-      bitDepth: isAtmosTarget ? 16 : (quality.toLowerCase().contains('hires') || quality.toLowerCase().contains('max') ? 24 : 16),
-      channels: isAtmosTarget ? 8 : 2,
-      isLossless: isLosslessTarget && !isAtmosTarget,
-      isHiRes: (quality.toLowerCase().contains('hires') || quality.toLowerCase().contains('max')) && !isAtmosTarget,
-      isDolbyAtmos: isAtmosTarget,
-      sourceId: config.id,
-      sourceName: config.name,
-      streamType: isAtmosTarget ? 'MPEG-DASH Bitstream' : 'Direct HTTP Bitstream',
-    );
-
-    return ResolvedStream(
-      trackId: trackId,
-      url: 'https://aurabeat.internal/stream/$trackId',
-      negotiatedQuality: quality,
-      metadata: metadata,
-      sourceId: config.id,
-      sourceName: config.name,
-      isDASH: isAtmosTarget,
-      isHLS: false,
-    );
+    return null;
   }
 }

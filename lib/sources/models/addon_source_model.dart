@@ -46,6 +46,42 @@ class AddonQualityTier {
   );
 }
 
+/// BitChord manifest setting option for audio quality dropdowns
+class ManifestQualityOption {
+  final String value;
+  final String label;
+
+  const ManifestQualityOption({
+    required this.value,
+    required this.label,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'value': value,
+    'label': label,
+  };
+
+  factory ManifestQualityOption.fromJson(Map<String, dynamic> json) {
+    return ManifestQualityOption(
+      value: json['value']?.toString() ?? '',
+      label: json['label']?.toString() ?? json['value']?.toString() ?? '',
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ManifestQualityOption &&
+          runtimeType == other.runtimeType &&
+          value == other.value;
+
+  @override
+  int get hashCode => value.hashCode;
+
+  @override
+  String toString() => '$label ($value)';
+}
+
 class AddonSourceConfig {
   final String id;
   final String name;
@@ -57,14 +93,20 @@ class AddonSourceConfig {
   AddonConnectionStatus status;
   String statusMessage;
   DateTime? lastRefreshed;
+  DateTime? lastSuccess;
+  String? lastError;
+  int sortOrder;
   final List<String> resources;
   final List<String> qualityTiers;
+  final List<ManifestQualityOption> qualityOptions;
+  String? selectedQualityOption;
   final bool requiresAuth;
   final String? authRealm;
   final bool bitchordAuth;
   final bool allowDownloads;
   final bool checkValidLossless;
   final String? upstreamProvider;
+  final Map<String, dynamic> rawSettings;
   final Map<String, dynamic> metadata;
 
   AddonSourceConfig({
@@ -78,16 +120,33 @@ class AddonSourceConfig {
     this.status = AddonConnectionStatus.connected,
     this.statusMessage = 'Operational',
     this.lastRefreshed,
+    this.lastSuccess,
+    this.lastError,
+    this.sortOrder = 0,
     this.resources = const ['search', 'stream'],
     this.qualityTiers = const ['Hi-Res (24-bit)', 'Lossless (16-bit)', 'High (320k)'],
+    this.qualityOptions = const [],
+    this.selectedQualityOption,
     this.requiresAuth = false,
     this.authRealm,
     this.bitchordAuth = false,
     this.allowDownloads = true,
-    this.checkValidLossless = true,
+    this.checkValidLossless = false,
     this.upstreamProvider,
+    this.rawSettings = const {},
     this.metadata = const {},
   });
+
+  /// Best quality option declared in manifest (BitChord Rule 1: best option first)
+  String get effectiveQualityOption {
+    if (selectedQualityOption != null && selectedQualityOption!.isNotEmpty) {
+      return selectedQualityOption!;
+    }
+    if (qualityOptions.isNotEmpty) {
+      return qualityOptions.first.value;
+    }
+    return 'max';
+  }
 
   AddonSourceConfig copyWith({
     String? id,
@@ -100,14 +159,20 @@ class AddonSourceConfig {
     AddonConnectionStatus? status,
     String? statusMessage,
     DateTime? lastRefreshed,
+    DateTime? lastSuccess,
+    String? lastError,
+    int? sortOrder,
     List<String>? resources,
     List<String>? qualityTiers,
+    List<ManifestQualityOption>? qualityOptions,
+    String? selectedQualityOption,
     bool? requiresAuth,
     String? authRealm,
     bool? bitchordAuth,
     bool? allowDownloads,
     bool? checkValidLossless,
     String? upstreamProvider,
+    Map<String, dynamic>? rawSettings,
     Map<String, dynamic>? metadata,
   }) {
     return AddonSourceConfig(
@@ -121,14 +186,20 @@ class AddonSourceConfig {
       status: status ?? this.status,
       statusMessage: statusMessage ?? this.statusMessage,
       lastRefreshed: lastRefreshed ?? this.lastRefreshed,
+      lastSuccess: lastSuccess ?? this.lastSuccess,
+      lastError: lastError ?? this.lastError,
+      sortOrder: sortOrder ?? this.sortOrder,
       resources: resources ?? this.resources,
       qualityTiers: qualityTiers ?? this.qualityTiers,
+      qualityOptions: qualityOptions ?? this.qualityOptions,
+      selectedQualityOption: selectedQualityOption ?? this.selectedQualityOption,
       requiresAuth: requiresAuth ?? this.requiresAuth,
       authRealm: authRealm ?? this.authRealm,
       bitchordAuth: bitchordAuth ?? this.bitchordAuth,
       allowDownloads: allowDownloads ?? this.allowDownloads,
       checkValidLossless: checkValidLossless ?? this.checkValidLossless,
       upstreamProvider: upstreamProvider ?? this.upstreamProvider,
+      rawSettings: rawSettings ?? this.rawSettings,
       metadata: metadata ?? this.metadata,
     );
   }
@@ -144,14 +215,20 @@ class AddonSourceConfig {
     'status': status.name,
     'statusMessage': statusMessage,
     'lastRefreshed': lastRefreshed?.toIso8601String(),
+    'lastSuccess': lastSuccess?.toIso8601String(),
+    'lastError': lastError,
+    'sortOrder': sortOrder,
     'resources': resources,
     'qualityTiers': qualityTiers,
+    'qualityOptions': qualityOptions.map((o) => o.toJson()).toList(),
+    'selectedQualityOption': selectedQualityOption,
     'requiresAuth': requiresAuth,
     'authRealm': authRealm,
     'bitchordAuth': bitchordAuth,
     'allowDownloads': allowDownloads,
     'checkValidLossless': checkValidLossless,
     'upstreamProvider': upstreamProvider,
+    'rawSettings': rawSettings,
     'metadata': metadata,
   };
 
@@ -172,16 +249,31 @@ class AddonSourceConfig {
       lastRefreshed: json['lastRefreshed'] != null
           ? DateTime.tryParse(json['lastRefreshed'] as String)
           : null,
+      lastSuccess: json['lastSuccess'] != null
+          ? DateTime.tryParse(json['lastSuccess'] as String)
+          : null,
+      lastError: json['lastError'] as String?,
+      sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
       resources: (json['resources'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
           ['search', 'stream'],
       qualityTiers: (json['qualityTiers'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
           ['Hi-Res (24-bit)', 'Lossless (16-bit)'],
+      qualityOptions: (json['qualityOptions'] as List<dynamic>?)
+              ?.map((o) => ManifestQualityOption.fromJson(o as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      selectedQualityOption: json['selectedQualityOption'] as String?,
       requiresAuth: json['requiresAuth'] as bool? ?? false,
       authRealm: json['authRealm'] as String?,
       bitchordAuth: json['bitchordAuth'] as bool? ?? false,
-      allowDownloads: json['allowDownloads'] as bool? ?? true,
-      checkValidLossless: json['checkValidLossless'] as bool? ?? true,
+      allowDownloads: json['allowDownloads'] is bool
+          ? json['allowDownloads'] as bool
+          : (json['allowDownloads'] == 1 || json['allowDownloads'] == null),
+      checkValidLossless: json['checkValidLossless'] is bool
+          ? json['checkValidLossless'] as bool
+          : json['checkValidLossless'] == 1,
       upstreamProvider: json['upstreamProvider'] as String?,
+      rawSettings: json['rawSettings'] as Map<String, dynamic>? ?? {},
       metadata: json['metadata'] as Map<String, dynamic>? ?? {},
     );
   }

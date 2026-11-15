@@ -33,11 +33,14 @@ class AddonDiscoveryService {
     String version = '1.0.0';
     List<String> resources = ['search', 'stream'];
     List<String> qualityTiers = ['Hi-Res (24-bit)', 'Lossless (16-bit)'];
+    List<ManifestQualityOption> qualityOptions = [];
+    String? defaultQualityOption;
+    Map<String, dynamic> rawSettings = {};
     bool requiresAuth = false;
     String? authRealm;
     bool bitchordAuth = false;
     bool allowDownloads = true;
-    bool checkValidLossless = true;
+    bool checkValidLossless = false;
     String? upstreamProvider;
     Map<String, dynamic> metadata = {};
 
@@ -106,11 +109,27 @@ class AddonDiscoveryService {
           if (manifestJson.containsKey('settings') && manifestJson['settings'] is List) {
             final settingsList = manifestJson['settings'] as List;
             for (final s in settingsList) {
-              if (s is Map && s['key'] == 'quality' && s['options'] is List) {
-                qualityTiers = (s['options'] as List)
-                    .map((opt) => opt is Map ? (opt['label']?.toString() ?? opt['value']?.toString() ?? '') : opt.toString())
-                    .where((e) => e.isNotEmpty)
-                    .toList();
+              if (s is Map) {
+                if (s['key'] != null) {
+                  rawSettings[s['key'].toString()] = s;
+                }
+                if (s['key'] == 'quality' && s['options'] is List) {
+                  defaultQualityOption = s['default']?.toString();
+                  qualityOptions = (s['options'] as List)
+                      .whereType<Map<String, dynamic>>()
+                      .map((opt) => ManifestQualityOption(
+                            value: opt['value']?.toString() ?? '',
+                            label: opt['label']?.toString() ?? opt['value']?.toString() ?? '',
+                          ))
+                      .where((opt) => opt.value.isNotEmpty)
+                      .toList();
+
+                  // Legacy string labels for backward compatibility
+                  qualityTiers = (s['options'] as List)
+                      .map((opt) => opt is Map ? (opt['label']?.toString() ?? opt['value']?.toString() ?? '') : opt.toString())
+                      .where((e) => e.isNotEmpty)
+                      .toList();
+                }
               }
             }
           }
@@ -200,12 +219,15 @@ class AddonDiscoveryService {
       lastRefreshed: DateTime.now(),
       resources: resources,
       qualityTiers: qualityTiers,
+      qualityOptions: qualityOptions,
+      selectedQualityOption: defaultQualityOption,
       requiresAuth: requiresAuth,
       authRealm: authRealm ?? (bitchordAuth ? 'BitChord realm="bitchord-addons"' : null),
       bitchordAuth: bitchordAuth,
       allowDownloads: allowDownloads,
       checkValidLossless: checkValidLossless,
       upstreamProvider: upstreamProvider,
+      rawSettings: rawSettings,
       metadata: metadata,
     );
   }

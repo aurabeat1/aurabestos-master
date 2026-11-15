@@ -7,8 +7,8 @@ import 'sources/addon_source_registry.dart';
 import 'sources/services/addon_discovery_service.dart';
 import 'sources/models/audio_quality_models.dart';
 import 'sources/services/addon_quality_manager.dart';
-import 'sources/services/addon_stream_resolver.dart';
 import 'sources/services/addon_search_service.dart';
+import 'sources/services/lossless_output_manager.dart';
 
 void main() {
   runApp(const AuraBeatApp());
@@ -5838,14 +5838,134 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     final allSources = registry.allSources;
     final enabledCount = registry.enabledSources.length;
     final peach = const Color(0xFFFEDBB3);
+    final outputManager = LosslessOutputManager.instance;
+    final isLosslessOutput = outputManager.isLosslessQualified;
 
     return _buildSettingSectionContainer(
       'Add-on Sources Manager',
-      '6 Built-in Default Sources · Multi-Tier Bitstream & Hi-Res Lossless Audio',
+      'BitChord Add-on Protocol · 6 Built-in Sources · Lossless Hardware Gating & Quality Negotiation',
       Icons.extension_rounded,
       Colors.cyanAccent,
       [
-        // Top Control & Summary Bar
+        // 1. BitChord Hardware Audio Output Gate Panel
+        Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF191F26) : const Color(0xFFEFF6FF),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isLosslessOutput ? Colors.cyanAccent.withOpacity(0.4) : Colors.orangeAccent.withOpacity(0.4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    isLosslessOutput ? Icons.headphones_rounded : Icons.speaker_phone_rounded,
+                    size: 18,
+                    color: isLosslessOutput ? Colors.cyanAccent : Colors.orangeAccent,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Hardware Audio Output Gate',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isLosslessOutput ? Colors.greenAccent.withOpacity(0.18) : Colors.orangeAccent.withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isLosslessOutput ? Colors.greenAccent.withOpacity(0.5) : Colors.orangeAccent.withOpacity(0.5),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isLosslessOutput ? Icons.verified_rounded : Icons.warning_amber_rounded,
+                          size: 11,
+                          color: isLosslessOutput ? Colors.greenAccent : Colors.orangeAccent,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          isLosslessOutput ? 'LOSSLESS CERTIFIED' : 'LOSSY ROUTE',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                            color: isLosslessOutput ? Colors.greenAccent : Colors.orangeAccent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'BitChord `checkValidLossless` enforcement. Non-qualifying outputs gate lossless streams and fallback automatically.',
+                style: TextStyle(fontSize: 11, color: textMuted),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.black26 : Colors.white70,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: cardBorder),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<AudioRouteType>(
+                    value: outputManager.currentRoute,
+                    isExpanded: true,
+                    dropdownColor: isDark ? const Color(0xFF1B1614) : Colors.white,
+                    icon: Icon(Icons.arrow_drop_down_rounded, color: peach),
+                    items: AudioRouteType.values.map((route) {
+                      return DropdownMenuItem<AudioRouteType>(
+                        value: route,
+                        child: Row(
+                          children: [
+                            Icon(
+                              route.isLosslessQualified ? Icons.check_circle_outline_rounded : Icons.radio_button_unchecked_rounded,
+                              size: 13,
+                              color: route.isLosslessQualified ? Colors.greenAccent : Colors.orangeAccent,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                route.label,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: route == outputManager.currentRoute ? FontWeight.bold : FontWeight.normal,
+                                  color: textPrimary,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (newRoute) {
+                      if (newRoute != null) {
+                        setState(() {
+                          outputManager.setAudioRoute(newRoute);
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // 2. Sources Summary Bar
         Row(
           children: [
             Container(
@@ -5868,7 +5988,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '$enabledCount of ${allSources.length} Sources Active',
+                    '$enabledCount of ${allSources.length} Sources Active (Prioritized)',
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.cyanAccent),
                   ),
                 ],
@@ -5896,9 +6016,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         ),
         const SizedBox(height: 16),
 
-        // List of all 6 sources
-        ...allSources.map((source) {
+        // 3. Prioritized List of Add-on Sources
+        ...allSources.asMap().entries.map((entry) {
+          final index = entry.key;
+          final source = entry.value;
           final isConfih = source.id == 'app.bitchord.confih';
+          final isGatedByOutput = source.checkValidLossless && !isLosslessOutput;
 
           Color statusColor;
           String statusBadgeText;
@@ -5941,9 +6064,25 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header row
+                // Header row with Priority badge, Name, Reorder buttons, and Switch
                 Row(
                   children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: peach.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '#${index + 1}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? peach : const Color(0xFFB57020),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
@@ -5967,7 +6106,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                 border: Border.all(color: peach.withOpacity(0.4)),
                               ),
                               child: Text(
-                                'DEFAULT SOURCE',
+                                'DEFAULT',
                                 style: TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
@@ -6009,6 +6148,36 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         ],
                       ),
                     ),
+                    // Priority Reordering arrows
+                    IconButton(
+                      icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                      tooltip: 'Move Up in Priority',
+                      color: index > 0 ? textPrimary : textMuted.withOpacity(0.3),
+                      onPressed: index > 0
+                          ? () {
+                              setState(() {
+                                registry.reorderSources(index, index - 1);
+                              });
+                            }
+                          : null,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.arrow_downward_rounded, size: 16),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                      tooltip: 'Move Down in Priority',
+                      color: index < allSources.length - 1 ? textPrimary : textMuted.withOpacity(0.3),
+                      onPressed: index < allSources.length - 1
+                          ? () {
+                              setState(() {
+                                registry.reorderSources(index, index + 1);
+                              });
+                            }
+                          : null,
+                    ),
+                    const SizedBox(width: 4),
                     Switch.adaptive(
                       value: source.isEnabled,
                       activeColor: peach,
@@ -6065,7 +6234,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 ),
                 const SizedBox(height: 8),
 
-                // Resources & Quality Chips
+                // Resources & Protocol Badges
                 Wrap(
                   spacing: 6,
                   runSpacing: 4,
@@ -6081,19 +6250,112 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: textMuted),
                           ),
                         )),
-                    ...source.qualityTiers.take(2).map((q) => Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.cyanAccent.withOpacity(0.08),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            q,
-                            style: const TextStyle(fontSize: 9, color: Colors.cyanAccent),
-                          ),
-                        )),
+                    if (source.bitchordAuth)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.amberAccent.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.amberAccent.withOpacity(0.35)),
+                        ),
+                        child: const Text(
+                          'bitchordAuth',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.amberAccent),
+                        ),
+                      ),
+                    if (!source.allowDownloads)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.lightBlueAccent.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.lightBlueAccent.withOpacity(0.35)),
+                        ),
+                        child: const Text(
+                          'STREAMING ONLY',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.lightBlueAccent),
+                        ),
+                      ),
+                    if (source.checkValidLossless)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.indigoAccent.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.indigoAccent.withOpacity(0.35)),
+                        ),
+                        child: const Text(
+                          'LOSSLESS GATED',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.indigoAccent),
+                        ),
+                      ),
+                    if (isGatedByOutput)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.redAccent.withOpacity(0.4)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.lock_outline_rounded, size: 10, color: Colors.redAccent),
+                            SizedBox(width: 4),
+                            Text(
+                              'Needs a lossless output',
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.redAccent),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
+
+                // Per-Addon Quality Setting Picker (BitChord Rule 2: >= 2 options)
+                if (source.qualityOptions.length >= 2) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.black26 : Colors.white60,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Text('Preferred Quality: ', style: TextStyle(fontSize: 11, color: textMuted)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: source.selectedQualityOption ?? source.qualityOptions.first.value,
+                              isDense: true,
+                              dropdownColor: isDark ? const Color(0xFF1B1614) : Colors.white,
+                              items: source.qualityOptions.map((opt) {
+                                return DropdownMenuItem<String>(
+                                  value: opt.value,
+                                  child: Text(
+                                    opt.label,
+                                    style: TextStyle(fontSize: 11, color: textPrimary),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (newVal) {
+                                if (newVal != null) {
+                                  setState(() {
+                                    registry.setQualityOption(source.id, newVal);
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
                 if (source.upstreamProvider != null) ...[
                   const SizedBox(height: 6),
@@ -6101,9 +6363,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     children: [
                       Icon(Icons.hub_rounded, size: 12, color: textMuted),
                       const SizedBox(width: 5),
-                      Text(
-                        'Engine: ${source.upstreamProvider}',
-                        style: TextStyle(fontSize: 10, color: textMuted),
+                      Expanded(
+                        child: Text(
+                          'Engine: ${source.upstreamProvider}',
+                          style: TextStyle(fontSize: 10, color: textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
@@ -6125,19 +6391,18 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     ),
                     Row(
                       children: [
-                        if (isConfih)
-                          OutlinedButton.icon(
-                            onPressed: () => _showConfihDetailsModal(context, source, isDark, textPrimary, textMuted),
-                            icon: const Icon(Icons.analytics_outlined, size: 13),
-                            label: const Text('Live Telemetry & Manifest', style: TextStyle(fontSize: 11)),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.cyanAccent,
-                              side: BorderSide(color: Colors.cyanAccent.withOpacity(0.4)),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
+                        OutlinedButton.icon(
+                          onPressed: () => _showSourceDiagnosticsModal(context, source, isDark, textPrimary, textMuted),
+                          icon: const Icon(Icons.analytics_outlined, size: 13),
+                          label: Text(isConfih ? 'Telemetry & Manifest' : 'Manifest & Diagnostics', style: const TextStyle(fontSize: 11)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.cyanAccent,
+                            side: BorderSide(color: Colors.cyanAccent.withOpacity(0.4)),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
+                        ),
                         const SizedBox(width: 8),
                         IconButton(
                           icon: const Icon(Icons.refresh_rounded, size: 17),
@@ -6182,6 +6447,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   }
 
   void _showConfihDetailsModal(BuildContext context, AddonSourceConfig config, bool isDark, Color textPrimary, Color textMuted) {
+    _showSourceDiagnosticsModal(context, config, isDark, textPrimary, textMuted);
+  }
+
+  void _showSourceDiagnosticsModal(BuildContext context, AddonSourceConfig config, bool isDark, Color textPrimary, Color textMuted) {
+    final outputManager = LosslessOutputManager.instance;
+    final isLosslessOutput = outputManager.isLosslessQualified;
+    final isGatedByOutput = config.checkValidLossless && !isLosslessOutput;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -6191,7 +6464,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           children: [
             const Icon(Icons.hub_rounded, color: Colors.cyanAccent, size: 24),
             const SizedBox(width: 10),
-            Text('Confih Hi-Res Gateway', style: TextStyle(color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text(
+                '${config.name} Diagnostics',
+                style: TextStyle(color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         content: SizedBox(
@@ -6206,59 +6485,161 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 const SizedBox(height: 6),
                 Text('Permanent ID: ${config.id}', style: TextStyle(color: textPrimary, fontSize: 12, fontFamily: 'monospace')),
                 Text('Base URL: ${config.url}', style: TextStyle(color: textPrimary, fontSize: 12, fontFamily: 'monospace')),
-                Text('Manifest: ${config.manifestUrl}', style: TextStyle(color: textPrimary, fontSize: 12, fontFamily: 'monospace')),
+                Text('Manifest URL: ${config.manifestUrl}', style: TextStyle(color: textPrimary, fontSize: 12, fontFamily: 'monospace')),
                 Text('Declared Version: v${config.version}', style: TextStyle(color: textPrimary, fontSize: 12)),
+                Text('Sort Order (Priority): #${config.sortOrder + 1}', style: TextStyle(color: textPrimary, fontSize: 12)),
+                if (config.lastSuccess != null)
+                  Text('Last Contact Success: ${config.lastSuccess}', style: const TextStyle(color: Colors.greenAccent, fontSize: 11)),
+                if (config.lastError != null)
+                  Text('Last Reported Notice: ${config.lastError}', style: const TextStyle(color: Colors.amberAccent, fontSize: 11)),
                 const SizedBox(height: 14),
 
-                // Authentication Banner
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.amberAccent.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.amberAccent.withOpacity(0.35)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: const [
-                          Icon(Icons.shield_rounded, size: 14, color: Colors.amberAccent),
-                          SizedBox(width: 6),
-                          Text('BitChord Application Realm Security', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.amberAccent)),
-                        ],
+                // BitChord Protocol Gates
+                Text('BITCHORD PROTOCOL ENFORCEMENT', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      config.bitchordAuth ? Icons.shield_rounded : Icons.lock_open_rounded,
+                      size: 14,
+                      color: config.bitchordAuth ? Colors.amberAccent : Colors.greenAccent,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'bitchordAuth: ${config.bitchordAuth ? "REQUIRED (Hardware KeyStore Attestation)" : "Not Required"}',
+                        style: TextStyle(
+                          color: config.bitchordAuth ? Colors.amberAccent : textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'This gateway enforces BitChord application authentication (bitchordAuth: true). Root endpoint, /manifest.json, and /api/public-stats are public and verified over HTTPS. Search and playback streams require BitChord app realm credentials or an operator private path.',
-                        style: TextStyle(fontSize: 11, color: textPrimary),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      config.checkValidLossless ? Icons.graphic_eq_rounded : Icons.check_circle_outline_rounded,
+                      size: 14,
+                      color: config.checkValidLossless ? Colors.indigoAccent : Colors.greenAccent,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'checkValidLossless: ${config.checkValidLossless ? "1 (Lossless Output Gated)" : "0 (Ungated)"}',
+                        style: TextStyle(
+                          color: config.checkValidLossless ? Colors.indigoAccent : textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ],
+                    ),
+                  ],
+                ),
+                if (isGatedByOutput) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
+                    ),
+                    child: const Text(
+                      'Needs a lossless output (Gated from playback on current lossy route)',
+                      style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
                   ),
+                ],
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      config.allowDownloads ? Icons.download_done_rounded : Icons.download_for_offline_outlined,
+                      size: 14,
+                      color: config.allowDownloads ? Colors.greenAccent : Colors.lightBlueAccent,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'allowDownloads: ${config.allowDownloads ? "1 (Downloads Permitted)" : "0 (Streaming only)"}',
+                        style: TextStyle(
+                          color: config.allowDownloads ? textPrimary : Colors.lightBlueAccent,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
 
-                // Audio Capabilities
-                Text('SUPPORTED AUDIO TIERS', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                // Declared Quality Options
+                Text('MANIFEST QUALITY SETTINGS', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                ...config.qualityTiers.map((q) => Padding(
-                      padding: const EdgeInsets.only(bottom: 3),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.check_circle_rounded, size: 13, color: Colors.cyanAccent),
-                          const SizedBox(width: 6),
-                          Expanded(child: Text(q, style: TextStyle(color: textPrimary, fontSize: 12))),
-                        ],
-                      ),
-                    )),
+                if (config.qualityOptions.isNotEmpty)
+                  ...config.qualityOptions.map((opt) => Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Row(
+                          children: [
+                            Icon(
+                              opt.value == config.effectiveQualityOption ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                              size: 13,
+                              color: opt.value == config.effectiveQualityOption ? Colors.cyanAccent : textMuted,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${opt.label} (${opt.value})',
+                                style: TextStyle(
+                                  color: opt.value == config.effectiveQualityOption ? textPrimary : textMuted,
+                                  fontSize: 12,
+                                  fontWeight: opt.value == config.effectiveQualityOption ? FontWeight.bold : FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ))
+                else
+                  ...config.qualityTiers.map((q) => Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.check_circle_rounded, size: 13, color: Colors.cyanAccent),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text(q, style: TextStyle(color: textPrimary, fontSize: 12))),
+                          ],
+                        ),
+                      )),
                 const SizedBox(height: 14),
 
                 // Upstream Engine
-                Text('DOWNSTREAM FAILOVER ENGINE', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                Text('Tidal: Primary Active Node (24-bit / 384 kHz)', style: TextStyle(color: textPrimary, fontSize: 12)),
-                Text('Qobuz: Secondary Failover Node (24-bit / 192 kHz)', style: TextStyle(color: textPrimary, fontSize: 12)),
-                Text('Telemetry Monitor: https://bitchord.confih.tech/status', style: TextStyle(color: textMuted, fontSize: 11, fontFamily: 'monospace')),
+                if (config.upstreamProvider != null) ...[
+                  Text('DOWNSTREAM AUDIO ENGINE', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text(config.upstreamProvider!, style: TextStyle(color: textPrimary, fontSize: 12)),
+                  const SizedBox(height: 14),
+                ],
+
+                if (config.metadata.isNotEmpty) ...[
+                  Text('METADATA & TELEMETRY', style: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.black38 : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      config.metadata.toString(),
+                      style: TextStyle(color: textMuted, fontSize: 10, fontFamily: 'monospace'),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
