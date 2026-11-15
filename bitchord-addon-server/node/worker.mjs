@@ -5,7 +5,7 @@
 
 import { createBitChordAuth } from './bitchord-addon-auth.mjs';
 
-const BITCHORD_HOSTS = ['bitchord.confih.tech'];
+const DEFAULT_HOSTS = ['bitchord.confih.tech'];
 const MEDIA_SECRET = 'bitchord_confih_master_secret_key_9876543210';
 const MEDIA_TTL_SECONDS = 1800; // 30 minutes
 
@@ -18,16 +18,39 @@ const MANIFEST = {
   resources: ['search', 'stream'],
   bitchordAuth: true,
   allowDownloads: true,
+  checkValidLossless: false,
   quality: [
     { value: 'max', label: 'Hi-Res & Dolby Atmos (24-bit / 192 kHz FLAC)' },
     { value: 'lossless', label: 'CD Lossless (16-bit / 44.1 kHz FLAC)' },
     { value: 'high', label: 'High Fidelity (320 kbps AAC / MP3)' },
     { value: 'low', label: 'Data Saver (96–128 kbps)' },
   ],
+  settings: [
+    {
+      key: 'atmos',
+      title: 'Dolby Atmos Spatial Audio',
+      type: 'select',
+      options: ['always', 'headphones', 'off'],
+      default: 'always',
+    },
+  ],
 };
 
 // ── Verifier Instance (Task 2 & 3: Module scope, shared JWKS key cache)
-const bitchord = createBitChordAuth({ hosts: BITCHORD_HOSTS });
+const authInstances = new Map();
+
+function getVerifier(env, reqHost) {
+  const envHosts = env?.BITCHORD_HOSTS
+    ? String(env.BITCHORD_HOSTS).split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
+    : [];
+  // Include default hosts, any env hosts, and the worker host (e.g. *.workers.dev)
+  const candidateHosts = [...new Set([...DEFAULT_HOSTS, ...envHosts, ...(reqHost ? [reqHost.toLowerCase()] : [])])];
+  const key = candidateHosts.sort().join(',');
+  if (!authInstances.has(key)) {
+    authInstances.set(key, createBitChordAuth({ hosts: candidateHosts }));
+  }
+  return authInstances.get(key);
+}
 
 // ── WebCrypto HMAC Helpers for Signed URLs
 async function signMedia(trackId, exp) {
@@ -52,9 +75,9 @@ async function verifyMedia(trackId, exp, sig) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const host = url.host;
+    const host = url.host.replace(/:\d+$/, '');
 
     // Handle CORS Pre-flight
     if (request.method === 'OPTIONS') {
@@ -71,7 +94,10 @@ export default {
     // ── 1. Manifest is always PUBLIC (Task 1)
     if (url.pathname === '/manifest.json' || url.pathname.endsWith('/manifest.json')) {
       return Response.json(MANIFEST, {
-        headers: { 'Access-Control-Allow-Origin': '*' },
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=3600',
+        },
       });
     }
 
@@ -102,7 +128,8 @@ export default {
     }
 
     // ── 3. Authenticate BitChord requests (Task 2 & 3)
-    const denied = await bitchord.guard(request);
+    const verifier = getVerifier(env, host);
+    const denied = await verifier.guard(request);
     if (denied) {
       denied.headers.set('Access-Control-Allow-Origin', '*');
       return denied;
@@ -133,7 +160,7 @@ export default {
       const trackId = decodeURIComponent(url.pathname.slice('/stream/'.length));
       const exp = Math.floor(Date.now() / 1000) + MEDIA_TTL_SECONDS;
       const sig = await signMedia(trackId, exp);
-      const mediaUrl = `https://${host}/media/${encodeURIComponent(trackId)}?exp=${exp}&sig=${sig}`;
+      const mediaUrl = `https://${url.host}/media/${encodeURIComponent(trackId)}?exp=${exp}&sig=${sig}`;
 
       return Response.json(
         {
