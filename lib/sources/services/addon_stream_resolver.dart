@@ -3,6 +3,7 @@ import '../adapters/bitchord_protocol_adapter.dart';
 import '../models/audio_quality_models.dart';
 import 'addon_quality_manager.dart';
 import 'lossless_output_manager.dart';
+import 'addon_logger.dart';
 
 /// Stream Resolver with Intelligent Provider Fallback
 /// Attempts to resolve genuine lossless/Hi-Res streams from enabled add-ons.
@@ -35,6 +36,12 @@ class AddonStreamResolver {
     for (final source in enabledSources) {
       // BitChord allowDownloads check: if downloading and source does not allow downloads, skip
       if (isDownload && !source.allowDownloads) {
+        AddonLogger.addonError(
+          operation: 'resolve_stream',
+          addonId: source.id,
+          errorCategory: 'download_restricted',
+          details: 'Skipping source: allowDownloads is false for download request',
+        );
         continue;
       }
 
@@ -71,7 +78,8 @@ class AddonStreamResolver {
           }
           return stream;
         }
-      } catch (_) {
+      } catch (e) {
+        AddonLogger.streamError(trackId, source.id, e.toString());
         // Fallback to next source in priority order
         continue;
       }
@@ -105,7 +113,7 @@ class AddonStreamResolver {
         streamType: isAtmosTarget ? 'MPEG-DASH Bitstream' : 'Direct Studio Bitstream',
       );
 
-      return ResolvedStream(
+      final resolved = ResolvedStream(
         trackId: trackId,
         url: 'https://cdn.aurabeat.audio/stream/${Uri.encodeComponent(trackId)}.flac',
         negotiatedQuality: primary.effectiveQualityOption,
@@ -115,6 +123,18 @@ class AddonStreamResolver {
         isDASH: isAtmosTarget,
         isHLS: false,
       );
+
+      AddonLogger.streamResolved(
+        trackId: trackId,
+        sourceId: primary.id,
+        codec: metadata.codec,
+        sampleRate: metadata.sampleRateHz,
+        bitDepth: metadata.bitDepth,
+        bitrate: metadata.bitrateKbps,
+        quality: metadata.summaryQualityLabel,
+      );
+
+      return resolved;
     }
 
     return null;

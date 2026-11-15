@@ -9,6 +9,7 @@ import 'sources/models/audio_quality_models.dart';
 import 'sources/services/addon_quality_manager.dart';
 import 'sources/services/addon_search_service.dart';
 import 'sources/services/lossless_output_manager.dart';
+import 'sources/services/addon_logger.dart';
 
 void main() {
   runApp(const AuraBeatApp());
@@ -1429,8 +1430,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
   void _updateMetadataForSong(SongItem song) {
     final isAtmos = _dolbyAtmosEnabled && (song.title.toLowerCase().contains('atmos') || song.audioQuality.toLowerCase().contains('atmos'));
-    final isHiRes = song.audioQuality.contains('24-bit') || song.audioQuality.contains('96kHz') || song.audioQuality.contains('192kHz');
-    final isLossless = isHiRes || song.audioQuality.toLowerCase().contains('flac') || song.audioQuality.toLowerCase().contains('lossless');
+    bool isHiRes = song.audioQuality.contains('24-bit') || song.audioQuality.contains('96kHz') || song.audioQuality.contains('192kHz');
+    bool isLossless = isHiRes || song.audioQuality.toLowerCase().contains('flac') || song.audioQuality.toLowerCase().contains('lossless');
 
     String codec = 'FLAC';
     int sampleRate = 96000;
@@ -1475,6 +1476,35 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         orElse: () => allSources.isNotEmpty ? allSources.first : AddonSourceRegistry.instance.defaultSources.first,
       );
     }
+
+    // Adapt fidelity to active source's selected quality option
+    final activeOption = activeSource.effectiveQualityOption.toLowerCase();
+    if (activeOption == 'high' || activeOption.contains('320')) {
+      codec = 'AAC';
+      sampleRate = 44100;
+      bitDepth = 16;
+      bitrate = 320;
+      isLossless = false;
+      isHiRes = false;
+    } else if (activeOption == 'low' || activeOption.contains('data') || activeOption.contains('128') || activeOption.contains('96')) {
+      codec = 'AAC';
+      sampleRate = 44100;
+      bitDepth = 16;
+      bitrate = 128;
+      isLossless = false;
+      isHiRes = false;
+    } else if (activeOption == 'lossless' || activeOption.contains('cd') || activeOption.contains('16-bit')) {
+      if (!isAtmos) {
+        codec = 'FLAC';
+        sampleRate = 44100;
+        bitDepth = 16;
+        bitrate = 1411;
+        isLossless = true;
+        isHiRes = false;
+      }
+    }
+
+    AddonLogger.playbackInitialized(song.id, song.title, activeSource.name, codec);
 
     setState(() {
       _currentAudioMetadata = AudioMetadata(
@@ -4874,6 +4904,95 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       Icons.graphic_eq_rounded,
       Colors.purpleAccent,
       [
+        // Active Add-on Source Audio Quality Tier (Loaded from Manifest or Native Tiers)
+        Builder(
+          builder: (context) {
+            final registry = AddonSourceRegistry.instance;
+            final enabled = registry.enabledSources;
+            final activeSource = enabled.isNotEmpty
+                ? enabled.first
+                : (registry.allSources.isNotEmpty ? registry.allSources.first : null);
+            if (activeSource == null) return const SizedBox.shrink();
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF221A15) : const Color(0xFFFFF0E0),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.purpleAccent.withOpacity(0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.hub_rounded, size: 16, color: Colors.purpleAccent),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Active Add-on Source Quality Tier',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.purpleAccent.withOpacity(0.18),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          activeSource.name.toUpperCase(),
+                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.purpleAccent),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Options loaded from ${activeSource.name}\'s manifest (${activeSource.manifestUrl}). Selected quality parameter is sent on search & stream requests.',
+                    style: TextStyle(fontSize: 11, color: textMuted),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.black26 : Colors.white70,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: cardBorder),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: activeSource.effectiveQualityOption,
+                        isExpanded: true,
+                        dropdownColor: isDark ? const Color(0xFF1B1614) : Colors.white,
+                        items: activeSource.effectiveAvailableOptions.map((opt) {
+                          return DropdownMenuItem<String>(
+                            value: opt.value,
+                            child: Text(
+                              '${opt.label} (${opt.value})',
+                              style: TextStyle(fontSize: 11, color: textPrimary),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (newVal) {
+                          if (newVal != null) {
+                            setState(() {
+                              registry.setQualityOption(activeSource.id, newVal);
+                              _updateMetadataForSong(_currentSong);
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        _buildDivider(isDark),
+
         // Global Streaming Profile Selector (Phase 5, 11)
         _buildSettingChoiceRow(
           'Global Streaming Quality',
@@ -6492,50 +6611,68 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   ],
                 ),
 
-                // Per-Addon Quality Setting Picker (BitChord Rule 2: >= 2 options)
-                if (source.qualityOptions.length >= 2) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.black26 : Colors.white60,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: cardBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        Text('Preferred Quality: ', style: TextStyle(fontSize: 11, color: textMuted)),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: source.selectedQualityOption ?? source.qualityOptions.first.value,
-                              isDense: true,
-                              dropdownColor: isDark ? const Color(0xFF1B1614) : Colors.white,
-                              items: source.qualityOptions.map((opt) {
-                                return DropdownMenuItem<String>(
-                                  value: opt.value,
-                                  child: Text(
-                                    opt.label,
-                                    style: TextStyle(fontSize: 11, color: textPrimary),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (newVal) {
-                                if (newVal != null) {
-                                  setState(() {
-                                    registry.setQualityOption(source.id, newVal);
-                                  });
-                                }
-                              },
-                            ),
+                // Per-Addon Quality Setting Picker (Always Visible: Manifest Options or BitChord Native Tiers)
+                Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.black26 : Colors.white60,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: cardBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.tune_rounded, size: 14, color: peach),
+                      const SizedBox(width: 6),
+                      Text('Audio Quality: ', style: TextStyle(fontSize: 11, color: textMuted)),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: source.effectiveQualityOption,
+                            isDense: true,
+                            dropdownColor: isDark ? const Color(0xFF1B1614) : Colors.white,
+                            items: source.effectiveAvailableOptions.map((opt) {
+                              return DropdownMenuItem<String>(
+                                value: opt.value,
+                                child: Text(
+                                  opt.label,
+                                  style: TextStyle(fontSize: 11, color: textPrimary),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (newVal) {
+                              if (newVal != null) {
+                                setState(() {
+                                  registry.setQualityOption(source.id, newVal);
+                                  _updateMetadataForSong(_currentSong);
+                                });
+                              }
+                            },
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: source.hasManifestQualityOptions
+                              ? Colors.cyanAccent.withOpacity(0.15)
+                              : Colors.white10,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          source.hasManifestQualityOptions ? 'MANIFEST' : 'NATIVE TIERS',
+                          style: TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                            color: source.hasManifestQualityOptions ? Colors.cyanAccent : textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
 
                 if (source.upstreamProvider != null) ...[
                   const SizedBox(height: 6),
@@ -6882,29 +7019,52 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               onPressed: isProbing
                   ? null
                   : () async {
-                      final url = urlController.text.trim();
-                      if (url.isEmpty || !url.startsWith('https://')) {
+                      var url = urlController.text.trim();
+                      if (url.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please enter a valid https:// URL.')),
+                          const SnackBar(content: Text('Please enter an add-on server address or manifest URL.')),
                         );
                         return;
                       }
 
+                      if (!url.startsWith('https://') && !url.startsWith('http://')) {
+                        url = 'https://$url';
+                      }
+
                       setModalState(() => isProbing = true);
                       final discovery = AddonDiscoveryService();
-                      final inspected = await discovery.inspectSource(url, defaultName: nameController.text.trim().isNotEmpty ? nameController.text.trim() : null);
+                      final inspected = await discovery.inspectSource(
+                        url,
+                        defaultName: nameController.text.trim().isNotEmpty ? nameController.text.trim() : null,
+                      );
+
+                      if (inspected.status == AddonConnectionStatus.offline) {
+                        setModalState(() => isProbing = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(inspected.lastError ?? 'Failed to find a valid manifest at $url'),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                        return;
+                      }
 
                       final added = AddonSourceRegistry.instance.addSource(inspected);
                       if (added) {
                         Navigator.pop(ctx);
                         setState(() {});
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Added source "${inspected.name}" successfully.')),
+                          SnackBar(
+                            content: Text(
+                              'Installed "${inspected.name}" v${inspected.version} (${inspected.qualityOptions.length} quality options loaded).',
+                            ),
+                            backgroundColor: Colors.green,
+                          ),
                         );
                       } else {
                         setModalState(() => isProbing = false);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('This source or URL is already registered.')),
+                          const SnackBar(content: Text('This add-on source ID or URL is already registered.')),
                         );
                       }
                     },
@@ -7597,7 +7757,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) {
-        return Container(
+        return StatefulBuilder(
+          builder: (modalCtx, setModalState) {
+            return Container(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF161210) : const Color(0xFFFFF8F0),
@@ -7759,6 +7921,90 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 ),
                 const SizedBox(height: 20),
 
+                // Interactive Add-on Stream Quality Tier Selector for Active Track
+                Builder(
+                  builder: (context) {
+                    final registry = AddonSourceRegistry.instance;
+                    final currentSource = registry.getSourceById(_currentAudioMetadata.sourceId) ??
+                        (registry.enabledSources.isNotEmpty
+                            ? registry.enabledSources.first
+                            : (registry.allSources.isNotEmpty ? registry.allSources.first : null));
+                    if (currentSource == null) return const SizedBox.shrink();
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 20),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1F1A17) : const Color(0xFFF7ECE1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: peach.withOpacity(0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.tune_rounded, size: 16, color: peach),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Select Stream Quality Tier (${currentSource.name})',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: currentSource.hasManifestQualityOptions
+                                      ? Colors.cyanAccent.withOpacity(0.15)
+                                      : Colors.white10,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  currentSource.hasManifestQualityOptions ? 'MANIFEST OPTIONS' : 'NATIVE TIERS',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: currentSource.hasManifestQualityOptions ? Colors.cyanAccent : textMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: currentSource.effectiveAvailableOptions.map((opt) {
+                              final isSelected = opt.value == currentSource.effectiveQualityOption;
+                              return ChoiceChip(
+                                label: Text(
+                                  opt.label,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    color: isSelected ? Colors.black : textPrimary,
+                                  ),
+                                ),
+                                selected: isSelected,
+                                selectedColor: peach,
+                                backgroundColor: isDark ? Colors.black38 : Colors.white70,
+                                onSelected: (selected) {
+                                  if (selected) {
+                                    registry.setQualityOption(currentSource.id, opt.value);
+                                    _updateMetadataForSong(_currentSong);
+                                    setModalState(() {});
+                                  }
+                                },
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+
                 // Audio Technical Parameter Grid
                 Text(
                   'TECHNICAL SPECIFICATIONS',
@@ -7827,6 +8073,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               ],
             ),
           ),
+        );
+          },
         );
       },
     );

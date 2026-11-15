@@ -68,6 +68,13 @@ class ManifestQualityOption {
     );
   }
 
+  factory ManifestQualityOption.fromMap(Map map) {
+    return ManifestQualityOption(
+      value: map['value']?.toString() ?? '',
+      label: map['label']?.toString() ?? map['value']?.toString() ?? '',
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -137,6 +144,22 @@ class AddonSourceConfig {
     this.metadata = const {},
   });
 
+  /// True if the manifest specifically declares key: "quality" settings options
+  bool get hasManifestQualityOptions => qualityOptions.isNotEmpty;
+
+  /// Returns the declared options, or BitChord native fallback tiers (LOSSLESS, HIGH, LOW) if unconfigured
+  List<ManifestQualityOption> get effectiveAvailableOptions {
+    if (qualityOptions.isNotEmpty) {
+      return qualityOptions;
+    }
+    // BitChord standard native tiers when manifest specifies no quality options
+    return const [
+      ManifestQualityOption(value: 'lossless', label: 'LOSSLESS (Bit-exact FLAC/ALAC)'),
+      ManifestQualityOption(value: 'high', label: 'HIGH (Best lossy ~320 kbps)'),
+      ManifestQualityOption(value: 'low', label: 'LOW (Data saver <=128 kbps)'),
+    ];
+  }
+
   /// Best quality option declared in manifest (BitChord Rule 1: best option first)
   String get effectiveQualityOption {
     if (selectedQualityOption != null && selectedQualityOption!.isNotEmpty) {
@@ -146,6 +169,15 @@ class AddonSourceConfig {
       return qualityOptions.first.value;
     }
     return 'max';
+  }
+
+  /// Readable label of the currently active quality option
+  String get activeQualityLabel {
+    final curVal = effectiveQualityOption;
+    for (final opt in effectiveAvailableOptions) {
+      if (opt.value == curVal) return opt.label;
+    }
+    return curVal.toUpperCase();
   }
 
   AddonSourceConfig copyWith({
@@ -259,7 +291,13 @@ class AddonSourceConfig {
       qualityTiers: (json['qualityTiers'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
           ['Hi-Res (24-bit)', 'Lossless (16-bit)'],
       qualityOptions: (json['qualityOptions'] as List<dynamic>?)
-              ?.map((o) => ManifestQualityOption.fromJson(o as Map<String, dynamic>))
+              ?.map((o) {
+                if (o is Map) {
+                  return ManifestQualityOption.fromMap(o);
+                }
+                return ManifestQualityOption(value: o.toString(), label: o.toString());
+              })
+              .where((opt) => opt.value.isNotEmpty)
               .toList() ??
           const [],
       selectedQualityOption: json['selectedQualityOption'] as String?,
@@ -273,8 +311,12 @@ class AddonSourceConfig {
           ? json['checkValidLossless'] as bool
           : json['checkValidLossless'] == 1,
       upstreamProvider: json['upstreamProvider'] as String?,
-      rawSettings: json['rawSettings'] as Map<String, dynamic>? ?? {},
-      metadata: json['metadata'] as Map<String, dynamic>? ?? {},
+      rawSettings: json['rawSettings'] is Map
+          ? Map<String, dynamic>.from(json['rawSettings'] as Map)
+          : {},
+      metadata: json['metadata'] is Map
+          ? Map<String, dynamic>.from(json['metadata'] as Map)
+          : {},
     );
   }
 }

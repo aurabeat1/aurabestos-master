@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/addon_source_model.dart';
+import 'addon_logger.dart';
 
 /// Service responsible for discovering, inspecting, validating, and health-checking
-/// remote add-on sources over HTTPS.
+/// remote add-on sources according to the official BitChord Add-on specification.
 class AddonDiscoveryService {
   final http.Client _client;
 
@@ -24,10 +25,23 @@ class AddonDiscoveryService {
 
   /// Inspects a remote URL and returns verified AddonSourceConfig and capabilities
   Future<AddonSourceConfig> inspectSource(String rawUrl, {String? defaultName, bool isDefault = false}) async {
-    final baseUrl = normalizeBaseUrl(rawUrl);
-    final manifestUrl = '$baseUrl/manifest.json';
+    AddonLogger.addonInstallStarted(rawUrl);
+
+    final cleanInput = rawUrl.trim();
+    final baseUrl = normalizeBaseUrl(cleanInput);
+
+    // Candidates for manifest endpoint (prefer explicit /manifest.json, fallback to raw url / root)
+    final manifestCandidates = <String>[];
+    if (cleanInput.toLowerCase().endsWith('.json')) {
+      manifestCandidates.add(cleanInput);
+    }
+    manifestCandidates.add('$baseUrl/manifest.json');
+    if (!manifestCandidates.contains(baseUrl)) {
+      manifestCandidates.add(baseUrl);
+    }
 
     Map<String, dynamic>? manifestJson;
+    String actualManifestUrl = '$baseUrl/manifest.json';
     String? id;
     String? name;
     String version = '1.0.0';
@@ -46,177 +60,200 @@ class AddonDiscoveryService {
 
     AddonConnectionStatus status = AddonConnectionStatus.connected;
     String statusMessage = 'Operational';
+    String? lastError;
 
-    try {
-      // 1. Probe the root endpoint
-      final rootUri = Uri.parse(baseUrl);
-      final rootResponse = await _client.get(
-        rootUri,
-        headers: {'Accept': 'application/json', 'User-Agent': 'AuraBeat/5.0'},
-      ).timeout(const Duration(seconds: 5));
+    // 1. Fetch manifest.json from candidates
+    for (final candidateUrl in manifestCandidates) {
+      try {
+        AddonLogger.addonManifestRequested(candidateUrl);
+        final manifestUri = Uri.parse(candidateUrl);
+        final manifestResponse = await _client.get(
+          manifestUri,
+          headers: {'Accept': 'application/json', 'User-Agent': 'BitChord/1.9.1 (AuraBeat-Compatible)'},
+        ).timeout(const Duration(seconds: 6));
 
-      if (rootResponse.statusCode == 200) {
-        try {
-          final rootJson = jsonDecode(rootResponse.body) as Map<String, dynamic>;
-          metadata['root'] = rootJson;
-          if (rootJson.containsKey('addon')) {
-            name = rootJson['addon']?.toString();
+        AddonLogger.addonManifestReceived(candidateUrl, manifestResponse.statusCode, manifestResponse.bodyBytes.length);
+
+        if (manifestResponse.statusCode == 200) {
+          try {
+            final decoded = jsonDecode(manifestResponse.body);
+            if (decoded is Map) {
+              manifestJson = Map<String, dynamic>.from(decoded);
+              actualManifestUrl = candidateUrl;
+              metadata['manifest'] = manifestJson;
+              break;
+            }
+          } catch (e) {
+            AddonLogger.addonError(
+              operation: 'manifest_json_parse',
+              errorCategory: 'syntax',
+              endpointPath: candidateUrl,
+              details: 'Invalid JSON in manifest: $e',
+            );
           }
-          if (rootJson.containsKey('version')) {
-            version = rootJson['version']?.toString() ?? version;
-          }
-          if (rootJson.containsKey('resources') && rootJson['resources'] is List) {
-            resources = (rootJson['resources'] as List).map((e) => e.toString()).toList();
-          }
-        } catch (_) {
-          // Non-JSON root is acceptable if manifest.json exists
         }
+      } catch (e) {
+        AddonLogger.addonError(
+          operation: 'manifest_request',
+          errorCategory: 'network',
+          endpointPath: candidateUrl,
+          details: e.toString(),
+        );
+      }
+    }
+
+    // 2. Parse and Validate Manifest Fields
+    if (manifestJson != null) {
+      id = manifestJson['id']?.toString().trim();
+      name = manifestJson['name']?.toString() ?? name;
+      version = manifestJson['version']?.toString() ?? version;
+
+      // BitChord Rule: An empty or missing id is rejected
+      if (id == null || id.isEmpty) {
+        lastError = 'That URL answered, but not with an addon manifest (missing or empty id)';
+        status = AddonConnectionStatus.offline;
+        statusMessage = lastError;
+        AddonLogger.addonError(
+          operation: 'manifest_validation',
+          errorCategory: 'schema',
+          details: 'Manifest has no non-empty "id" field',
+        );
       }
 
-      // 2. Fetch manifest.json
-      final manifestUri = Uri.parse(manifestUrl);
-      final manifestResponse = await _client.get(
-        manifestUri,
-        headers: {'Accept': 'application/json', 'User-Agent': 'AuraBeat/5.0'},
-      ).timeout(const Duration(seconds: 5));
+      if (manifestJson.containsKey('resources') && manifestJson['resources'] is List) {
+        resources = (manifestJson['resources'] as List).map((e) => e.toString()).toList();
+      }
 
-      if (manifestResponse.statusCode == 200) {
-        try {
-          manifestJson = jsonDecode(manifestResponse.body) as Map<String, dynamic>;
-          metadata['manifest'] = manifestJson;
+      if (manifestJson.containsKey('bitchordAuth')) {
+        bitchordAuth = manifestJson['bitchordAuth'] == true || manifestJson['bitchordAuth'] == 1;
+        requiresAuth = bitchordAuth;
+      }
 
-          id = manifestJson['id']?.toString();
-          name = manifestJson['name']?.toString() ?? name;
-          version = manifestJson['version']?.toString() ?? version;
+      if (manifestJson.containsKey('allowDownloads')) {
+        allowDownloads = manifestJson['allowDownloads'] == 1 || manifestJson['allowDownloads'] == true;
+      }
 
-          if (manifestJson.containsKey('resources') && manifestJson['resources'] is List) {
-            resources = (manifestJson['resources'] as List).map((e) => e.toString()).toList();
-          }
+      if (manifestJson.containsKey('checkValidLossless')) {
+        checkValidLossless = manifestJson['checkValidLossless'] == 1 || manifestJson['checkValidLossless'] == true;
+      }
 
-          if (manifestJson.containsKey('bitchordAuth')) {
-            bitchordAuth = manifestJson['bitchordAuth'] == true || manifestJson['bitchordAuth'] == 1;
-            requiresAuth = bitchordAuth;
-          }
+      // Settings & Quality Options parsing (BitChord specification)
+      if (manifestJson.containsKey('settings')) {
+        final rawSettingsObj = manifestJson['settings'];
+        final List<dynamic> settingsList = rawSettingsObj is List
+            ? rawSettingsObj
+            : (rawSettingsObj is Map ? rawSettingsObj.values.toList() : []);
 
-          if (manifestJson.containsKey('allowDownloads')) {
-            allowDownloads = manifestJson['allowDownloads'] == 1 || manifestJson['allowDownloads'] == true;
-          }
+        for (final s in settingsList) {
+          if (s is Map) {
+            final key = s['key']?.toString();
+            if (key != null) {
+              rawSettings[key] = s;
+            }
+            if ((key == 'quality' || key == 'audioQuality') && s['options'] is List) {
+              defaultQualityOption = s['default']?.toString();
+              final optsList = s['options'] as List;
+              final parsedOptions = <ManifestQualityOption>[];
 
-          if (manifestJson.containsKey('checkValidLossless')) {
-            checkValidLossless = manifestJson['checkValidLossless'] == 1 || manifestJson['checkValidLossless'] == true;
-          }
-
-          if (manifestJson.containsKey('settings') && manifestJson['settings'] is List) {
-            final settingsList = manifestJson['settings'] as List;
-            for (final s in settingsList) {
-              if (s is Map) {
-                if (s['key'] != null) {
-                  rawSettings[s['key'].toString()] = s;
+              for (final opt in optsList) {
+                if (opt is Map) {
+                  final val = opt['value']?.toString() ?? '';
+                  final lbl = opt['label']?.toString() ?? val;
+                  if (val.isNotEmpty) {
+                    parsedOptions.add(ManifestQualityOption(value: val, label: lbl));
+                  }
+                } else if (opt != null) {
+                  final str = opt.toString().trim();
+                  if (str.isNotEmpty) {
+                    parsedOptions.add(ManifestQualityOption(value: str, label: str));
+                  }
                 }
-                if (s['key'] == 'quality' && s['options'] is List) {
-                  defaultQualityOption = s['default']?.toString();
-                  qualityOptions = (s['options'] as List)
-                      .whereType<Map<String, dynamic>>()
-                      .map((opt) => ManifestQualityOption(
-                            value: opt['value']?.toString() ?? '',
-                            label: opt['label']?.toString() ?? opt['value']?.toString() ?? '',
-                          ))
-                      .where((opt) => opt.value.isNotEmpty)
-                      .toList();
+              }
 
-                  // Legacy string labels for backward compatibility
-                  qualityTiers = (s['options'] as List)
-                      .map((opt) => opt is Map ? (opt['label']?.toString() ?? opt['value']?.toString() ?? '') : opt.toString())
-                      .where((e) => e.isNotEmpty)
-                      .toList();
-                }
+              if (parsedOptions.isNotEmpty) {
+                qualityOptions = parsedOptions;
+                qualityTiers = parsedOptions.map((o) => o.label).toList();
+                AddonLogger.qualityOptionsLoaded(id ?? baseUrl, parsedOptions.map((o) => o.toString()).toList());
               }
             }
           }
-        } catch (e) {
-          metadata['manifest_parse_error'] = e.toString();
         }
       }
 
-      // 3. Probe public stats / telemetry if available
-      try {
-        final statsUri = Uri.parse('$baseUrl/api/public-stats');
-        final statsResponse = await _client.get(
-          statsUri,
-          headers: {'Accept': 'application/json', 'User-Agent': 'AuraBeat/5.0'},
-        ).timeout(const Duration(seconds: 3));
+      AddonLogger.addonManifestParsed(id ?? 'unknown', name ?? 'Unnamed', version, qualityOptions.length);
+    } else {
+      lastError = 'Unable to fetch a valid addon manifest from $rawUrl';
+      status = AddonConnectionStatus.offline;
+      statusMessage = 'Unreachable: No manifest found';
+      AddonLogger.addonError(
+        operation: 'inspect_source',
+        errorCategory: 'manifest_not_found',
+        endpointPath: baseUrl,
+        details: 'None of the candidate endpoints returned a valid manifest',
+      );
+    }
 
-        if (statsResponse.statusCode == 200) {
-          final statsJson = jsonDecode(statsResponse.body) as Map<String, dynamic>;
-          metadata['stats'] = {
-            'total_requests': statsJson['traffic']?['total_requests'],
-            'total_searches': statsJson['traffic']?['total_searches'],
-            'total_streams': statsJson['traffic']?['total_streams'],
-            'avg_response_ms': statsJson['traffic']?['avg_response_ms'],
-            'active_now': statsJson['users']?['active_now'],
-          };
-          final tidal = statsJson['services']?['tidal']?['online'] == true;
-          final qobuz = statsJson['services']?['qobuz']?['online'] == true;
-          if (tidal && qobuz) {
-            upstreamProvider = 'Dual Engine (Tidal Active / Qobuz Active)';
-          } else if (tidal) {
-            upstreamProvider = 'Dual Engine (Tidal Active / Qobuz Degraded)';
-          } else if (qobuz) {
-            upstreamProvider = 'Dual Engine (Qobuz Active / Tidal Degraded)';
-          }
-        }
-      } catch (_) {
-        // Stats probe is optional telemetry
-      }
-
-      // 4. Test search endpoint to verify authentication enforcement
+    // 3. Probe search endpoint for live contract check and bitchordAuth verification
+    if (status != AddonConnectionStatus.offline) {
       try {
-        final searchUri = Uri.parse('$baseUrl/search?q=probe');
+        final searchUri = Uri.parse('$baseUrl/search').replace(queryParameters: {'q': 'test'});
         final searchResponse = await _client.get(
           searchUri,
-          headers: {'Accept': 'application/json', 'User-Agent': 'AuraBeat/5.0'},
-        ).timeout(const Duration(seconds: 3));
+          headers: {'Accept': 'application/json', 'User-Agent': 'BitChord/1.9.1 (AuraBeat-Compatible)'},
+        ).timeout(const Duration(seconds: 4));
 
         if (searchResponse.statusCode == 401) {
+          requiresAuth = true;
+          bitchordAuth = true;
           final authHeader = searchResponse.headers['www-authenticate'];
           if (authHeader != null && authHeader.contains('realm=')) {
             authRealm = authHeader;
           }
-          requiresAuth = true;
           status = AddonConnectionStatus.authRequired;
-          statusMessage = 'Verified manifest v$version · bitchordAuth realm required';
+          statusMessage = 'bitchordAuth REQUIRED · Hardware Key Attestation needed';
+          AddonLogger.addonError(
+            operation: 'search_auth_probe',
+            addonId: id,
+            httpStatus: 401,
+            errorCategory: 'bitchord_auth',
+            endpointPath: '/search',
+            details: 'Protected by official BitChord hardware proof',
+          );
         } else if (searchResponse.statusCode == 200) {
           status = AddonConnectionStatus.connected;
-          statusMessage = 'Connected · Manifest v$version verified';
+          statusMessage = 'Operational · Live search verified';
         } else {
           status = AddonConnectionStatus.connected;
-          statusMessage = 'Connected (HTTP ${searchResponse.statusCode})';
+          statusMessage = 'Operational (HTTP ${searchResponse.statusCode})';
         }
       } catch (e) {
+        // Search endpoint failure should NOT mark the addon offline if manifest was verified
         if (manifestJson != null) {
           status = AddonConnectionStatus.connected;
-          statusMessage = 'Verified manifest v$version';
+          statusMessage = 'Operational · Manifest v$version verified';
         }
       }
-    } catch (e) {
-      status = AddonConnectionStatus.offline;
-      statusMessage = 'Offline: ${e.toString()}';
     }
 
-    final finalId = id ?? 'source.${baseUrl.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
-    final finalName = name ?? defaultName ?? 'Remote Add-on';
+    final finalId = (id != null && id.isNotEmpty)
+        ? id
+        : 'source.${Uri.parse(baseUrl).host.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
+    final finalName = (name != null && name.isNotEmpty)
+        ? name
+        : (defaultName ?? Uri.parse(baseUrl).host);
 
     return AddonSourceConfig(
       id: finalId,
       name: finalName,
       url: baseUrl,
-      manifestUrl: manifestUrl,
+      manifestUrl: actualManifestUrl,
       version: version,
       isDefault: isDefault,
       isEnabled: true,
       status: status,
       statusMessage: statusMessage,
       lastRefreshed: DateTime.now(),
+      lastError: lastError,
       resources: resources,
       qualityTiers: qualityTiers,
       qualityOptions: qualityOptions,

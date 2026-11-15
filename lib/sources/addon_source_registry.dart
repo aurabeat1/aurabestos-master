@@ -1,21 +1,35 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'models/addon_source_model.dart';
 import 'services/addon_discovery_service.dart';
+import 'services/addon_storage_service.dart';
+import 'services/addon_logger.dart';
 
 /// Central singleton registry managing all default and user-configured add-on sources in AuraBeat.
+/// Fully integrated with persistent storage, BitChord protocol validation, and structured diagnostics.
 class AddonSourceRegistry {
   static final AddonSourceRegistry instance = AddonSourceRegistry._internal();
 
   final AddonDiscoveryService _discoveryService;
+  final AddonStorageService _storageService;
   final List<AddonSourceConfig> _sources = [];
   bool _initialized = false;
 
-  AddonSourceRegistry._internal({AddonDiscoveryService? discoveryService})
-      : _discoveryService = discoveryService ?? AddonDiscoveryService();
+  AddonSourceRegistry._internal({
+    AddonDiscoveryService? discoveryService,
+    AddonStorageService? storageService,
+  })  : _discoveryService = discoveryService ?? AddonDiscoveryService(),
+        _storageService = storageService ?? AddonStorageService.instance;
 
   // For testing
-  factory AddonSourceRegistry.withDiscovery(AddonDiscoveryService discoveryService) {
-    return AddonSourceRegistry._internal(discoveryService: discoveryService);
+  factory AddonSourceRegistry.withDiscovery(
+    AddonDiscoveryService discoveryService, {
+    AddonStorageService? storageService,
+  }) {
+    return AddonSourceRegistry._internal(
+      discoveryService: discoveryService,
+      storageService: storageService,
+    );
   }
 
   List<AddonSourceConfig> get allSources {
@@ -33,7 +47,7 @@ class AddonSourceRegistry {
   List<AddonSourceConfig> get defaultSources =>
       List.unmodifiable(_sources.where((s) => s.isDefault));
 
-  /// Initialize all 6 default sources
+  /// Initialize all 6 default sources and load user-installed add-ons from persistent storage
   Future<void> initialize() async {
     if (_initialized && _sources.isNotEmpty) return;
     _initialized = true;
@@ -48,7 +62,7 @@ class AddonSourceRegistry {
       isDefault: true,
       isEnabled: true,
       status: AddonConnectionStatus.connected,
-      statusMessage: 'Operational · Dedicated Lossless Engine (Cached Archives)',
+      statusMessage: 'Operational · Dedicated Lossless Engine',
       lastRefreshed: DateTime.now(),
       resources: ['search', 'stream', 'metadata'],
       qualityTiers: ['Hi-Res (24-bit/96kHz)', 'CD Lossless (16-bit/44.1kHz)', 'High AAC (320k)'],
@@ -123,7 +137,7 @@ class AddonSourceRegistry {
       upstreamProvider: 'ElJohnzC Multi-Tier Catalog',
     ));
 
-    // Register Source 5: BitChord Hi-Res Add-on (dev.akira.bitchord-hires / juanjob hi res)
+    // Register Source 5: BitChord Hi-Res Add-on (dev.akira.bitchord-hires)
     _registerDefault(AddonSourceConfig(
       id: 'dev.akira.bitchord-hires',
       name: 'BitChord Hi-Res Add-on',
@@ -192,7 +206,34 @@ class AddonSourceRegistry {
     );
     _registerDefault(confihConfig);
 
-    // Asynchronously refresh the live network source in background
+    // Load persisted settings and user-installed custom addons from disk
+    try {
+      final savedSources = await _storageService.loadSavedSources();
+      for (final saved in savedSources) {
+        final existingIdx = _sources.indexWhere((s) => s.id == saved.id);
+        if (existingIdx != -1) {
+          // Restore user settings on default source (enabled state, quality choice, sort order)
+          final existing = _sources[existingIdx];
+          existing.isEnabled = saved.isEnabled;
+          existing.sortOrder = saved.sortOrder;
+          if (saved.selectedQualityOption != null) {
+            existing.selectedQualityOption = saved.selectedQualityOption;
+          }
+        } else {
+          // Restore user-installed custom addon
+          saved.sortOrder = _sources.length;
+          _sources.add(saved);
+        }
+      }
+    } catch (e) {
+      AddonLogger.addonError(
+        operation: 'initialize_storage',
+        errorCategory: 'persistence',
+        details: 'Failed to restore persisted addons: $e',
+      );
+    }
+
+    // Refresh live configuration for network sources asynchronously in background
     unawaited(refreshSource('app.bitchord.confih'));
   }
 
@@ -200,6 +241,7 @@ class AddonSourceRegistry {
     if (!hasDuplicate(source.url, source.id)) {
       source.sortOrder = _sources.length;
       _sources.add(source);
+      AddonLogger.addonLoadedIntoUI(source.id, source.name);
     }
   }
 
@@ -212,13 +254,21 @@ class AddonSourceRegistry {
     });
   }
 
-  /// Add a user-added source with duplicate prevention
+  /// Add a user-added source with duplicate prevention and persistent storage
   bool addSource(AddonSourceConfig config) {
     if (hasDuplicate(config.url, config.id)) {
+      AddonLogger.addonError(
+        operation: 'add_source',
+        addonId: config.id,
+        errorCategory: 'duplicate',
+        details: 'Source with ID "${config.id}" or URL "${config.url}" already exists',
+      );
       return false;
     }
     config.sortOrder = _sources.length;
     _sources.add(config);
+    AddonLogger.addonSaved(config.id, config.name);
+    unawaited(_persistSources());
     return true;
   }
 
@@ -231,6 +281,7 @@ class AddonSourceRegistry {
     for (int i = 0; i < _sources.length; i++) {
       _sources[i].sortOrder = i;
     }
+    unawaited(_persistSources());
   }
 
   /// Set user's per-addon quality option choice
@@ -238,6 +289,12 @@ class AddonSourceRegistry {
     final source = getSourceById(sourceId);
     if (source != null) {
       source.selectedQualityOption = optionValue;
+      final optLabel = source.effectiveAvailableOptions
+          .firstWhere((o) => o.value == optionValue, orElse: () => ManifestQualityOption(value: optionValue, label: optionValue))
+          .label;
+      AddonLogger.qualitySelected(sourceId, optionValue, optLabel);
+      unawaited(_storageService.saveSelectedQuality(sourceId, optionValue));
+      unawaited(_persistSources());
     }
   }
 
@@ -245,10 +302,12 @@ class AddonSourceRegistry {
   bool removeSource(String id) {
     final index = _sources.indexWhere((s) => s.id == id);
     if (index != -1 && !_sources[index].isDefault) {
-      _sources.removeAt(index);
+      final removed = _sources.removeAt(index);
       for (int i = 0; i < _sources.length; i++) {
         _sources[i].sortOrder = i;
       }
+      AddonLogger.addonSaved(id, 'Removed custom addon "${removed.name}"');
+      unawaited(_persistSources());
       return true;
     }
     return false;
@@ -259,6 +318,7 @@ class AddonSourceRegistry {
     final index = _sources.indexWhere((s) => s.id == id);
     if (index != -1) {
       _sources[index].isEnabled = enabled;
+      unawaited(_persistSources());
     }
   }
 
@@ -290,6 +350,7 @@ class AddonSourceRegistry {
           inspected.statusMessage = 'Operational · BitChord Gateway Active';
         }
         _sources[index] = inspected;
+        unawaited(_persistSources());
         return inspected;
       } else {
         // Offline / unreachable: preserve last valid configuration
@@ -316,6 +377,14 @@ class AddonSourceRegistry {
       return _sources.firstWhere((s) => s.id == id);
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<void> _persistSources() async {
+    try {
+      await _storageService.saveSources(_sources);
+    } catch (e) {
+      debugPrint('[AddonSourceRegistry] Error saving sources: $e');
     }
   }
 }

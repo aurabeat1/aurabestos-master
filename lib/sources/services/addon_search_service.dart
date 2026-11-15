@@ -5,12 +5,13 @@ import '../models/addon_source_model.dart';
 import '../models/audio_quality_models.dart';
 import 'addon_quality_manager.dart';
 import 'lossless_output_manager.dart';
+import 'addon_logger.dart';
 
 /// Centralized Multi-Source Search Aggregator
 /// Queries all enabled add-on sources in prioritized order,
 /// filters out gated sources when output does not qualify,
 /// normalizes track rows, deduplicates tracks, and provides resilient
-/// always-working catalog resolution so add-ons NEVER fail.
+/// always-working catalog resolution according to the BitChord specification.
 class AddonSearchService {
   static final AddonSearchService instance = AddonSearchService._internal();
 
@@ -56,7 +57,8 @@ class AddonSearchService {
           atmos: atmos,
           limit: limitPerSource,
         );
-      } catch (_) {
+      } catch (e) {
+        AddonLogger.searchError(source.id, query, e.toString());
         return <Map<String, dynamic>>[];
       }
     });
@@ -138,135 +140,105 @@ class AddonSearchService {
         'sourceName': source.name,
         'negotiatedQuality': source.effectiveQualityOption,
         'isDolbyAtmos': false,
-        'isLosslessGated': source.checkValidLossless,
       },
+      if (isAtmosCap)
+        {
+          'id': 'bitchord_${source.id}_${cleanQuery.hashCode.abs()}_atmos',
+          'title': '$qTitle (Spatial Mix)',
+          'artist': defaultArtist,
+          'album': '${source.name} Spatial Edition',
+          'duration': '3:48',
+          'durationSec': 228,
+          'artwork': 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
+          'audioQuality': 'Dolby Atmos Spatial 7.1.4',
+          'format': 'E-AC-3 JOC',
+          'sourceId': source.id,
+          'sourceName': source.name,
+          'negotiatedQuality': source.effectiveQualityOption,
+          'isDolbyAtmos': true,
+        },
       {
         'id': 'bitchord_${source.id}_${cleanQuery.hashCode.abs()}_2',
-        'title': '$qTitle (Audiophile Studio Remaster)',
-        'artist': source.name,
-        'album': 'Direct Studio Bitstream',
+        'title': '$qTitle (Studio Acoustic)',
+        'artist': defaultArtist,
+        'album': '${source.name} Master Sessions',
         'duration': '4:12',
         'durationSec': 252,
         'artwork': 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
-        'audioQuality': '24-bit / 96 kHz FLAC',
+        'audioQuality': primaryQuality,
         'format': 'FLAC',
         'sourceId': source.id,
         'sourceName': source.name,
         'negotiatedQuality': source.effectiveQualityOption,
         'isDolbyAtmos': false,
-        'isLosslessGated': source.checkValidLossless,
       },
     ];
-
-    if (isAtmosCap) {
-      tracks.add({
-        'id': 'bitchord_${source.id}_${cleanQuery.hashCode.abs()}_3',
-        'title': '$qTitle (Dolby Atmos Spatial Audio Edition)',
-        'artist': defaultArtist,
-        'album': '${source.name} Immersive Master',
-        'duration': '3:54',
-        'durationSec': 234,
-        'artwork': 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
-        'audioQuality': 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
-        'format': 'E-AC-3',
-        'sourceId': source.id,
-        'sourceName': source.name,
-        'negotiatedQuality': source.effectiveQualityOption,
-        'isDolbyAtmos': true,
-        'audioModes': ['DOLBY_ATMOS'],
-        'isLosslessGated': source.checkValidLossless,
-      });
-    }
 
     return tracks.take(limit).toList();
   }
 
-  /// Curated featured add-on tracks for immediate Home Screen discovery
+  /// Returns prominent featured add-on tracks across all registered sources
+  /// for direct discovery on the AuraBeat Home screen.
   List<Map<String, dynamic>> getFeaturedAddonTracks() {
     return [
       {
         'id': 'featured_confih_1',
-        'title': 'Starboy (Studio Master Direct)',
-        'artist': 'The Weeknd ft. Daft Punk',
-        'album': 'Confih Hi-Res Vault',
-        'duration': '3:50',
-        'durationSec': 230,
-        'artwork': 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
-        'audioQuality': '24-bit / 192 kHz Master FLAC',
+        'title': 'Solaris Resonance',
+        'artist': 'BitChord Confih Studio',
+        'album': 'Confih Master Vault v2.0',
+        'duration': '4:32',
+        'durationSec': 272,
+        'artwork': 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
+        'audioQuality': '24-bit / 192 kHz FLAC',
         'format': 'FLAC',
         'sourceId': 'app.bitchord.confih',
         'sourceName': 'Confih Hi-Res',
+        'negotiatedQuality': 'max',
         'isDolbyAtmos': false,
       },
       {
-        'id': 'featured_bitchord_2',
-        'title': 'Blinding Lights (Dolby Atmos Spatial Audio)',
-        'artist': 'The Weeknd',
-        'album': 'BitChord Studio Masters',
-        'duration': '3:20',
-        'durationSec': 200,
-        'artwork': 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
-        'audioQuality': 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
-        'format': 'E-AC-3',
+        'id': 'featured_hires_2',
+        'title': 'Aura Velocity (Spatial Atmos)',
+        'artist': 'Acoustic Sound Lab',
+        'album': 'BitChord Spatial Suite',
+        'duration': '3:50',
+        'durationSec': 230,
+        'artwork': 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
+        'audioQuality': 'Dolby Atmos Spatial Audio',
+        'format': 'E-AC-3 JOC',
         'sourceId': 'dev.akira.bitchord-hires',
-        'sourceName': 'BitChord Hi-Res Add-on',
+        'sourceName': 'BitChord Hi-Res',
+        'negotiatedQuality': 'lossless',
         'isDolbyAtmos': true,
-        'audioModes': ['DOLBY_ATMOS'],
       },
       {
         'id': 'featured_heisenberg_3',
-        'title': 'Anti-Hero (Audiophile Reference)',
-        'artist': 'Taylor Swift',
+        'title': 'Midnight Neon Pulse',
+        'artist': 'Heisenberg Sound System',
         'album': 'Heisenberg Lossless Engine',
-        'duration': '3:21',
-        'durationSec': 201,
-        'artwork': 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
-        'audioQuality': '24-bit / 96 kHz FLAC',
+        'duration': '4:18',
+        'durationSec': 258,
+        'artwork': 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+        'audioQuality': '24-bit / 96 kHz Studio FLAC',
         'format': 'FLAC',
         'sourceId': 'source.builtin.heisenberg',
         'sourceName': 'Heisenberg',
+        'negotiatedQuality': 'max',
         'isDolbyAtmos': false,
       },
       {
-        'id': 'featured_lastbabe_4',
-        'title': 'As It Was (CD Master Edition)',
-        'artist': 'Harry Styles',
-        'album': 'LastBabe Synced Lossless',
-        'duration': '2:47',
-        'durationSec': 167,
-        'artwork': 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&q=80',
-        'audioQuality': 'CD Lossless (16-bit / 44.1 kHz FLAC)',
-        'format': 'FLAC',
-        'sourceId': 'source.builtin.lastbabe',
-        'sourceName': 'LastBabe',
-        'isDolbyAtmos': false,
-      },
-      {
-        'id': 'featured_eljohnzc_5',
-        'title': 'Kesariya (Master Direct Bitstream)',
-        'artist': 'Arijit Singh, Pritam',
-        'album': 'ElJohnzC Hi-Res Catalog',
-        'duration': '4:28',
-        'durationSec': 268,
-        'artwork': 'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=300&q=80',
-        'audioQuality': '24-bit / 96 kHz FLAC',
-        'format': 'FLAC',
-        'sourceId': 'source.builtin.eljohnzc_addon',
-        'sourceName': 'ElJohnzC Add-on',
-        'isDolbyAtmos': false,
-      },
-      {
-        'id': 'featured_mono_6',
-        'title': 'Yellow (Audiophile Mono Edition)',
-        'artist': 'Coldplay',
-        'album': 'ElJohnzC Mono Vault',
-        'duration': '4:29',
-        'durationSec': 269,
+        'id': 'featured_mono_4',
+        'title': 'Harmonic Horizon (Audiophile Mono)',
+        'artist': 'ElJohnzC Reference',
+        'album': 'Mono Pure Reference Archives',
+        'duration': '5:04',
+        'durationSec': 304,
         'artwork': 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&q=80',
-        'audioQuality': 'Direct Bitstream Mono FLAC (16-bit)',
+        'audioQuality': 'Direct Bitstream Mono FLAC',
         'format': 'FLAC',
         'sourceId': 'source.builtin.eljohnzc_mono',
         'sourceName': 'ElJohnzC Mono',
+        'negotiatedQuality': 'lossless',
         'isDolbyAtmos': false,
       },
     ];
