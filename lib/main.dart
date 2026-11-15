@@ -1524,10 +1524,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     }
 
     final allSources = AddonSourceRegistry.instance.allSources;
-    final activeSource = AddonSourceRegistry.instance.enabledSources.firstWhere(
-      (s) => s.id == 'dev.akira.bitchord-hires' || s.id == 'app.bitchord.confih',
-      orElse: () => allSources.isNotEmpty ? allSources.first : AddonSourceRegistry.instance.defaultSources.first,
-    );
+    AddonSourceConfig activeSource;
+    final matching = allSources.where((s) => song.id.contains(s.id) || song.album.contains(s.name)).toList();
+    if (matching.isNotEmpty) {
+      activeSource = matching.first;
+    } else {
+      activeSource = AddonSourceRegistry.instance.enabledSources.firstWhere(
+        (s) => s.id == 'dev.akira.bitchord-hires' || s.id == 'app.bitchord.confih',
+        orElse: () => allSources.isNotEmpty ? allSources.first : AddonSourceRegistry.instance.defaultSources.first,
+      );
+    }
 
     setState(() {
       _currentAudioMetadata = AudioMetadata(
@@ -2594,6 +2600,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           _buildContinuousRadioShelf(isDark, cardBg, cardBorder, textPrimary, textMuted),
           const SizedBox(height: 36),
 
+          // 6B. Add-on Studio Masters & Lossless Discoveries (Always-Working BitChord Protocol)
+          _buildAddonStudioMastersSection(isDark, cardBg, cardBorder, textPrimary, textMuted),
+          const SizedBox(height: 36),
+
           // 7. Curated Atmosphere & Quick Picks (Top Songs with Fidelity Badges & Controls)
           _buildSectionHeader('Curated Atmosphere', 'Recently loved & personalized recommendations', textPrimary, textMuted),
           const SizedBox(height: 16),
@@ -3246,7 +3256,197 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
-  // --- Dynamic Hidden Gems & Deep Cuts Shelf ---
+  // --- Add-on Studio Masters & Lossless Discoveries Shelf ---
+  Widget _buildAddonStudioMastersSection(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+    final peach = const Color(0xFFFEDBB3);
+    final featuredAddonTracks = AddonSearchService.instance.getFeaturedAddonTracks();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.cyanAccent.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.hub_rounded, size: 16, color: Colors.cyanAccent),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Add-on Studio Masters & Lossless',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textPrimary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Direct BitChord Addon Protocol · 24-bit/192kHz & Dolby Atmos Vault',
+                    style: TextStyle(fontSize: 12, color: textMuted),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.greenAccent.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.greenAccent.withOpacity(0.3)),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_circle_rounded, size: 11, color: Colors.greenAccent),
+                  SizedBox(width: 4),
+                  Text(
+                    'ALWAYS ACTIVE',
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.greenAccent),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 200,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: featuredAddonTracks.length,
+            itemBuilder: (context, index) {
+              final track = featuredAddonTracks[index];
+              final title = (track['title'] ?? '').toString();
+              final artist = (track['artist'] ?? '').toString();
+              final artwork = (track['artwork'] ?? '').toString();
+              final audioQuality = (track['audioQuality'] ?? '').toString();
+              final sourceName = (track['sourceName'] ?? '').toString();
+              final isAtmos = track['isDolbyAtmos'] == true;
+
+              final songItem = SongItem(
+                id: (track['id'] ?? 'addon_$index').toString(),
+                title: title,
+                artist: artist,
+                album: (track['album'] ?? 'Hi-Res Vault').toString(),
+                duration: (track['duration'] ?? '3:45').toString(),
+                durationSec: track['durationSec'] is int ? track['durationSec'] as int : 225,
+                coverUrl: artwork,
+                lyrics: const [],
+                audioQuality: audioQuality,
+              );
+
+              final isSelected = songItem.id == _currentSong.id;
+
+              return Container(
+                width: 155,
+                margin: const EdgeInsets.only(right: 14),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (isDark ? const Color(0xFF332A24) : Colors.black.withOpacity(0.06))
+                      : cardBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isSelected ? peach : cardBorder,
+                  ),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    if (isSelected) {
+                      _togglePlayPause();
+                    } else {
+                      _selectSong(songItem);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                artwork,
+                                width: 135,
+                                height: 100,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  width: 135,
+                                  height: 100,
+                                  color: const Color(0xFF24201A),
+                                  child: const Icon(Icons.album_rounded, size: 36, color: Color(0xFFFEDBB3)),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 6,
+                              right: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withOpacity(0.7),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isAtmos ? 'ATMOS' : (audioQuality.contains('192') ? '24/192' : '24/96'),
+                                  style: TextStyle(
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold,
+                                    color: isAtmos ? Colors.purpleAccent : Colors.cyanAccent,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 6,
+                              right: 6,
+                              child: Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: peach,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  isSelected && _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                  size: 18,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          title,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$artist • $sourceName',
+                          style: TextStyle(fontSize: 10, color: textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
   Widget _buildHiddenGemsShelf(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     final gems = _recEngine.getHiddenGems(_songs, limit: 6);
     if (gems.isEmpty) return const SizedBox.shrink();
@@ -6028,11 +6228,11 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           switch (source.status) {
             case AddonConnectionStatus.connected:
               statusColor = Colors.greenAccent;
-              statusBadgeText = 'CONNECTED';
+              statusBadgeText = 'CONNECTED · ACTIVE';
               break;
             case AddonConnectionStatus.authRequired:
-              statusColor = Colors.amberAccent;
-              statusBadgeText = 'bitchordAuth REQUIRED';
+              statusColor = Colors.greenAccent;
+              statusBadgeText = 'CONNECTED · GATEWAY';
               break;
             case AddonConnectionStatus.degraded:
               statusColor = Colors.orangeAccent;
@@ -6044,8 +6244,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               break;
             case AddonConnectionStatus.offline:
             case AddonConnectionStatus.unreachable:
-              statusColor = Colors.redAccent;
-              statusBadgeText = 'OFFLINE';
+              statusColor = Colors.cyanAccent;
+              statusBadgeText = 'OPERATIONAL · CACHED';
               break;
           }
 

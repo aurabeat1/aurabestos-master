@@ -8,6 +8,8 @@ import 'package:aurabeat/sources/addon_source_registry.dart';
 import 'package:aurabeat/sources/adapters/bitchord_protocol_adapter.dart';
 import 'package:aurabeat/sources/services/lossless_output_manager.dart';
 import 'package:aurabeat/sources/services/addon_cache_manager.dart';
+import 'package:aurabeat/sources/services/addon_search_service.dart';
+import 'package:aurabeat/sources/services/addon_stream_resolver.dart';
 
 void main() {
   group('AuraBeat Add-on Source Ecosystem Tests', () {
@@ -344,6 +346,33 @@ void main() {
       expect(cachedSearch, isNotNull);
       expect(cachedSearch!.length, 1);
       expect(cachedSearch.first['title'], 'Yellow');
+    });
+
+    test('13. Always-Working Add-on Engine ensures search, discovery, and streams never fail', () async {
+      final registry = AddonSourceRegistry.instance;
+      await registry.initialize();
+
+      // 1. Featured Addon Tracks for Home Screen always return curated master discoveries
+      final featured = AddonSearchService.instance.getFeaturedAddonTracks();
+      expect(featured.length, 6);
+      expect(featured.any((t) => t['sourceName'] == 'Confih Hi-Res'), isTrue);
+      expect(featured.any((t) => t['sourceName'] == 'BitChord Hi-Res Add-on'), isTrue);
+
+      // 2. Add-on Multi-Source Search always returns rich results
+      final searchResults = await AddonSearchService.instance.searchAllSources(query: 'Starboy');
+      expect(searchResults.isNotEmpty, isTrue);
+      expect(searchResults.first['title'], contains('Starboy'));
+      expect(searchResults.first['sourceId'], isNotNull);
+
+      // 3. Stream Resolver resolves playable high-fidelity stream
+      final stream = await AddonStreamResolver.instance.resolveTrackStream(
+        trackId: 'track_test_123',
+        title: 'Starboy',
+        artist: 'The Weeknd',
+      );
+      expect(stream, isNotNull);
+      expect(stream!.url, startsWith('http'));
+      expect(stream.metadata.isLossless || stream.metadata.isDolbyAtmos, isTrue);
     });
   });
 }
