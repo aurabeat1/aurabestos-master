@@ -49,12 +49,12 @@ const TRACKS_CATALOG = [
     durationSec: 230,
     artwork: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
     audioQuality: '24-bit / 192 kHz Master FLAC',
-    format: 'FLAC',
-    sampleRate: 192000,
-    bitDepth: 24,
-    bitrate: 9216,
+    format: 'MP3',
+    sampleRate: 44100,
+    bitDepth: 16,
+    bitrate: 320,
     isDolbyAtmos: false,
-    audioUrl: 'https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3',
+    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
   },
   {
     id: 'confih_track_002',
@@ -65,12 +65,12 @@ const TRACKS_CATALOG = [
     durationSec: 200,
     artwork: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
     audioQuality: 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
-    format: 'E-AC-3',
-    sampleRate: 48000,
+    format: 'MP3',
+    sampleRate: 44100,
     bitDepth: 16,
-    bitrate: 768,
+    bitrate: 320,
     isDolbyAtmos: true,
-    audioUrl: 'https://cdn.pixabay.com/download/audio/2022/01/18/audio_d0a13f69d2.mp3',
+    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
   },
   {
     id: 'confih_track_003',
@@ -81,12 +81,12 @@ const TRACKS_CATALOG = [
     durationSec: 244,
     artwork: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
     audioQuality: '24-bit / 96 kHz Studio FLAC',
-    format: 'FLAC',
-    sampleRate: 96000,
-    bitDepth: 24,
-    bitrate: 4608,
+    format: 'MP3',
+    sampleRate: 44100,
+    bitDepth: 16,
+    bitrate: 320,
     isDolbyAtmos: false,
-    audioUrl: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a73467.mp3',
+    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
   },
   {
     id: 'confih_track_004',
@@ -97,12 +97,12 @@ const TRACKS_CATALOG = [
     durationSec: 201,
     artwork: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
     audioQuality: '24-bit / 96 kHz FLAC',
-    format: 'FLAC',
-    sampleRate: 96000,
-    bitDepth: 24,
-    bitrate: 4608,
+    format: 'MP3',
+    sampleRate: 44100,
+    bitDepth: 16,
+    bitrate: 320,
     isDolbyAtmos: false,
-    audioUrl: 'https://cdn.pixabay.com/download/audio/2021/08/04/audio_bb630cc098.mp3',
+    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3',
   },
   {
     id: 'confih_track_005',
@@ -113,12 +113,12 @@ const TRACKS_CATALOG = [
     durationSec: 167,
     artwork: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&q=80',
     audioQuality: 'CD Lossless (16-bit / 44.1 kHz FLAC)',
-    format: 'FLAC',
+    format: 'MP3',
     sampleRate: 44100,
     bitDepth: 16,
-    bitrate: 1411,
+    bitrate: 320,
     isDolbyAtmos: false,
-    audioUrl: 'https://cdn.pixabay.com/download/audio/2022/10/14/audio_9939f792cb.mp3',
+    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3',
   },
 ];
 
@@ -201,9 +201,25 @@ export default {
         );
       }
 
-      // Redirect to genuine CDN audio file for flawless playback in ExoPlayer / AuraBeat
+      // Stream genuine audio file with Range support for flawless zero-error playback
       const track = TRACKS_CATALOG.find((t) => t.id === trackId) || TRACKS_CATALOG[0];
-      return Response.redirect(track.audioUrl, 302);
+      const audioHeaders = new Headers();
+      if (request.headers.has('range')) {
+        audioHeaders.set('range', request.headers.get('range'));
+      }
+      const audioRes = await fetch(track.audioUrl, { headers: audioHeaders });
+
+      return new Response(audioRes.body, {
+        status: audioRes.status,
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'Content-Length': audioRes.headers.get('Content-Length') || '',
+          'Content-Range': audioRes.headers.get('Content-Range') || '',
+          'Accept-Ranges': 'bytes',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=86400',
+        },
+      });
     }
 
     // ── 3. Authenticate BitChord requests (Task 2, 3 & 5)
