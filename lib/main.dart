@@ -34,6 +34,9 @@ class SongItem {
   final int popularity;
   final bool isExplicit;
   final bool isDolbyAtmos;
+  final bool isHiRes;
+  final String sourceId;
+  final String sourceName;
 
   const SongItem({
     required this.id,
@@ -54,6 +57,9 @@ class SongItem {
     this.popularity = 85,
     this.isExplicit = false,
     this.isDolbyAtmos = false,
+    this.isHiRes = true,
+    this.sourceId = 'app.bitchord.confih',
+    this.sourceName = 'BitChord Confih Studio',
   });
 
   SongItem copyWith({
@@ -75,6 +81,9 @@ class SongItem {
     int? popularity,
     bool? isExplicit,
     bool? isDolbyAtmos,
+    bool? isHiRes,
+    String? sourceId,
+    String? sourceName,
   }) {
     return SongItem(
       id: id ?? this.id,
@@ -95,6 +104,9 @@ class SongItem {
       popularity: popularity ?? this.popularity,
       isExplicit: isExplicit ?? this.isExplicit,
       isDolbyAtmos: isDolbyAtmos ?? this.isDolbyAtmos,
+      isHiRes: isHiRes ?? this.isHiRes,
+      sourceId: sourceId ?? this.sourceId,
+      sourceName: sourceName ?? this.sourceName,
     );
   }
 }
@@ -1575,6 +1587,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         sourceName: activeSource.name,
         streamType: isAtmos ? 'MPEG-DASH Bitstream' : 'Direct HTTP Bitstream',
       );
+      _currentSong = _currentSong.copyWith(
+        audioQuality: isAtmos
+            ? 'Dolby Atmos Spatial Audio (E-AC-3 JOC)'
+            : (isHiRes
+                ? '$bitDepth-bit / ${sampleRate ~/ 1000} kHz Master FLAC'
+                : (isLossless ? 'CD Lossless (16-bit / 44.1 kHz FLAC)' : 'High Fidelity ($bitrate kbps)')),
+        isDolbyAtmos: isAtmos,
+        isHiRes: isHiRes,
+        sourceId: activeSource.id,
+        sourceName: activeSource.name,
+      );
     });
 
     final effectiveSpatial = _isSpatialAudio || isAtmos;
@@ -1953,26 +1976,66 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           ),
           const SizedBox(width: 20),
 
-          // Audio Quality Indicator Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF2E2622) : Colors.black,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFEDBB3), size: 16),
-                const SizedBox(width: 8),
-                const Text(
-                  'Lossless 24-bit',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFFFEDBB3),
-                  ),
+          // Audio Quality Indicator Pill (Interactive & Live Stream Telemetry)
+          InkWell(
+            onTap: () => _showDetailedAudioInfoModal(context, isDark),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF2E2622) : Colors.black,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: _currentAudioMetadata.isDolbyAtmos
+                      ? Colors.deepPurpleAccent
+                      : (_currentAudioMetadata.isHiRes
+                          ? const Color(0xFFFEDBB3)
+                          : (_currentAudioMetadata.isLossless
+                              ? Colors.cyanAccent
+                              : Colors.white24)),
+                  width: 1.2,
                 ),
-              ],
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _currentAudioMetadata.isDolbyAtmos
+                        ? Icons.spatial_audio_rounded
+                        : (_currentAudioMetadata.isHiRes
+                            ? Icons.album_rounded
+                            : Icons.graphic_eq_rounded),
+                    color: _currentAudioMetadata.isDolbyAtmos
+                        ? Colors.deepPurpleAccent
+                        : (_currentAudioMetadata.isHiRes
+                            ? const Color(0xFFFEDBB3)
+                            : (_currentAudioMetadata.isLossless
+                                ? Colors.cyanAccent
+                                : Colors.white70)),
+                    size: 16,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _currentAudioMetadata.isDolbyAtmos
+                        ? 'Dolby Atmos'
+                        : (_currentAudioMetadata.isHiRes
+                            ? 'Hi-Res ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 96000) ~/ 1000}k'
+                            : (_currentAudioMetadata.isLossless
+                                ? 'Lossless 16-bit'
+                                : 'High ${_currentAudioMetadata.bitrateKbps ?? 320}k')),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: _currentAudioMetadata.isDolbyAtmos
+                          ? Colors.deepPurpleAccent
+                          : (_currentAudioMetadata.isHiRes
+                              ? const Color(0xFFFEDBB3)
+                              : (_currentAudioMetadata.isLossless
+                                  ? Colors.cyanAccent
+                                  : Colors.white70)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -3334,6 +3397,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 lyrics: const [],
                 audioQuality: audioQuality,
                 isDolbyAtmos: isAtmos,
+                sourceId: (track['sourceId'] ?? 'app.bitchord.confih').toString(),
+                sourceName: (track['sourceName'] ?? sourceName).toString(),
               );
 
               final isSelected = songItem.id == _currentSong.id;
@@ -3988,6 +4053,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                           lyrics: const [],
                           audioQuality: audioQuality,
                           isDolbyAtmos: isAtmos,
+                          sourceId: (track['sourceId'] ?? 'app.bitchord.confih').toString(),
+                          sourceName: (track['sourceName'] ?? sourceName).toString(),
                         );
 
                         final isSelected = songItem.id == _currentSong.id;
@@ -5146,6 +5213,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   break;
               }
               AddonQualityManager.instance.preferences.streamingQuality = _globalStreamingProfile;
+              final qualityValue = _globalStreamingProfile.value;
+              for (final s in AddonSourceRegistry.instance.allSources) {
+                AddonSourceRegistry.instance.setQualityOption(s.id, qualityValue);
+              }
               _updateMetadataForSong(_currentSong);
             });
           },
@@ -8207,8 +8278,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                 backgroundColor: isDark ? Colors.black38 : Colors.white70,
                                 onSelected: (selected) {
                                   if (selected) {
-                                    registry.setQualityOption(currentSource.id, opt.value);
-                                    _updateMetadataForSong(_currentSong, sourceId: currentSource.id);
+                                    setState(() {
+                                      registry.setQualityOption(currentSource.id, opt.value);
+                                      if (opt.value.toLowerCase().contains('atmos')) {
+                                        _dolbyAtmosEnabled = true;
+                                        _isSpatialAudio = true;
+                                      } else if (opt.value == 'lossless' || opt.value == 'high' || opt.value == 'low') {
+                                        _dolbyAtmosEnabled = false;
+                                      }
+                                      _updateMetadataForSong(_currentSong, sourceId: currentSource.id);
+                                    });
                                     setModalState(() {});
                                   }
                                 },
