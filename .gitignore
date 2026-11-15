@@ -34,6 +34,9 @@ Local.xcconfig
 __pycache__/
 *.py[cod]
 
+# Node
+node_modules/
+
 # AI coding tool configuration
 AGENTS.md
 CLAUDE.md
