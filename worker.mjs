@@ -159,6 +159,175 @@ async function verifyMedia(trackId, exp, sig) {
   return expectedSig === sig;
 }
 
+function getLandingHtml(host) {
+  const manifestUrl = `https://${host}/manifest.json`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BitChord Confih Studio Add-on</title>
+  <style>
+    :root {
+      --bg: #11100E;
+      --card-bg: #1B1815;
+      --border: #2C2622;
+      --peach: #FEDBB3;
+      --purple: #C084FC;
+      --cyan: #38BDF8;
+      --green: #4ADE80;
+      --text: #F5EBE1;
+      --muted: #A3968B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      max-width: 620px;
+      width: 100%;
+      padding: 32px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.45);
+    }
+    .badge-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .badge-status { background: rgba(74, 222, 128, 0.15); color: var(--green); border: 1px solid rgba(74, 222, 128, 0.3); }
+    .badge-auth { background: rgba(56, 189, 248, 0.15); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-atmos { background: rgba(192, 132, 252, 0.15); color: var(--purple); border: 1px solid rgba(192, 132, 252, 0.3); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    h1 { font-size: 26px; font-weight: 800; color: var(--peach); margin-bottom: 6px; }
+    p.desc { font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 24px; }
+    .copy-box {
+      background: rgba(0,0,0,0.35);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .copy-box code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      color: var(--peach);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    button.copy-btn {
+      background: var(--peach);
+      color: #1a1612;
+      border: none;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button.copy-btn:hover { opacity: 0.9; }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .btn-primary { background: var(--peach); color: #16120F; }
+    .btn-secondary { background: rgba(254, 219, 179, 0.1); color: var(--peach); border: 1px solid var(--border); }
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .endpoints {
+      background: rgba(0,0,0,0.25);
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid var(--border);
+    }
+    .endpoints h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 10px; }
+    .ep-row { display: flex; justify-content: space-between; font-size: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .ep-row:last-child { border-bottom: none; }
+    .ep-method { color: var(--cyan); font-weight: 700; font-family: monospace; }
+    .ep-path { color: var(--peach); font-family: monospace; }
+    .ep-desc { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge-bar">
+      <span class="badge badge-status"><span class="dot"></span> Online</span>
+      <span class="badge badge-auth">BitChord Auth v1</span>
+      <span class="badge badge-atmos">Dolby Atmos 7.1.4</span>
+    </div>
+    <h1>BitChord Confih Studio</h1>
+    <p class="desc">Official BitChord Confih Hi-Res Master Streaming &amp; Discovery Add-on. Supports 24-bit/192kHz Studio Master FLAC and discrete Dolby Atmos spatial audio object beds.</p>
+    <div class="copy-box">
+      <code id="manifestUrl">${manifestUrl}</code>
+      <button class="copy-btn" onclick="navigator.clipboard.writeText('${manifestUrl}'); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy URL', 2000);">Copy URL</button>
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="${manifestUrl}">View Manifest JSON</a>
+      <a class="btn btn-secondary" href="/search?q=starboy">Test Search API</a>
+      <a class="btn btn-secondary" href="bitchord://${host}/manifest.json">Open in BitChord</a>
+    </div>
+    <div class="endpoints">
+      <h2>Add-on API Endpoints</h2>
+      <div class="ep-row">
+        <div><span class="ep-method">GET</span> <span class="ep-path">/manifest.json</span></div>
+        <span class="ep-desc">Public Add-on Manifest</span>
+      </div>
+      <div class="ep-row">
+        <div><span class="ep-method">GET</span> <span class="ep-path">/search?q=...</span></div>
+        <span class="ep-desc">Search Hi-Res &amp; Atmos Catalog</span>
+      </div>
+      <div class="ep-row">
+        <div><span class="ep-method">GET</span> <span class="ep-path">/stream/:id</span></div>
+        <span class="ep-desc">Stream Resolution &amp; Media Token</span>
+      </div>
+      <div class="ep-row">
+        <div><span class="ep-method">GET</span> <span class="ep-path">/media/:id</span></div>
+        <span class="ep-desc">Direct Range Audio Playback</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -178,6 +347,27 @@ export default {
 
     // ── 1. Manifest is always PUBLIC (Task 1)
     if (url.pathname === '/manifest.json' || url.pathname.endsWith('/manifest.json')) {
+      return Response.json(MANIFEST, {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      });
+    }
+
+    // ── Root / Health / Status: Landing Portal or Manifest Fallback
+    if (url.pathname === '/' || url.pathname === '/health' || url.pathname === '/status') {
+      const acceptsHtml = (request.headers.get('accept') || '').includes('text/html');
+      if (acceptsHtml && url.pathname === '/') {
+        return new Response(getLandingHtml(host), {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'public, max-age=3600',
+          },
+        });
+      }
       return Response.json(MANIFEST, {
         headers: {
           'Access-Control-Allow-Origin': '*',
