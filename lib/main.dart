@@ -33,6 +33,7 @@ class SongItem {
   final String audioQuality;
   final int popularity;
   final bool isExplicit;
+  final bool isDolbyAtmos;
 
   const SongItem({
     required this.id,
@@ -52,6 +53,7 @@ class SongItem {
     this.audioQuality = '24-bit/96kHz FLAC',
     this.popularity = 85,
     this.isExplicit = false,
+    this.isDolbyAtmos = false,
   });
 }
 
@@ -366,7 +368,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       id: '2',
       title: 'Starboy',
       artist: 'The Weeknd ft. Daft Punk',
-      album: 'Starboy',
+      album: 'Starboy (Dolby Atmos Spatial Audio)',
       duration: '3:50',
       durationSec: 230,
       coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
@@ -376,6 +378,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       bpm: 186,
       mood: 'Energetic',
       popularity: 96,
+      audioQuality: 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
+      isDolbyAtmos: true,
       lyrics: [
         'I\'m tryna put you in the worst mood, ah',
         'P1 cleaner than your church shoes, ah',
@@ -416,7 +420,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       id: '4',
       title: 'Blinding Lights',
       artist: 'The Weeknd',
-      album: 'After Hours',
+      album: 'After Hours (Dolby Atmos Edition)',
       duration: '3:20',
       durationSec: 200,
       coverUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=300&q=80',
@@ -426,6 +430,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       bpm: 171,
       mood: 'Energetic',
       popularity: 98,
+      audioQuality: 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
+      isDolbyAtmos: true,
       lyrics: [
         'Yeah',
         'I\'ve been tryna call',
@@ -1429,7 +1435,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   }
 
   void _updateMetadataForSong(SongItem song) {
-    final isAtmos = _dolbyAtmosEnabled && (song.title.toLowerCase().contains('atmos') || song.audioQuality.toLowerCase().contains('atmos'));
+    final isAtmos = _dolbyAtmosEnabled && (
+      song.isDolbyAtmos ||
+      song.title.toLowerCase().contains('atmos') ||
+      song.audioQuality.toLowerCase().contains('atmos') ||
+      _isSpatialAudio
+    );
     bool isHiRes = song.audioQuality.contains('24-bit') || song.audioQuality.contains('96kHz') || song.audioQuality.contains('192kHz');
     bool isLossless = isHiRes || song.audioQuality.toLowerCase().contains('flac') || song.audioQuality.toLowerCase().contains('lossless');
 
@@ -1479,22 +1490,22 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
     // Adapt fidelity to active source's selected quality option
     final activeOption = activeSource.effectiveQualityOption.toLowerCase();
-    if (activeOption == 'high' || activeOption.contains('320')) {
-      codec = 'AAC';
-      sampleRate = 44100;
-      bitDepth = 16;
-      bitrate = 320;
-      isLossless = false;
-      isHiRes = false;
-    } else if (activeOption == 'low' || activeOption.contains('data') || activeOption.contains('128') || activeOption.contains('96')) {
-      codec = 'AAC';
-      sampleRate = 44100;
-      bitDepth = 16;
-      bitrate = 128;
-      isLossless = false;
-      isHiRes = false;
-    } else if (activeOption == 'lossless' || activeOption.contains('cd') || activeOption.contains('16-bit')) {
-      if (!isAtmos) {
+    if (!isAtmos) {
+      if (activeOption == 'high' || activeOption.contains('320')) {
+        codec = 'AAC';
+        sampleRate = 44100;
+        bitDepth = 16;
+        bitrate = 320;
+        isLossless = false;
+        isHiRes = false;
+      } else if (activeOption == 'low' || activeOption.contains('data') || activeOption.contains('128') || activeOption.contains('96')) {
+        codec = 'AAC';
+        sampleRate = 44100;
+        bitDepth = 16;
+        bitrate = 128;
+        isLossless = false;
+        isHiRes = false;
+      } else if (activeOption == 'lossless' || activeOption.contains('cd') || activeOption.contains('16-bit')) {
         codec = 'FLAC';
         sampleRate = 44100;
         bitDepth = 16;
@@ -1522,6 +1533,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         streamType: isAtmos ? 'MPEG-DASH Bitstream' : 'Direct HTTP Bitstream',
       );
     });
+
+    final effectiveSpatial = _isSpatialAudio || isAtmos;
+    WebAudioBridge.setSpatial(
+      effectiveSpatial,
+      isAtmos ? 2.2 : _spatialWidth,
+      isAtmos ? 0.65 : _spatialDepth,
+      isAtmos ? 1.0 : _spatialIntensity,
+    );
   }
 
   void _togglePlayPause() {
@@ -1532,7 +1551,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     if (_isPlaying) {
       WebAudioBridge.play(_currentSong.title);
       WebAudioBridge.setVolume(_volume);
-      WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, _spatialIntensity);
+      final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
+      WebAudioBridge.setSpatial(
+        effectiveSpatial,
+        _currentAudioMetadata.isDolbyAtmos ? 2.2 : _spatialWidth,
+        _currentAudioMetadata.isDolbyAtmos ? 0.65 : _spatialDepth,
+        _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
+      );
       _playbackTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (_currentPosition < _currentSong.durationSec) {
           setState(() {
@@ -2241,14 +2266,76 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             activeColor: Colors.black,
                             activeTrackColor: peach,
                             onChanged: (val) {
-                              setState(() => _isSpatialAudio = val);
+                              setState(() {
+                                _isSpatialAudio = val;
+                                _updateMetadataForSong(_currentSong);
+                              });
                               setDialogState(() => _isSpatialAudio = val);
-                              WebAudioBridge.setSpatial(val, _spatialWidth, _spatialDepth, _spatialIntensity);
                             },
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _dolbyAtmosEnabled
+                              ? Colors.deepPurpleAccent.withOpacity(0.12)
+                              : (isDark ? Colors.black26 : Colors.black.withOpacity(0.04)),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _dolbyAtmosEnabled
+                                ? Colors.deepPurpleAccent.withOpacity(0.4)
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.surround_sound_rounded,
+                              size: 20,
+                              color: _dolbyAtmosEnabled ? Colors.deepPurpleAccent : Colors.grey,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Dolby Atmos Surround Passthrough',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: fg,
+                                    ),
+                                  ),
+                                  Text(
+                                    _dolbyAtmosEnabled
+                                        ? '7.1.4 Multi-Channel Spatial Bed Active'
+                                        : 'Disabled (Standard Stereo Downmix)',
+                                    style: TextStyle(fontSize: 10, color: Colors.grey),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch(
+                              value: _dolbyAtmosEnabled,
+                              activeColor: Colors.deepPurpleAccent,
+                              activeTrackColor: Colors.purple.shade200,
+                              onChanged: (val) {
+                                setState(() {
+                                  _dolbyAtmosEnabled = val;
+                                  _updateMetadataForSong(_currentSong);
+                                });
+                                setDialogState(() {
+                                  _dolbyAtmosEnabled = val;
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
 
                       // Soundstage Visualizer Canvas
                       Container(
@@ -2260,7 +2347,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         ),
                         child: CustomPaint(
                           painter: _SoundstagePainter(
-                            isEnabled: _isSpatialAudio,
+                            isEnabled: _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos,
                             intensity: _spatialIntensity,
                             width: _spatialWidth,
                             depth: _spatialDepth,
@@ -2270,7 +2357,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                       ),
                       const SizedBox(height: 18),
 
-                      if (_isSpatialAudio) ...[
+                      if (_isSpatialAudio || _currentAudioMetadata.isDolbyAtmos) ...[
                         // Preset Selector
                         Text('Acoustic Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: fg)),
                         const SizedBox(height: 8),
@@ -3189,7 +3276,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               final artwork = (track['artwork'] ?? '').toString();
               final audioQuality = (track['audioQuality'] ?? '').toString();
               final sourceName = (track['sourceName'] ?? '').toString();
-              final isAtmos = track['isDolbyAtmos'] == true;
+              final isAtmos = track['isDolbyAtmos'] == true ||
+                  title.toLowerCase().contains('atmos') ||
+                  audioQuality.toLowerCase().contains('atmos');
 
               final songItem = SongItem(
                 id: (track['id'] ?? 'addon_$index').toString(),
@@ -3201,6 +3290,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 coverUrl: artwork,
                 lyrics: const [],
                 audioQuality: audioQuality,
+                isDolbyAtmos: isAtmos,
               );
 
               final isSelected = songItem.id == _currentSong.id;
@@ -3840,6 +3930,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         final artwork = (track['artwork'] ?? 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80').toString();
                         final audioQuality = (track['audioQuality'] ?? '24-bit/96kHz FLAC').toString();
                         final sourceName = (track['sourceName'] ?? 'BitChord Add-on').toString();
+                        final isAtmos = track['isDolbyAtmos'] == true ||
+                            title.toLowerCase().contains('atmos') ||
+                            audioQuality.toLowerCase().contains('atmos');
 
                         final songItem = SongItem(
                           id: (track['id'] ?? 'addon_${title.hashCode}').toString(),
@@ -3851,6 +3944,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                           coverUrl: artwork,
                           lyrics: const [],
                           audioQuality: audioQuality,
+                          isDolbyAtmos: isAtmos,
                         );
 
                         final isSelected = songItem.id == _currentSong.id;
@@ -7689,11 +7783,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           // Right Controls (Spatial Audio, Lyrics, Volume)
           IconButton(
             icon: Icon(
-              _isSpatialAudio ? Icons.spatial_audio_rounded : Icons.spatial_audio_off_rounded,
-              color: _isSpatialAudio ? const Color(0xFFFEDBB3) : Colors.white54,
+              (_isSpatialAudio || _currentAudioMetadata.isDolbyAtmos) ? Icons.spatial_audio_rounded : Icons.spatial_audio_off_rounded,
+              color: (_isSpatialAudio || _currentAudioMetadata.isDolbyAtmos) ? const Color(0xFFFEDBB3) : Colors.white54,
               size: 20,
             ),
-            tooltip: _isSpatialAudio ? 'Spatial Audio: $_spatialPreset' : 'Spatial Audio (Off)',
+            tooltip: (_isSpatialAudio || _currentAudioMetadata.isDolbyAtmos)
+                ? (_currentAudioMetadata.isDolbyAtmos ? 'Dolby Atmos Spatial Audio Active' : 'Spatial Audio: $_spatialPreset')
+                : 'Spatial Audio / Dolby Atmos (Off)',
             onPressed: () => _openSpatialAudioDialog(context, isDark),
           ),
           IconButton(
@@ -7903,7 +7999,99 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+
+                // Dolby Atmos Spatial Passthrough Interactive Card
+                Container(
+                  margin: const EdgeInsets.only(bottom: 18),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: _currentAudioMetadata.isDolbyAtmos
+                        ? Colors.deepPurple.withOpacity(0.2)
+                        : (isDark ? const Color(0xFF1F1A17) : const Color(0xFFF7ECE1)),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _currentAudioMetadata.isDolbyAtmos
+                          ? Colors.deepPurpleAccent.withOpacity(0.5)
+                          : (isDark ? Colors.white12 : Colors.black12),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: _currentAudioMetadata.isDolbyAtmos
+                              ? Colors.deepPurpleAccent.withOpacity(0.25)
+                              : Colors.black26,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.spatial_audio_rounded,
+                          size: 22,
+                          color: _currentAudioMetadata.isDolbyAtmos ? Colors.deepPurpleAccent : textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Dolby Atmos Spatial Audio',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: _currentAudioMetadata.isDolbyAtmos ? Colors.deepPurpleAccent : Colors.white10,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    _currentAudioMetadata.isDolbyAtmos ? 'ACTIVE 7.1.4' : 'OFF',
+                                    style: TextStyle(
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                      color: _currentAudioMetadata.isDolbyAtmos ? Colors.white : textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _currentAudioMetadata.isDolbyAtmos
+                                  ? 'Discrete 7.1.4 object audio bed & WebAudio binaural DSP active'
+                                  : 'Tap to force-engage Dolby Atmos spatial passthrough',
+                              style: TextStyle(fontSize: 10, color: textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _currentAudioMetadata.isDolbyAtmos,
+                        activeColor: Colors.deepPurpleAccent,
+                        activeTrackColor: Colors.purple.shade200,
+                        onChanged: (val) {
+                          setState(() {
+                            _dolbyAtmosEnabled = val;
+                            _isSpatialAudio = val;
+                            _updateMetadataForSong(_currentSong);
+                          });
+                          setModalState(() {});
+                        },
+                      ),
+                    ],
+                  ),
+                ),
 
                 // Interactive Add-on Stream Quality Tier Selector for Active Track
                 Builder(

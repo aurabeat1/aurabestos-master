@@ -49,10 +49,16 @@
       var spatialIntensity = 0.90;
       var masterGain = null;
       var currentVolume = 1.0;
+      var channelLeftGain = null;
+      var channelRightGain = null;
       var leftPanner = null;
       var rightPanner = null;
       var crossGainL = null;
       var crossGainR = null;
+      var delayL = null;
+      var delayR = null;
+      var filterL = null;
+      var filterR = null;
       var oscList = [];
       var chordTimer = null;
 
@@ -74,13 +80,16 @@
         masterGain = ctx.createGain();
         masterGain.gain.setValueAtTime(currentVolume, ctx.currentTime);
 
-        var delayL = ctx.createDelay(0.05);
-        var delayR = ctx.createDelay(0.05);
-        delayL.delayTime.setValueAtTime(0.015, ctx.currentTime);
-        delayR.delayTime.setValueAtTime(0.015, ctx.currentTime);
+        channelLeftGain = ctx.createGain();
+        channelRightGain = ctx.createGain();
 
-        var filterL = ctx.createBiquadFilter();
-        var filterR = ctx.createBiquadFilter();
+        delayL = ctx.createDelay(0.05);
+        delayR = ctx.createDelay(0.05);
+        delayL.delayTime.setValueAtTime(0.0012, ctx.currentTime); // ~1.2ms HRTF ITD
+        delayR.delayTime.setValueAtTime(0.0012, ctx.currentTime);
+
+        filterL = ctx.createBiquadFilter();
+        filterR = ctx.createBiquadFilter();
         filterL.type = 'lowpass';
         filterR.type = 'lowpass';
         filterL.frequency.setValueAtTime(1400, ctx.currentTime);
@@ -93,8 +102,33 @@
 
         leftPanner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
         rightPanner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-        if (leftPanner) leftPanner.pan.setValueAtTime(-0.8, ctx.currentTime);
-        if (rightPanner) rightPanner.pan.setValueAtTime(0.8, ctx.currentTime);
+
+        if (leftPanner && rightPanner) {
+          leftPanner.pan.setValueAtTime(-0.8, ctx.currentTime);
+          rightPanner.pan.setValueAtTime(0.8, ctx.currentTime);
+
+          // Direct channel paths to panners
+          channelLeftGain.connect(leftPanner);
+          channelRightGain.connect(rightPanner);
+
+          // Crossfeed HRTF paths: Left -> delayL -> filterL -> crossGainL -> rightPanner
+          channelLeftGain.connect(delayL);
+          delayL.connect(filterL);
+          filterL.connect(crossGainL);
+          crossGainL.connect(rightPanner);
+
+          // Crossfeed HRTF paths: Right -> delayR -> filterR -> crossGainR -> leftPanner
+          channelRightGain.connect(delayR);
+          delayR.connect(filterR);
+          filterR.connect(crossGainR);
+          crossGainR.connect(leftPanner);
+
+          leftPanner.connect(masterGain);
+          rightPanner.connect(masterGain);
+        } else {
+          channelLeftGain.connect(masterGain);
+          channelRightGain.connect(masterGain);
+        }
 
         masterGain.connect(ctx.destination);
       }
@@ -102,8 +136,8 @@
       function updateDSP() {
         if (!ctx) return;
         var effWidth = isSpatial ? (1.0 + (spatialWidth - 1.0) * spatialIntensity) : 1.0;
-        var effCross = isSpatial ? (0.28 * spatialDepth * spatialIntensity) : 0.0;
-        var pan = Math.min(Math.max((effWidth - 1.0) * 0.7 + 0.3, 0.3), 1.0);
+        var effCross = isSpatial ? (0.35 * spatialDepth * spatialIntensity) : 0.0;
+        var pan = Math.min(Math.max((effWidth - 1.0) * 0.7 + 0.35, 0.35), 1.0);
 
         if (leftPanner) leftPanner.pan.setTargetAtTime(-pan, ctx.currentTime, 0.05);
         if (rightPanner) rightPanner.pan.setTargetAtTime(pan, ctx.currentTime, 0.05);
@@ -135,16 +169,12 @@
           gain.gain.linearRampToValueAtTime(0.65 / Math.sqrt(chord.length), ctx.currentTime + 0.5);
           gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.8);
 
-          if (i % 2 === 0 && leftPanner) {
-            osc.connect(gain);
-            gain.connect(leftPanner);
-            leftPanner.connect(masterGain);
-          } else if (rightPanner) {
-            osc.connect(gain);
-            gain.connect(rightPanner);
-            rightPanner.connect(masterGain);
+          osc.connect(gain);
+          if (i % 2 === 0 && channelLeftGain) {
+            gain.connect(channelLeftGain);
+          } else if (channelRightGain) {
+            gain.connect(channelRightGain);
           } else {
-            osc.connect(gain);
             gain.connect(masterGain);
           }
 

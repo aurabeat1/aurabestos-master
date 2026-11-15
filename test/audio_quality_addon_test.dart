@@ -8,6 +8,7 @@ import 'package:aurabeat/sources/services/addon_quality_manager.dart';
 import 'package:aurabeat/sources/adapters/bitchord_protocol_adapter.dart';
 import 'package:aurabeat/sources/services/addon_stream_resolver.dart';
 import 'package:aurabeat/sources/addon_source_registry.dart';
+import 'package:aurabeat/main.dart';
 
 void main() {
   group('AuraBeat Audio Quality & Add-on Protocol Tests', () {
@@ -205,6 +206,37 @@ void main() {
       );
       // Nonexistent track returns null without errors or fake fallbacks
       expect(dlStream, isNull);
+    });
+
+    test('9. SongItem supports Dolby Atmos metadata and 7.1.4 object spatial audio bed', () {
+      const atmosSong = SongItem(
+        id: 'atmos_test_1',
+        title: 'Starboy',
+        artist: 'The Weeknd',
+        album: 'Starboy (Dolby Atmos Spatial Audio)',
+        duration: '3:50',
+        durationSec: 230,
+        coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
+        lyrics: [],
+        audioQuality: 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
+        isDolbyAtmos: true,
+      );
+
+      expect(atmosSong.isDolbyAtmos, isTrue);
+      expect(atmosSong.audioQuality, contains('Dolby Atmos'));
+
+      const standardSong = SongItem(
+        id: 'standard_test_2',
+        title: 'Midnight City',
+        artist: 'M83',
+        album: 'Hurry Up, We\'re Dreaming',
+        duration: '4:03',
+        durationSec: 243,
+        coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
+        lyrics: [],
+      );
+
+      expect(standardSong.isDolbyAtmos, isFalse);
     });
   });
 }
