@@ -1559,6 +1559,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       channels = 2;
       isLossless = true;
       isHiRes = false;
+    } else if (activeOption == 'hires' || activeOption.contains('96')) {
+      codec = 'FLAC';
+      sampleRate = 96000;
+      bitDepth = 24;
+      bitrate = 4608;
+      channels = 2;
+      isLossless = true;
+      isHiRes = true;
     } else {
       // Default / Max: 24-bit / 192 kHz FLAC Hi-Res Master
       codec = 'FLAC';
