@@ -176,6 +176,11 @@ export default {
       );
     }
 
+    // Fallback: If static ASSETS binding exists, serve web player assets
+    if (env?.ASSETS) {
+      return await env.ASSETS.fetch(request);
+    }
+
     return Response.json({ error: 'not_found' }, { status: 404 });
   },
 };
