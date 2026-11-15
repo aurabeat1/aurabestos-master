@@ -168,7 +168,7 @@ class AudioMetadata {
       return 'CD Lossless · $bd / $sr $codec';
     }
     if (bitrateKbps != null) {
-      return 'High Fidelity · ${bitrateKbps} kbps $codec';
+      return 'High Fidelity · $bitrateKbps kbps $codec';
     }
     return '$codec Standard';
   }

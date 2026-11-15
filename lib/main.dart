@@ -277,12 +277,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   // Audio Quality & AuraBeat Master Engine Settings (Phase 5, 11)
   GlobalQualityProfile _globalStreamingProfile = GlobalQualityProfile.hires;
   String _preferredAudioFormat = 'Auto';
-  bool _preferFlac = true;
   bool _preferHiRes = true;
   bool _preferLossless = true;
   bool _strictLossless = false;
   bool _allowLossyFallback = true;
-  String _dolbyAtmosPreference = 'Auto (Spatial Passthrough)';
   String _wifiStreamingQuality = 'Lossless FLAC (24-bit/96kHz)';
   String _cellularStreamingQuality = 'High AAC (256kbps)';
   bool _dolbyAtmosEnabled = true;
@@ -1417,63 +1415,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     ),
   ];
 
-  final List<PlaylistItem> _madeForYouPlaylists = const [
-    PlaylistItem(
-      id: 'p1',
-      title: 'Daily Mix 1',
-      description: 'M83, Kavinsky, The Weeknd & more',
-      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80',
-      trackCount: '50 tracks',
-      badge: 'DAILY MIX',
-      accentColor: Color(0xFFFEDBB3),
-    ),
-    PlaylistItem(
-      id: 'p2',
-      title: 'Recommended For You',
-      description: 'French Touch & harmonic electro grooves',
-      coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&q=80',
-      trackCount: '45 tracks',
-      badge: 'TASTE PROFILE',
-      accentColor: Colors.orangeAccent,
-    ),
-    PlaylistItem(
-      id: 'p3',
-      title: 'Based On Your Taste',
-      description: 'Psychedelic pop & ambient chillwave',
-      coverUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&q=80',
-      trackCount: '60 tracks',
-      badge: 'HARMONIC',
-      accentColor: Colors.pinkAccent,
-    ),
-    PlaylistItem(
-      id: 'p4',
-      title: 'Artist Spotlight',
-      description: 'The Weeknd: All the iconic cuts',
-      coverUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=300&q=80',
-      trackCount: '35 tracks',
-      badge: 'SPOTLIGHT',
-      accentColor: Colors.redAccent,
-    ),
-    PlaylistItem(
-      id: 'p5',
-      title: 'Discover Weekly',
-      description: '30 fresh discoveries refreshed Monday',
-      coverUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
-      trackCount: '30 tracks',
-      badge: 'DISCOVERY',
-      accentColor: Colors.purpleAccent,
-    ),
-    PlaylistItem(
-      id: 'p6',
-      title: 'New Music For You',
-      description: 'Fresh drops tailored to your listening vibes',
-      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80',
-      trackCount: '28 tracks',
-      badge: 'NEW DROPS',
-      accentColor: Colors.tealAccent,
-    ),
-  ];
-
   late SongItem _currentSong;
 
   @override
@@ -1984,113 +1925,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   child: const Icon(Icons.person, size: 20, color: Color(0xFFFEDBB3)),
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAestheticHero(bool isDark) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF241E1A) : const Color(0xFFFFF3E4),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.35 : 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 32),
-      child: Row(
-        children: [
-          // Central Hero Image matching the User's uploaded picture
-          Container(
-            width: 140,
-            height: 140,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEDBB3),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.black.withOpacity(0.12)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.15),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: const Center(
-              child: AuraLogo(
-                size: 96,
-                circleColor: Colors.black,
-                waveColor: Color(0xFFFEDBB3),
-              ),
-            ),
-          ),
-          const SizedBox(width: 32),
-
-          // Hero Text Content
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    'BEIGE AESTHETIC EDITION',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.4,
-                      color: Color(0xFFFEDBB3),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Pure Acoustic Harmony',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.6,
-                    color: isDark ? const Color(0xFFFEDBB3) : const Color(0xFF141210),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Stream the complete YouTube Music catalog with ad-free lossless audio, AI beat transitions, and calm aesthetic simplicity.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: isDark ? Colors.white70 : const Color(0xFF6B584C),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: () => _selectSong(_songs.first),
-                  icon: const Icon(Icons.play_arrow_rounded, color: Color(0xFFFEDBB3), size: 22),
-                  label: const Text(
-                    'Play Acoustic Flow',
-                    style: TextStyle(color: Color(0xFFFEDBB3), fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.black,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                  ),
-                ),
-              ],
             ),
           ),
         ],
@@ -4752,7 +4586,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     final showPersonalization = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 7) &&
         matchesSearch(['personalization', 'recommendation', 'taste', 'ai', 'autoplay', 'search', 'discovery', 'radio', 'history', 'reset']);
     final showAddons = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 8) &&
-        matchesSearch(['addon', 'add-on', 'source', 'sources', 'bitchord', 'confih', 'heisenberg', 'lastbabe', 'eljohnzc', 'manifest', 'hires', 'mono']);
+        matchesSearch(['addon', 'add-on', 'source', 'sources', 'all', 'all show', 'show', 'show sources', 'bitchord', 'confih', 'heisenberg', 'lastbabe', 'eljohnzc', 'manifest', 'hires', 'mono']);
     final showAbout = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 6) &&
         matchesSearch(['about', 'version', 'aurabeat', 'github', 'discord', 'diagnostics', 'nerd', 'logs', 'developer']);
 
@@ -4761,7 +4595,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Title & Subtitle
+          // Top Title & Subtitle with Quick Sources Access Pill
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -4780,30 +4614,62 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'All settings organized into dedicated categories: audio fidelity, spatial DSP, visual aesthetics, storage, and cloud data.',
+                      'All settings & add-on sources: 6 active BitChord providers, audio fidelity, spatial DSP, and themes.',
                       style: TextStyle(fontSize: 13, color: textMuted),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF26201D) : const Color(0xFFFFF4E6),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: cardBorder),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.verified_rounded, color: Color(0xFFFEDBB3), size: 16),
-                    const SizedBox(width: 8),
-                    Text(
-                      'AuraBeat Pro v1.0',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+              Wrap(
+                spacing: 8,
+                children: [
+                  InkWell(
+                    onTap: () => setState(() => _selectedSettingsCategory = 8),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.cyanAccent.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.cyanAccent.withOpacity(0.4)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.extension_rounded, color: Colors.cyanAccent, size: 16),
+                          const SizedBox(width: 6),
+                          Text(
+                            'All 6 Sources',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.cyanAccent : const Color(0xFF007575),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF26201D) : const Color(0xFFFFF4E6),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: cardBorder),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.verified_rounded, color: Color(0xFFFEDBB3), size: 16),
+                        const SizedBox(width: 8),
+                        Text(
+                          'AuraBeat Pro v1.0',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -4827,7 +4693,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     onChanged: (val) => setState(() => _settingsSearchQuery = val),
                     controller: TextEditingController(text: _settingsSearchQuery)..selection = TextSelection.fromPosition(TextPosition(offset: _settingsSearchQuery.length)),
                     decoration: InputDecoration(
-                      hintText: 'Search all settings, audio quality, spatial DSP, cache, themes...',
+                      hintText: 'Search all settings, add-on sources, audio quality, spatial DSP...',
                       hintStyle: TextStyle(color: textMuted, fontSize: 13),
                       border: InputBorder.none,
                       isDense: true,
@@ -4847,11 +4713,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           ),
           const SizedBox(height: 20),
 
-          // Category Pills Selector ("All Categories Way")
+          // Category Pills Selector ("All Categories Way" with Add-on Sources upfront)
           _buildSettingsCategoryBar(isDark, textPrimary, textMuted),
           const SizedBox(height: 28),
 
-          // Categorized Setting Panels
+          // Categorized Setting Panels (Add-on Sources First Priority)
+          if (showAddons) ...[
+            _buildAddonSourcesSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
+            const SizedBox(height: 24),
+          ],
+
           if (showAudioQuality) ...[
             _buildAudioQualitySettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
             const SizedBox(height: 24),
@@ -4879,11 +4750,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
           if (showPersonalization) ...[
             _buildPersonalizationSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
-            const SizedBox(height: 24),
-          ],
-
-          if (showAddons) ...[
-            _buildAddonSourcesSettingsCard(isDark, cardBg, cardBorder, textPrimary, textMuted),
             const SizedBox(height: 24),
           ],
 
@@ -4927,14 +4793,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   Widget _buildSettingsCategoryBar(bool isDark, Color textPrimary, Color textMuted) {
     final categories = [
       {'id': 0, 'label': 'All Categories', 'icon': Icons.grid_view_rounded, 'color': const Color(0xFFFEDBB3)},
+      {'id': 8, 'label': 'Add-on Sources (All 6)', 'icon': Icons.extension_rounded, 'color': Colors.cyanAccent},
       {'id': 1, 'label': 'Audio Quality', 'icon': Icons.graphic_eq_rounded, 'color': Colors.purpleAccent},
       {'id': 2, 'label': 'Playback & Spatial DSP', 'icon': Icons.spatial_audio_rounded, 'color': Colors.orangeAccent},
+      {'id': 7, 'label': 'Personalization & AI', 'icon': Icons.auto_awesome, 'color': Colors.amberAccent},
       {'id': 3, 'label': 'Appearance & Themes', 'icon': Icons.palette_rounded, 'color': Colors.pinkAccent},
       {'id': 4, 'label': 'Downloads & Storage', 'icon': Icons.folder_zip_rounded, 'color': Colors.lightBlueAccent},
       {'id': 5, 'label': 'Your Data & Backup', 'icon': Icons.cloud_sync_rounded, 'color': Colors.indigoAccent},
       {'id': 6, 'label': 'About & Diagnostics', 'icon': Icons.info_rounded, 'color': Colors.tealAccent},
-      {'id': 7, 'label': 'Personalization & AI', 'icon': Icons.auto_awesome, 'color': Colors.amberAccent},
-      {'id': 8, 'label': 'Add-on Sources', 'icon': Icons.extension_rounded, 'color': Colors.cyanAccent},
     ];
 
     return SingleChildScrollView(
@@ -6216,7 +6082,121 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         ),
         const SizedBox(height: 16),
 
-        // 3. Prioritized List of Add-on Sources
+        // All 6 Sources Quick Matrix (All Show)
+        Container(
+          margin: const EdgeInsets.only(bottom: 20),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.black.withOpacity(0.3) : Colors.white.withOpacity(0.7),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.apps_rounded, size: 15, color: Colors.cyanAccent),
+                  const SizedBox(width: 8),
+                  Text(
+                    'All 6 Default Sources Overview',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${allSources.length} sources registered',
+                    style: TextStyle(fontSize: 10, color: textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth > 500;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: isWide ? 3 : 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: isWide ? 2.6 : 2.0,
+                    ),
+                    itemCount: allSources.length,
+                    itemBuilder: (context, idx) {
+                      final s = allSources[idx];
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF221C19) : const Color(0xFFFAF3EB),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: s.isEnabled ? Colors.cyanAccent.withOpacity(0.3) : Colors.transparent,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: s.isEnabled ? Colors.cyanAccent.withOpacity(0.12) : Colors.white10,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.hub_rounded,
+                                size: 14,
+                                color: s.isEnabled ? Colors.cyanAccent : textMuted,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '#${idx + 1} ${s.name}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: s.isEnabled ? textPrimary : textMuted,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    s.isEnabled ? 'ACTIVE · CONNECTED' : 'DISABLED',
+                                    style: TextStyle(
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.bold,
+                                      color: s.isEnabled ? Colors.greenAccent : textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch.adaptive(
+                              value: s.isEnabled,
+                              activeColor: peach,
+                              onChanged: (val) {
+                                setState(() {
+                                  registry.setEnabled(s.id, val);
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+
+        // 3. Prioritized List of Add-on Sources (Detailed Cards)
         ...allSources.asMap().entries.map((entry) {
           final index = entry.key;
           final source = entry.value;
