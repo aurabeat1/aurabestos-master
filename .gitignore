@@ -30,6 +30,10 @@ Local.xcconfig
 .debug/
 .dart_tool/
 
+# Python
+__pycache__/
+*.py[cod]
+
 # AI coding tool configuration
 AGENTS.md
 CLAUDE.md
