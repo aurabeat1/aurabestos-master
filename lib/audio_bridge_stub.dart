@@ -42,13 +42,17 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
-  static void setBassBoost(bool enabled, [double gainDb = 12.0]) {
+  static void setBassBoost(bool enabled, [double gainDb = 14.0]) {
     try {
       _channel.invokeMethod('setBassBoost', {
         'enabled': enabled,
         'gainDb': gainDb,
       });
     } catch (_) {}
+  }
+
+  static void setSubBass(bool enabled, [double gainDb = 14.0]) {
+    setBassBoost(enabled, gainDb);
   }
 
   static void setEqBand(int index, double gainDb) {

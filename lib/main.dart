@@ -371,9 +371,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   double _crossfadeDuration = 3.5;
   bool _automixEnabled = true;
   bool _bassBoostEnabled = true;
-  double _bassBoostGain = 12.0;
-  List<double> _equalizerBands = [0.0, 1.5, 2.0, 0.5, -0.5, 1.0, 2.5]; // 32Hz, 64Hz, 250Hz, 1kHz, 4kHz, 8kHz, 16kHz
-  String _equalizerPreset = 'Aura Signature';
+  double _bassBoostGain = 14.0;
+  List<double> _equalizerBands = [6.5, 5.0, 2.0, 0.0, -0.5, 0.5, 1.5]; // 32Hz (Sub-Bass), 64Hz (Punch), 250Hz, 1kHz, 4kHz, 8kHz, 16kHz
+  String _equalizerPreset = 'Sub Bass';
 
   // Appearance Settings
   bool _syncedLyricsKaraoke = true;
@@ -1723,7 +1723,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     });
 
     if (_isPlaying) {
-      WebAudioBridge.play(_currentSong.title, _currentSong.streamUrl);
+      WebAudioBridge.play(_currentSong.title, _currentSong.streamUrl, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
       WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
       WebAudioBridge.setEqualizer(_equalizerBands);
@@ -1787,7 +1787,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     });
     _updateMetadataForSong(targetSong);
     if (_isPlaying) {
-      WebAudioBridge.play(_currentSong.title, _currentSong.streamUrl);
+      WebAudioBridge.play(_currentSong.title, _currentSong.streamUrl, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
       WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
       WebAudioBridge.setEqualizer(_equalizerBands);
@@ -5776,8 +5776,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
         // Deep Bass Boost & 808 Sub-Bass
         _buildSettingSwitchRow(
-          'Deep Bass Boost & Sub-Bass (+12dB)',
-          'Resonant 45Hz sub-bass punch and 80Hz low-shelf acoustic power',
+          'Deep Bass Boost & 808 Sub-Bass (+${_bassBoostGain.toStringAsFixed(0)}dB)',
+          'Resonant 35Hz-45Hz sub-bass punch and 80Hz low-shelf acoustic power (Active by default)',
           _bassBoostEnabled,
           (val) {
             setState(() => _bassBoostEnabled = val);
@@ -5786,12 +5786,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           isDark,
           textPrimary,
           textMuted,
-          badge: '+${_bassBoostGain.toStringAsFixed(0)}dB',
+          badge: '+${_bassBoostGain.toStringAsFixed(0)}dB SUB-BASS',
         ),
         if (_bassBoostEnabled) ...[
           _buildSettingSliderRow(
-            'Bass Boost Intensity',
-            'Subwoofer punch and low-frequency resonant gain',
+            'Sub-Bass & Bass Intensity',
+            'Subwoofer punch and low-frequency resonant gain (Default: +14.0dB)',
             _bassBoostGain,
             3.0,
             18.0,
@@ -5815,10 +5815,11 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         Wrap(
           spacing: 8,
           children: [
-            _buildEqPresetButton('Flat', [0, 0, 0, 0, 0, 0, 0], isDark),
-            _buildEqPresetButton('Bass Boost', [4.0, 3.0, 1.5, 0, 0, 0.5, 1.0], isDark),
-            _buildEqPresetButton('Vocal', [-1.0, 0, 1.0, 3.0, 2.5, 1.0, 0], isDark),
-            _buildEqPresetButton('Aura Signature', [0.0, 1.5, 2.0, 0.5, -0.5, 1.0, 2.5], isDark),
+            _buildEqPresetButton('Sub Bass', [6.5, 5.0, 2.0, 0.0, -0.5, 0.5, 1.5], isDark),
+            _buildEqPresetButton('Bass Boost', [4.0, 3.0, 1.5, 0.0, 0.0, 0.5, 1.0], isDark),
+            _buildEqPresetButton('Aura Signature', [2.0, 1.5, 2.0, 0.5, -0.5, 1.0, 2.5], isDark),
+            _buildEqPresetButton('Flat', [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], isDark),
+            _buildEqPresetButton('Vocal', [-1.0, 0.0, 1.0, 3.0, 2.5, 1.0, 0.0], isDark),
           ],
         ),
         const SizedBox(height: 16),
@@ -5942,7 +5943,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         setState(() {
           _equalizerPreset = label;
           _equalizerBands = List<double>.from(bands);
-          if (label == 'Bass Boost') {
+          if (label == 'Sub Bass') {
+            _bassBoostEnabled = true;
+            _bassBoostGain = 14.0;
+          } else if (label == 'Bass Boost') {
             _bassBoostEnabled = true;
             _bassBoostGain = 12.0;
           }
@@ -8516,7 +8520,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             Row(
                               children: [
                                 Text(
-                                  'Aura Deep Bass Boost',
+                                  'Aura Deep Sub-Bass Boost',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
@@ -8531,7 +8535,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    _bassBoostEnabled ? '+${_bassBoostGain.toStringAsFixed(0)}dB PUNCH' : 'OFF',
+                                    _bassBoostEnabled ? '+${_bassBoostGain.toStringAsFixed(0)}dB SUB-BASS' : 'OFF',
                                     style: TextStyle(
                                       fontSize: 8,
                                       fontWeight: FontWeight.w900,
@@ -8545,7 +8549,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             const SizedBox(height: 2),
                             Text(
                               _bassBoostEnabled
-                                  ? '45Hz sub-bass resonant punch & 80Hz low-shelf power active'
+                                  ? '35Hz-45Hz sub-bass resonant punch & 80Hz low-shelf active (Default)'
                                   : 'Tap to engage deep subwoofer punch and sub-bass resonance',
                               style: TextStyle(fontSize: 10, color: textMuted),
                             ),

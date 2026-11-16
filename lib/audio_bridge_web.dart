@@ -14,6 +14,7 @@ extension _AuraBeatAudioJsExtension on _AuraBeatAudioJs {
   external void setSpatial(bool enabled, double width, double depth, double intensity);
   external void setVolume(double volume);
   external void setBassBoost(bool enabled, double gainDb);
+  external void setSubBass(bool enabled, double gainDb);
   external void setEqBand(int index, double gainDb);
 }
 
@@ -52,9 +53,15 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
-  static void setBassBoost(bool enabled, [double gainDb = 9.0]) {
+  static void setBassBoost(bool enabled, [double gainDb = 14.0]) {
     try {
       _auraBeatAudio?.setBassBoost(enabled, gainDb);
+    } catch (_) {}
+  }
+
+  static void setSubBass(bool enabled, [double gainDb = 14.0]) {
+    try {
+      _auraBeatAudio?.setSubBass(enabled, gainDb);
     } catch (_) {}
   }
 

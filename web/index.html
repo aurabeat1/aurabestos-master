@@ -48,7 +48,9 @@
       var spatialDepth = 0.75;
       var spatialIntensity = 1.0;
       var isBassBoost = true;
-      var bassGainDb = 12.0;
+      var bassGainDb = 14.0;
+      var isSubBass = true;
+      var subBassGainDb = 14.0;
       var masterGain = null;
       var currentVolume = 1.0;
       var channelLeftGain = null;
@@ -61,6 +63,7 @@
       var delayR = null;
       var filterL = null;
       var filterR = null;
+      var ultraSubBassFilter = null;
       var bassBoostFilter = null;
       var subBassFilter = null;
       var punchFilter = null;
@@ -93,8 +96,9 @@
         channelLeftGain = ctx.createGain();
         channelRightGain = ctx.createGain();
 
-        // 7-Band Equalizer Pipeline
+        // 7-Band Equalizer Pipeline (Defaults to Sub-Bass curve: +6.5dB at 32Hz, +5.0dB at 64Hz)
         eqFilters = [];
+        var defaultEqGains = [6.5, 5.0, 2.0, 0.0, -0.5, 0.5, 1.5];
         for (var i = 0; i < eqFrequencies.length; i++) {
           var eqNode = ctx.createBiquadFilter();
           eqNode.frequency.setValueAtTime(eqFrequencies[i], ctx.currentTime);
@@ -106,7 +110,7 @@
             eqNode.type = 'peaking';
             eqNode.Q.setValueAtTime(1.2, ctx.currentTime);
           }
-          eqNode.gain.setValueAtTime(0.0, ctx.currentTime);
+          eqNode.gain.setValueAtTime(defaultEqGains[i] || 0.0, ctx.currentTime);
           eqFilters.push(eqNode);
         }
 
@@ -115,17 +119,22 @@
           eqFilters[j].connect(eqFilters[j + 1]);
         }
 
-        // Dedicated Sub-Bass, Bass Boost & Mid-Punch Filters
-        bassBoostFilter = ctx.createBiquadFilter();
-        bassBoostFilter.type = 'lowshelf';
-        bassBoostFilter.frequency.setValueAtTime(80, ctx.currentTime);
-        bassBoostFilter.gain.setValueAtTime(isBassBoost ? bassGainDb : 0.0, ctx.currentTime);
+        // Dedicated Sub-Bass, Bass Boost & Mid-Punch Filters (Active by default)
+        ultraSubBassFilter = ctx.createBiquadFilter();
+        ultraSubBassFilter.type = 'lowshelf';
+        ultraSubBassFilter.frequency.setValueAtTime(35, ctx.currentTime);
+        ultraSubBassFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 1.1) : 0.0, ctx.currentTime);
 
         subBassFilter = ctx.createBiquadFilter();
         subBassFilter.type = 'peaking';
         subBassFilter.frequency.setValueAtTime(45, ctx.currentTime);
-        subBassFilter.Q.setValueAtTime(1.4, ctx.currentTime);
-        subBassFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 0.9) : 0.0, ctx.currentTime);
+        subBassFilter.Q.setValueAtTime(1.5, ctx.currentTime);
+        subBassFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 1.0) : 0.0, ctx.currentTime);
+
+        bassBoostFilter = ctx.createBiquadFilter();
+        bassBoostFilter.type = 'lowshelf';
+        bassBoostFilter.frequency.setValueAtTime(80, ctx.currentTime);
+        bassBoostFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 0.85) : 0.0, ctx.currentTime);
 
         punchFilter = ctx.createBiquadFilter();
         punchFilter.type = 'peaking';
@@ -133,10 +142,11 @@
         punchFilter.Q.setValueAtTime(1.2, ctx.currentTime);
         punchFilter.gain.setValueAtTime(isBassBoost ? (bassGainDb * 0.5) : 0.0, ctx.currentTime);
 
-        // Connect EQ output -> bassBoostFilter -> subBassFilter -> punchFilter -> masterGain
-        eqFilters[eqFilters.length - 1].connect(bassBoostFilter);
-        bassBoostFilter.connect(subBassFilter);
-        subBassFilter.connect(punchFilter);
+        // Connect EQ output -> ultraSubBassFilter -> subBassFilter -> bassBoostFilter -> punchFilter -> masterGain
+        eqFilters[eqFilters.length - 1].connect(ultraSubBassFilter);
+        ultraSubBassFilter.connect(subBassFilter);
+        subBassFilter.connect(bassBoostFilter);
+        bassBoostFilter.connect(punchFilter);
         punchFilter.connect(masterGain);
 
         // Binaural / Spatial HRTF network
@@ -203,8 +213,9 @@
         if (crossGainR) crossGainR.gain.setTargetAtTime(effCross, ctx.currentTime, 0.05);
 
         var targetBass = isBassBoost ? bassGainDb : 0.0;
-        if (bassBoostFilter) bassBoostFilter.gain.setTargetAtTime(targetBass, ctx.currentTime, 0.05);
-        if (subBassFilter) subBassFilter.gain.setTargetAtTime(targetBass * 0.9, ctx.currentTime, 0.05);
+        if (ultraSubBassFilter) ultraSubBassFilter.gain.setTargetAtTime(targetBass * 1.1, ctx.currentTime, 0.05);
+        if (subBassFilter) subBassFilter.gain.setTargetAtTime(targetBass * 1.0, ctx.currentTime, 0.05);
+        if (bassBoostFilter) bassBoostFilter.gain.setTargetAtTime(targetBass * 0.85, ctx.currentTime, 0.05);
         if (punchFilter) punchFilter.gain.setTargetAtTime(targetBass * 0.5, ctx.currentTime, 0.05);
       }
 
@@ -270,6 +281,12 @@
         bassOsc.frequency.setValueAtTime(chordObj.bass, ctx.currentTime);
         bassOsc.frequency.exponentialRampToValueAtTime(chordObj.bass * 0.95, ctx.currentTime + 0.16);
 
+        // Ultra Sub-Bass sub-octave oscillator (25-35Hz deep sub rumble)
+        var ultraSubOsc = ctx.createOscillator();
+        var ultraSubGain = ctx.createGain();
+        ultraSubOsc.type = 'sine';
+        ultraSubOsc.frequency.setValueAtTime(chordObj.bass * 0.5, ctx.currentTime);
+
         // Sub-Bass 2nd harmonic oscillator (acoustic warmth & punch)
         var subHarmonicOsc = ctx.createOscillator();
         var subHarmonicGain = ctx.createGain();
@@ -281,25 +298,36 @@
         bassGain.gain.linearRampToValueAtTime(bassVol, ctx.currentTime + 0.04);
         bassGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.6);
 
+        ultraSubGain.gain.setValueAtTime(0.001, ctx.currentTime);
+        ultraSubGain.gain.linearRampToValueAtTime(bassVol * 0.85, ctx.currentTime + 0.04);
+        ultraSubGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.8);
+
         subHarmonicGain.gain.setValueAtTime(0.001, ctx.currentTime);
         subHarmonicGain.gain.linearRampToValueAtTime(bassVol * 0.35, ctx.currentTime + 0.05);
         subHarmonicGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.2);
 
         bassOsc.connect(bassGain);
+        ultraSubOsc.connect(ultraSubGain);
         subHarmonicOsc.connect(subHarmonicGain);
 
         // Feed MONO directly to EQ & Bass Boost chain to eliminate spatial phase cancellation:
         if (eqFilters.length > 0) {
           bassGain.connect(eqFilters[0]);
+          ultraSubGain.connect(eqFilters[0]);
           subHarmonicGain.connect(eqFilters[0]);
         } else {
           bassGain.connect(masterGain);
+          ultraSubGain.connect(masterGain);
           subHarmonicGain.connect(masterGain);
         }
 
         bassOsc.start();
         bassOsc.stop(ctx.currentTime + 3.8);
         oscList.push(bassOsc);
+
+        ultraSubOsc.start();
+        ultraSubOsc.stop(ctx.currentTime + 3.8);
+        oscList.push(ultraSubOsc);
 
         subHarmonicOsc.start();
         subHarmonicOsc.stop(ctx.currentTime + 3.5);
@@ -383,6 +411,11 @@
           }
         },
         setBassBoost: function(enabled, gainDb) {
+          isBassBoost = !!enabled;
+          if (typeof gainDb === 'number') bassGainDb = gainDb;
+          updateDSP();
+        },
+        setSubBass: function(enabled, gainDb) {
           isBassBoost = !!enabled;
           if (typeof gainDb === 'number') bassGainDb = gainDb;
           updateDSP();
