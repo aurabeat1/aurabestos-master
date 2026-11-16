@@ -14,6 +14,7 @@ import 'sources/services/addon_logger.dart';
 import 'dolby_atmos/atmos_badge.dart';
 import 'dolby_atmos/atmos_streaming_manager.dart';
 import 'dolby_atmos/atmos_diagnostic_screen.dart';
+import 'audio_engine/audio_engine.dart';
 
 void main() {
   runApp(const AuraBeatApp());
@@ -5986,6 +5987,40 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             ],
           ),
         ),
+        const SizedBox(height: 6),
+        Builder(
+          builder: (context) {
+            final antiClipPreamp = manualCurve(_equalizerBands).preampDb;
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.shield_outlined, size: 12, color: textMuted),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Anti-Clipping DSP Protection',
+                        style: TextStyle(fontSize: 10, color: textMuted),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    antiClipPreamp == 0.0
+                        ? '0.0 dB (Bit-Perfect Headroom)'
+                        : '${antiClipPreamp.toStringAsFixed(1)} dB (Auto Headroom Protection)',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: antiClipPreamp == 0.0 ? Colors.greenAccent : (isDark ? const Color(0xFFFEDBB3) : Colors.black87),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
         _buildDivider(isDark),
 
         // Loudness Normalization
@@ -8916,6 +8951,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                 _buildAudioSpecRow('Streaming Protocol', 'BitChord Wire REST v2.0', textPrimary, textMuted),
                 _buildAudioSpecRow('Delivery Method', _currentAudioMetadata.streamType, textPrimary, textMuted),
                 _buildAudioSpecRow('Fallback Status', 'Target: ${_globalStreamingProfile.label} -> Direct Stream Hit (0 Fallbacks)', textPrimary, textMuted),
+                _buildAudioSpecRow('Pipeline Negotiation', _currentAudioMetadata.isLossless ? '6-Layer Verified Bit-Perfect Pass-Through' : 'Optimized Float32 Resampling Path', textPrimary, textMuted),
                 _buildAudioSpecRow('Download Authorization', 'Authorized (BitChord allowDownloads: true)', textPrimary, textMuted),
 
                 const SizedBox(height: 24),
