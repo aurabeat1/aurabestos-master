@@ -224,6 +224,9 @@ public struct AudioPipelineTelemetry {
     public let preampAttenuationDb: Float
     public let tapCallbackCount: Int64
     public let processedFrames: Int64
+    public let isHlsStream: Bool
+    public let isFairPlayStream: Bool
+    public let modernHlsTapEnabled: Bool
 
     public var resampling: Bool {
         guard let dec = decodedSampleRateHz, let out = outputSampleRateHz else { return false }
@@ -250,7 +253,10 @@ public struct AudioPipelineTelemetry {
             "realtimeTapActive": realtimeTapActive,
             "preampAttenuationDb": preampAttenuationDb,
             "tapCallbackCount": tapCallbackCount,
-            "processedFrames": processedFrames
+            "processedFrames": processedFrames,
+            "isHlsStream": isHlsStream,
+            "isFairPlayStream": isFairPlayStream,
+            "modernHlsTapEnabled": modernHlsTapEnabled
         ]
     }
 }
@@ -501,6 +507,11 @@ public final class QualityPreferenceManager {
     }
 }
 
+// Apple June 2026 "What's New in HLS" Special Track ID constant.
+// AVAudioMixInputParametersTrackMixID / kAudioMixInputParametersTrackID_Mix = 0.
+// Directs AVFoundation to apply the audioTapProcessor to the unified mix of all audio tracks across renditions.
+public let kAuraBeatAudioMixTrackID_Mix: CMPersistentTrackID = 0
+
 // MARK: - 10. Master AuraBeat Audio Manager & Playback Controller
 
 public final class AuraBeatAudioManager: NSObject {
@@ -519,6 +530,11 @@ public final class AuraBeatAudioManager: NSObject {
     private var currentTap: MTAudioProcessingTap?
     private var itemStatusObservation: NSKeyValueObservation?
     private var currentUrlString: String? = nil
+
+    /// Feature toggle for modern Apple June 2026 HLS audio tap using AVAudioMixInputParametersTrackMixID.
+    /// Documented in Apple's "What's New in HLS" (June 2026): https://developer-rno.apple.com/streaming/Whats-new-HLS.pdf
+    /// NOTE: Kept disabled by default until verified on physical iOS hardware to prevent regressions.
+    public var enableModernHlsAudioTap: Bool = false
 
     public private(set) var isPlaying: Bool = false
     public private(set) var currentVolume: Float = 1.0
@@ -719,19 +735,12 @@ public final class AuraBeatAudioManager: NSObject {
         return url.contains(".m3u8") || url.contains("/hls/") || url.contains("format=hls")
     }
 
-    private func attachRealtimeAudioTap(to item: AVPlayerItem, urlString: String?, title: String) {
-        if isAtmosTrack(item: item, urlString: urlString, title: title) {
-            print("[AuraBeatAudio] Dolby Atmos track identified: \"\(title)\". Bypassing MTAudioProcessingTap to preserve discrete spatial bitstream.")
-            isTapActive = false
-            return
-        }
+    public func isFairPlayStream(urlString: String?) -> Bool {
+        guard let url = urlString?.lowercased() else { return false }
+        return url.contains("fairplay") || url.contains("fps") || url.contains("skd://") || url.contains("keyformat=fairplay")
+    }
 
-        if isHlsStream(urlString: urlString) {
-            print("[AuraBeatAudio] HLS stream identified: \"\(title)\". Apple AVFoundation does not support audioMix/MTAudioProcessingTap for HTTP Live Streaming (HLS). Tap will not be attached.")
-            isTapActive = false
-            return
-        }
-
+    private func createRealtimeProcessingTap() -> MTAudioProcessingTap? {
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
             clientInfo: UnsafeMutableRawPointer(Unmanaged.passUnretained(RealtimeAudioProcessor.shared).toOpaque()),
@@ -752,10 +761,12 @@ public final class AuraBeatAudioManager: NSObject {
 
         guard createStatus == noErr, let createdTap = tap else {
             print("[AuraBeatAudio] Failed to create MTAudioProcessingTap: \(createStatus)")
-            return
+            return nil
         }
-        self.currentTap = createdTap
+        return createdTap
+    }
 
+    private func attachProgressiveAudioTap(to item: AVPlayerItem, title: String, tap: MTAudioProcessingTap) {
         let asset = item.asset
         asset.loadValuesAsynchronously(forKeys: ["tracks"]) { [weak self, weak item] in
             guard let self = self, let item = item else { return }
@@ -763,12 +774,12 @@ public final class AuraBeatAudioManager: NSObject {
                 let audioTracks = item.asset.tracks(withMediaType: .audio)
                 if let audioTrack = audioTracks.first {
                     let inputParams = AVMutableAudioMixInputParameters(track: audioTrack)
-                    inputParams.audioTapProcessor = createdTap
+                    inputParams.audioTapProcessor = tap
                     let audioMix = AVMutableAudioMix()
                     audioMix.inputParameters = [inputParams]
                     item.audioMix = audioMix
                     self.isTapActive = true
-                    print("[AuraBeatAudio] MTAudioProcessingTap successfully attached to AVPlayerItem for \"\(title)\"")
+                    print("[AuraBeatAudio] MTAudioProcessingTap successfully attached to progressive AVPlayerItem for \"\(title)\"")
                 }
             }
         }
@@ -777,7 +788,7 @@ public final class AuraBeatAudioManager: NSObject {
             guard let self = self, let item = item, item.status == .readyToPlay else { return }
             if item.audioMix == nil, let track = item.asset.tracks(withMediaType: .audio).first {
                 let inputParams = AVMutableAudioMixInputParameters(track: track)
-                inputParams.audioTapProcessor = createdTap
+                inputParams.audioTapProcessor = tap
                 let audioMix = AVMutableAudioMix()
                 audioMix.inputParameters = [inputParams]
                 item.audioMix = audioMix
@@ -787,15 +798,78 @@ public final class AuraBeatAudioManager: NSObject {
         }
     }
 
+    /// Attaches MTAudioProcessingTap to an HLS AVPlayerItem using Apple's June 2026 TrackMixID architecture.
+    /// Official reference: https://developer-rno.apple.com/streaming/Whats-new-HLS.pdf
+    /// Documented requirement: AVAudioMixInputParametersTrackMixID / kAudioMixInputParametersTrackID_Mix = 0.
+    /// In modern AVFoundation (June 2026 / iOS 18+), setting trackID to kAudioMixInputParametersTrackID_Mix
+    /// binds the tap to the unified audio mix across all tracks and rendition switches.
+    private func attachModernHlsAudioTap(to item: AVPlayerItem, title: String, tap: MTAudioProcessingTap) {
+        let inputParams = AVMutableAudioMixInputParameters()
+        inputParams.trackID = kAuraBeatAudioMixTrackID_Mix
+        inputParams.audioTapProcessor = tap
+        let audioMix = AVMutableAudioMix()
+        audioMix.inputParameters = [inputParams]
+        item.audioMix = audioMix
+        isTapActive = true
+        print("[AuraBeatAudio] Modern June 2026 HLS MTAudioProcessingTap attached via AVAudioMixInputParametersTrackMixID (0) for \"\(title)\". Awaiting physical hardware callback verification.")
+    }
+
+    private func attachRealtimeAudioTap(to item: AVPlayerItem, urlString: String?, title: String) {
+        // 1. Dolby Atmos E-AC-3 JOC isolation:
+        // Must NEVER attach an audio tap to Dolby Atmos streams, as doing so downmixes the bitstream
+        // into plain stereo/multichannel PCM and destroys the spatial object metadata (JOC).
+        if isAtmosTrack(item: item, urlString: urlString, title: title) {
+            print("[AuraBeatAudio] Dolby Atmos track identified: \"\(title)\". Bypassing MTAudioProcessingTap to preserve discrete spatial bitstream.")
+            isTapActive = false
+            return
+        }
+
+        // 2. FairPlay DRM isolation:
+        // Hardware security enclave directly receives and decrypts FairPlay DRM buffers.
+        // Client MTAudioProcessingTap cannot intercept FairPlay decrypted audio.
+        if isFairPlayStream(urlString: urlString) {
+            print("[AuraBeatAudio] FairPlay DRM-protected stream identified: \"\(title)\". Hardware security enclave forbids client MTAudioProcessingTap. Bypassing tap.")
+            isTapActive = false
+            return
+        }
+
+        // 3. HLS Stream handling:
+        if isHlsStream(urlString: urlString) {
+            if !enableModernHlsAudioTap {
+                // By default, preserve the verified safety bypass:
+                // Do NOT claim HLS tap support until verified on real physical hardware.
+                print("[AuraBeatAudio] HLS stream identified: \"\(title)\". Apple June 2026 HLS tap (AVAudioMixInputParametersTrackMixID) capability documented, but gated off pending real physical device verification. Maintaining native AVPlayer bypass.")
+                isTapActive = false
+                return
+            }
+
+            guard let tap = createRealtimeProcessingTap() else { return }
+            self.currentTap = tap
+            attachModernHlsAudioTap(to: item, title: title, tap: tap)
+            return
+        }
+
+        // 4. Standard Progressive HTTP & Local File Assets:
+        guard let tap = createRealtimeProcessingTap() else { return }
+        self.currentTap = tap
+        attachProgressiveAudioTap(to: item, title: title, tap: tap)
+    }
+
     // MARK: - Signal Chain Telemetry
     public func getPipelineTelemetry() -> AudioPipelineTelemetry {
         let session = AVAudioSession.sharedInstance()
         let realtimeProc = RealtimeAudioProcessor.shared
         let decoderLabel: String
         if isTapActive {
-            decoderLabel = "MTAudioProcessingTap / AVPlayerItem"
+            if isHlsStream(urlString: currentUrlString) {
+                decoderLabel = "MTAudioProcessingTap / AVPlayerItem (HLS TrackMixID Mix)"
+            } else {
+                decoderLabel = "MTAudioProcessingTap / AVPlayerItem"
+            }
         } else if isAtmosTrack(item: nil, urlString: currentUrlString, title: "") {
             decoderLabel = "Apple E-AC-3 JOC Decoder (Spatial Passthrough)"
+        } else if isFairPlayStream(urlString: currentUrlString) {
+            decoderLabel = "AVPlayer / CoreAudio (FairPlay DRM Hardware Enclave Bypass)"
         } else if isHlsStream(urlString: currentUrlString) {
             decoderLabel = "AVPlayer / CoreAudio (HLS Native Bypass)"
         } else {
@@ -820,7 +894,10 @@ public final class AuraBeatAudioManager: NSObject {
             realtimeTapActive: isTapActive,
             preampAttenuationDb: realtimeProc.preampAttenuationDb,
             tapCallbackCount: realtimeProc.callbackCount,
-            processedFrames: realtimeProc.processedFrames
+            processedFrames: realtimeProc.processedFrames,
+            isHlsStream: isHlsStream(urlString: currentUrlString),
+            isFairPlayStream: isFairPlayStream(urlString: currentUrlString),
+            modernHlsTapEnabled: enableModernHlsAudioTap
         )
     }
 

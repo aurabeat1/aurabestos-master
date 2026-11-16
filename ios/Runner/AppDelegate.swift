@@ -112,6 +112,14 @@ import UIKit
         audioManager.setSilenceSkipping(enabled)
         result(true)
 
+      case "setModernHlsTapEnabled":
+        let enabled = (call.arguments as? Bool) ?? false
+        audioManager.enableModernHlsAudioTap = enabled
+        result(true)
+
+      case "isModernHlsTapEnabled":
+        result(audioManager.enableModernHlsAudioTap)
+
       case "getPipelineTelemetry":
         result(audioManager.getPipelineTelemetry().toDictionary())
 

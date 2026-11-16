@@ -83,5 +83,9 @@ class WebAudioBridge {
 
   static void setSilenceSkipping(bool enabled) {}
 
+  static Future<void> setModernHlsTapEnabled(bool enabled) async {}
+
+  static Future<bool> isModernHlsTapEnabled() async => false;
+
   static Future<Map<String, dynamic>?> getPipelineTelemetry() async => null;
 }

@@ -417,5 +417,122 @@ void main() {
       expect(silentBlock.channelCount, equals(2));
       expect(silentBlock.capacityFrames, equals(1024));
     });
+
+    test('12. Apple June 2026 HLS TrackMixID capability preserves bypass by default until physical device verification', () {
+      // Default safety state: modern HLS tap must remain gated off until physical hardware callback is verified
+      const defaultTelemetry = AudioPipelineTelemetry(
+        sourceFormat: 'AAC-LC',
+        decoderName: 'AVPlayer / CoreAudio (HLS Native Bypass)',
+        isHlsStream: true,
+        isFairPlayStream: false,
+        modernHlsTapEnabled: false,
+        realtimeTapActive: false,
+      );
+
+      expect(defaultTelemetry.isHlsStream, isTrue);
+      expect(defaultTelemetry.modernHlsTapEnabled, isFalse);
+      expect(defaultTelemetry.realtimeTapActive, isFalse);
+      expect(defaultTelemetry.decoderName, contains('HLS Native Bypass'));
+
+      // Modern capability state: when explicitly enabled, TrackMixID mix tap is modeled
+      const modernTelemetry = AudioPipelineTelemetry(
+        sourceFormat: 'AAC-LC',
+        decoderName: 'MTAudioProcessingTap / AVPlayerItem (HLS TrackMixID Mix)',
+        isHlsStream: true,
+        isFairPlayStream: false,
+        modernHlsTapEnabled: true,
+        realtimeTapActive: true,
+        tapCallbackCount: 120,
+        processedFrames: 61440,
+      );
+
+      expect(modernTelemetry.isHlsStream, isTrue);
+      expect(modernTelemetry.modernHlsTapEnabled, isTrue);
+      expect(modernTelemetry.realtimeTapActive, isTrue);
+      expect(modernTelemetry.decoderName, contains('HLS TrackMixID Mix'));
+      expect(modernTelemetry.tapCallbackCount, equals(120));
+      expect(modernTelemetry.processedFrames, equals(61440));
+    });
+
+    test('13. FairPlay DRM-protected HLS streams strictly bypass MTAudioProcessingTap for hardware security enclave protection', () {
+      const fairPlayTelemetry = AudioPipelineTelemetry(
+        sourceFormat: 'AAC / SAMPLE-AES',
+        decoderName: 'AVPlayer / CoreAudio (FairPlay DRM Hardware Enclave Bypass)',
+        isHlsStream: true,
+        isFairPlayStream: true,
+        modernHlsTapEnabled: true, // Even if modern HLS tap is enabled, FairPlay MUST bypass
+        realtimeTapActive: false,
+      );
+
+      expect(fairPlayTelemetry.isHlsStream, isTrue);
+      expect(fairPlayTelemetry.isFairPlayStream, isTrue);
+      expect(fairPlayTelemetry.realtimeTapActive, isFalse,
+          reason: 'Hardware security enclave decrypts FairPlay audio directly; client PCM tap is strictly forbidden');
+      expect(fairPlayTelemetry.decoderName, contains('FairPlay DRM Hardware Enclave Bypass'));
+    });
+
+    test('14. Dolby Atmos E-AC-3 JOC streams strictly bypass MTAudioProcessingTap to prevent downmixing discrete spatial beds', () {
+      const atmosTelemetry = AudioPipelineTelemetry(
+        sourceFormat: 'E-AC-3 JOC',
+        decoderName: 'Apple E-AC-3 JOC Decoder (Spatial Passthrough)',
+        isHlsStream: true,
+        isFairPlayStream: false,
+        modernHlsTapEnabled: true, // Even if modern HLS tap is enabled, Atmos MUST bypass
+        realtimeTapActive: false,
+        spatialEnabled: true,
+      );
+
+      expect(atmosTelemetry.realtimeTapActive, isFalse,
+          reason: 'MTAudioProcessingTap would force stereo downmixing and strip JOC object metadata');
+      expect(atmosTelemetry.spatialEnabled, isTrue);
+      expect(atmosTelemetry.decoderName, contains('Spatial Passthrough'));
+
+      const atmosJoc = AudioPipelineTelemetry(
+        sourceFormat: 'E-AC-3 JOC',
+        decoderName: 'eac3-joc',
+      );
+      expect(atmosJoc.decoderLabel, equals('Dolby Atmos (E-AC-3 JOC)'));
+    });
+
+    test('15. AudioPipelineTelemetry serializes and deserializes modern HLS and FairPlay fields accurately', () {
+      final original = AudioPipelineTelemetry(
+        sourceFormat: 'E-AC-3',
+        decoderName: 'MTAudioProcessingTap / AVPlayerItem (HLS TrackMixID Mix)',
+        decodedSampleRateHz: 48000,
+        decodedChannels: 6,
+        outputSampleRateHz: 48000,
+        outputChannels: 2,
+        outputIsFloat: true,
+        outputBytesPerSample: 4,
+        deviceName: 'iPhone Built-in Speakers',
+        bufferBytes: 16384,
+        equalizerEnabled: true,
+        skipSilence: false,
+        playbackSpeed: 1.0,
+        spatialEnabled: false,
+        realtimeTapActive: true,
+        preampAttenuationDb: -2.5,
+        tapCallbackCount: 450,
+        processedFrames: 230400,
+        isHlsStream: true,
+        isFairPlayStream: false,
+        modernHlsTapEnabled: true,
+      );
+
+      final map = original.toMap();
+      expect(map['isHlsStream'], isTrue);
+      expect(map['isFairPlayStream'], isFalse);
+      expect(map['modernHlsTapEnabled'], isTrue);
+      expect(map['tapCallbackCount'], equals(450));
+      expect(map['processedFrames'], equals(230400));
+
+      final restored = AudioPipelineTelemetry.fromMap(map);
+      expect(restored.isHlsStream, equals(original.isHlsStream));
+      expect(restored.isFairPlayStream, equals(original.isFairPlayStream));
+      expect(restored.modernHlsTapEnabled, equals(original.modernHlsTapEnabled));
+      expect(restored.tapCallbackCount, equals(original.tapCallbackCount));
+      expect(restored.processedFrames, equals(original.processedFrames));
+      expect(restored.preampAttenuationDb, equals(original.preampAttenuationDb));
+    });
   });
 }

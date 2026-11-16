@@ -133,6 +133,21 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
+  static Future<void> setModernHlsTapEnabled(bool enabled) async {
+    try {
+      await _channel.invokeMethod('setModernHlsTapEnabled', enabled);
+    } catch (_) {}
+  }
+
+  static Future<bool> isModernHlsTapEnabled() async {
+    try {
+      final res = await _channel.invokeMethod<bool>('isModernHlsTapEnabled');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<Map<String, dynamic>?> getPipelineTelemetry() async {
     try {
       final res = await _channel.invokeMapMethod<String, dynamic>('getPipelineTelemetry');

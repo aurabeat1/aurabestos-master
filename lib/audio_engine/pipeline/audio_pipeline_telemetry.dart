@@ -21,6 +21,9 @@ class AudioPipelineTelemetry {
   final double preampAttenuationDb;
   final int tapCallbackCount;
   final int processedFrames;
+  final bool isHlsStream;
+  final bool isFairPlayStream;
+  final bool modernHlsTapEnabled;
 
   const AudioPipelineTelemetry({
     this.sourceFormat,
@@ -41,6 +44,9 @@ class AudioPipelineTelemetry {
     this.preampAttenuationDb = 0.0,
     this.tapCallbackCount = 0,
     this.processedFrames = 0,
+    this.isHlsStream = false,
+    this.isFairPlayStream = false,
+    this.modernHlsTapEnabled = false,
   });
 
   /// Whether the decoded stream must be resampled to match output device capabilities.
@@ -96,6 +102,9 @@ class AudioPipelineTelemetry {
       'preampAttenuationDb': preampAttenuationDb,
       'tapCallbackCount': tapCallbackCount,
       'processedFrames': processedFrames,
+      'isHlsStream': isHlsStream,
+      'isFairPlayStream': isFairPlayStream,
+      'modernHlsTapEnabled': modernHlsTapEnabled,
     };
   }
 
@@ -119,6 +128,9 @@ class AudioPipelineTelemetry {
       preampAttenuationDb: (map['preampAttenuationDb'] as num?)?.toDouble() ?? 0.0,
       tapCallbackCount: (map['tapCallbackCount'] as num?)?.toInt() ?? 0,
       processedFrames: (map['processedFrames'] as num?)?.toInt() ?? 0,
+      isHlsStream: map['isHlsStream'] as bool? ?? false,
+      isFairPlayStream: map['isFairPlayStream'] as bool? ?? false,
+      modernHlsTapEnabled: map['modernHlsTapEnabled'] as bool? ?? false,
     );
   }
 }
