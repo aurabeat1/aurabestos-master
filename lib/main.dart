@@ -371,9 +371,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   double _crossfadeDuration = 3.5;
   bool _automixEnabled = true;
   bool _bassBoostEnabled = true;
-  double _bassBoostGain = 14.0;
-  List<double> _equalizerBands = [6.5, 5.0, 2.0, 0.0, -0.5, 0.5, 1.5]; // 32Hz (Sub-Bass), 64Hz (Punch), 250Hz, 1kHz, 4kHz, 8kHz, 16kHz
-  String _equalizerPreset = 'Sub Bass';
+  double _bassBoostGain = 10.0;
+  List<double> _equalizerBands = [4.5, 3.5, 1.0, 1.5, 2.0, 2.5, 3.0]; // 32Hz, 64Hz, 250Hz, 1kHz, 4kHz, 8kHz, 16kHz (Audiophile Clear)
+  String _equalizerPreset = 'Audiophile Clear';
 
   // Appearance Settings
   bool _syncedLyricsKaraoke = true;
@@ -5777,7 +5777,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         // Deep Bass Boost & 808 Sub-Bass
         _buildSettingSwitchRow(
           'Deep Bass Boost & 808 Sub-Bass (+${_bassBoostGain.toStringAsFixed(0)}dB)',
-          'Resonant 35Hz-45Hz sub-bass punch and 80Hz low-shelf acoustic power (Active by default)',
+          'Resonant 36Hz sub-bass punch and studio limiter protection (Active by default)',
           _bassBoostEnabled,
           (val) {
             setState(() => _bassBoostEnabled = val);
@@ -5791,10 +5791,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         if (_bassBoostEnabled) ...[
           _buildSettingSliderRow(
             'Sub-Bass & Bass Intensity',
-            'Subwoofer punch and low-frequency resonant gain (Default: +14.0dB)',
+            'Subwoofer punch and low-frequency resonant gain (Default: +10.0dB)',
             _bassBoostGain,
-            3.0,
-            18.0,
+            2.0,
+            16.0,
             '+${_bassBoostGain.toStringAsFixed(1)}dB',
             (val) {
               setState(() => _bassBoostGain = val);
@@ -5810,16 +5810,18 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         // 7-Band Master Equalizer
         Text('7-Band Graphic Equalizer', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary)),
         const SizedBox(height: 4),
-        Text('Fine-tune acoustic frequency curves across 32Hz to 16kHz', style: TextStyle(fontSize: 11, color: textMuted)),
+        Text('Fine-tune acoustic frequency curves across 32Hz to 16kHz with studio headroom', style: TextStyle(fontSize: 11, color: textMuted)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
+          runSpacing: 6,
           children: [
-            _buildEqPresetButton('Sub Bass', [6.5, 5.0, 2.0, 0.0, -0.5, 0.5, 1.5], isDark),
-            _buildEqPresetButton('Bass Boost', [4.0, 3.0, 1.5, 0.0, 0.0, 0.5, 1.0], isDark),
-            _buildEqPresetButton('Aura Signature', [2.0, 1.5, 2.0, 0.5, -0.5, 1.0, 2.5], isDark),
+            _buildEqPresetButton('Audiophile Clear', [4.5, 3.5, 1.0, 1.5, 2.0, 2.5, 3.0], isDark),
+            _buildEqPresetButton('Sub Bass', [6.0, 4.5, 1.5, 0.5, 1.0, 1.5, 2.0], isDark),
+            _buildEqPresetButton('Bass Boost', [4.0, 3.0, 1.5, 0.5, 1.0, 1.5, 1.5], isDark),
+            _buildEqPresetButton('Vocal Clarity', [-1.0, 0.0, 1.5, 3.5, 3.0, 2.0, 1.0], isDark),
+            _buildEqPresetButton('Aura Signature', [3.0, 2.0, 1.5, 1.0, 1.5, 2.0, 2.5], isDark),
             _buildEqPresetButton('Flat', [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], isDark),
-            _buildEqPresetButton('Vocal', [-1.0, 0.0, 1.0, 3.0, 2.5, 1.0, 0.0], isDark),
           ],
         ),
         const SizedBox(height: 16),
@@ -5945,10 +5947,20 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           _equalizerBands = List<double>.from(bands);
           if (label == 'Sub Bass') {
             _bassBoostEnabled = true;
-            _bassBoostGain = 14.0;
+            _bassBoostGain = 12.0;
           } else if (label == 'Bass Boost') {
             _bassBoostEnabled = true;
-            _bassBoostGain = 12.0;
+            _bassBoostGain = 10.0;
+          } else if (label == 'Audiophile Clear') {
+            _bassBoostEnabled = true;
+            _bassBoostGain = 10.0;
+          } else if (label == 'Vocal Clarity') {
+            _bassBoostEnabled = false;
+          } else if (label == 'Aura Signature') {
+            _bassBoostEnabled = true;
+            _bassBoostGain = 8.0;
+          } else if (label == 'Flat') {
+            _bassBoostEnabled = false;
           }
         });
         WebAudioBridge.setEqualizer(_equalizerBands);
@@ -8520,7 +8532,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             Row(
                               children: [
                                 Text(
-                                  'Aura Deep Sub-Bass Boost',
+                                  'Aura Studio Sub-Bass & Clarity',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
@@ -8535,7 +8547,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    _bassBoostEnabled ? '+${_bassBoostGain.toStringAsFixed(0)}dB SUB-BASS' : 'OFF',
+                                    _bassBoostEnabled ? '+${_bassBoostGain.toStringAsFixed(0)}dB MASTER' : 'OFF',
                                     style: TextStyle(
                                       fontSize: 8,
                                       fontWeight: FontWeight.w900,
@@ -8549,8 +8561,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             const SizedBox(height: 2),
                             Text(
                               _bassBoostEnabled
-                                  ? '35Hz-45Hz sub-bass resonant punch & 80Hz low-shelf active (Default)'
-                                  : 'Tap to engage deep subwoofer punch and sub-bass resonance',
+                                  ? 'Active 36Hz sub-bass punch, vocal presence & 10kHz air (Limiter Protected)'
+                                  : 'Tap to engage deep subwoofer punch and audiophile clarity',
                               style: TextStyle(fontSize: 10, color: textMuted),
                             ),
                           ],
