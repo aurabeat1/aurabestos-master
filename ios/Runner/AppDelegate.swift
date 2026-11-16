@@ -4,12 +4,15 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let channelName = "com.aurabeat.audio/quality"
+  private let atmosChannelName = "aurabeat/dolby_atmos"
+  private let atmosPlayer = AtmosPlayer()
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     setupMethodChannel()
+    setupDolbyAtmosChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -128,6 +131,72 @@ import UIKit
           return
         }
         result(q.rawValue)
+
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func setupDolbyAtmosChannel() {
+    guard let controller = window?.rootViewController as? FlutterViewController else { return }
+    let channel = FlutterMethodChannel(name: atmosChannelName, binaryMessenger: controller.binaryMessenger)
+
+    channel.setMethodCallHandler { [weak self] (call: FlutterMethodCall, result: @escaping FlutterResult) in
+      guard let self = self else {
+        result(FlutterError(code: "PLAYER_UNAVAILABLE", message: "Player unavailable", details: nil))
+        return
+      }
+
+      switch call.method {
+      case "load":
+        guard let args = call.arguments as? [String: Any],
+              let url = args["url"] as? String else {
+          result(FlutterError(code: "INVALID_ARGUMENT", message: "Missing stream URL", details: nil))
+          return
+        }
+
+        let title = args["title"] as? String
+        let artist = args["artist"] as? String
+        let album = args["album"] as? String
+        let duration = args["duration"] as? Double
+
+        do {
+          try self.atmosPlayer.load(
+            urlString: url,
+            title: title,
+            artist: artist,
+            album: album,
+            duration: duration
+          )
+          result(true)
+        } catch {
+          result(FlutterError(code: "LOAD_ERROR", message: error.localizedDescription, details: nil))
+        }
+
+      case "play":
+        self.atmosPlayer.play()
+        result(true)
+
+      case "pause":
+        self.atmosPlayer.pause()
+        result(true)
+
+      case "seek":
+        guard let args = call.arguments as? [String: Any],
+              let seconds = args["seconds"] as? Double else {
+          result(false)
+          return
+        }
+        self.atmosPlayer.seek(seconds: seconds)
+        result(true)
+
+      case "status":
+        result(self.atmosPlayer.getStatus())
+
+      case "dispose":
+        self.atmosPlayer.dispose()
+        result(true)
 
       default:
         result(FlutterMethodNotImplemented)

@@ -11,6 +11,8 @@ import 'sources/services/addon_search_service.dart';
 import 'sources/services/addon_stream_resolver.dart';
 import 'sources/services/lossless_output_manager.dart';
 import 'sources/services/addon_logger.dart';
+import 'dolby_atmos/atmos_badge.dart';
+import 'dolby_atmos/atmos_streaming_manager.dart';
 
 void main() {
   runApp(const AuraBeatApp());
@@ -325,6 +327,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   double _spatialWidth = 2.4;
   double _spatialDepth = 0.75;
   double _spatialIntensity = 1.0;
+  final AtmosStreamingManager _atmosStreamingManager = AtmosStreamingManager();
 
   // Settings Category & Search State ("All Categories Way")
   int _selectedSettingsCategory = 0; // 0: All, 1: Audio Quality, 2: Playback & DSP, 3: Appearance, 4: Downloads & Storage, 5: Your Data & Backup, 6: About
@@ -1772,6 +1775,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
         _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
       );
+      if ((_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) && _currentSong.streamUrl != null) {
+        _atmosStreamingManager.player.load(
+          _currentSong.streamUrl!,
+          title: _currentSong.title,
+          artist: _currentSong.artist,
+          album: _currentSong.album,
+          durationSeconds: _currentSong.durationSec.toDouble(),
+        ).then((_) {
+          if (_isPlaying) _atmosStreamingManager.player.play();
+        }).catchError((_) {});
+      }
       _playbackTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (_currentPosition < _currentSong.durationSec) {
           setState(() {
@@ -1783,6 +1797,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       });
     } else {
       WebAudioBridge.pause();
+      _atmosStreamingManager.player.pause();
       _playbackTimer?.cancel();
     }
   }
@@ -1836,6 +1851,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
         _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
       );
+      if ((_currentAudioMetadata.isDolbyAtmos || targetSong.isDolbyAtmos) && _currentSong.streamUrl != null) {
+        _atmosStreamingManager.player.load(
+          _currentSong.streamUrl!,
+          title: _currentSong.title,
+          artist: _currentSong.artist,
+          album: _currentSong.album,
+          durationSeconds: _currentSong.durationSec.toDouble(),
+        ).then((_) {
+          if (_isPlaying) _atmosStreamingManager.player.play();
+        }).catchError((_) {});
+      }
     }
   }
 
@@ -1968,6 +1994,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
       _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
     );
+    if ((_currentAudioMetadata.isDolbyAtmos || songToPlay.isDolbyAtmos) && songToPlay.streamUrl != null) {
+      _atmosStreamingManager.player.load(
+        songToPlay.streamUrl!,
+        title: songToPlay.title,
+        artist: songToPlay.artist,
+        album: songToPlay.album,
+        durationSeconds: songToPlay.durationSec.toDouble(),
+      ).then((_) {
+        if (_isPlaying) _atmosStreamingManager.player.play();
+      }).catchError((_) {});
+    }
 
     // If track doesn't have an explicit streamUrl (e.g. from remote add-on search), resolve asynchronously
     if (songToPlay.streamUrl == null) {
@@ -1982,6 +2019,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
             _currentSong = _currentSong.copyWith(streamUrl: res.url);
           });
           WebAudioBridge.play(songToPlay.title, res.url, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
+          if (_currentAudioMetadata.isDolbyAtmos || songToPlay.isDolbyAtmos) {
+            _atmosStreamingManager.player.load(
+              res.url,
+              title: songToPlay.title,
+              artist: songToPlay.artist,
+              album: songToPlay.album,
+              durationSeconds: songToPlay.durationSec.toDouble(),
+            ).then((_) {
+              if (_isPlaying) _atmosStreamingManager.player.play();
+            }).catchError((_) {});
+          }
         }
       });
     }
@@ -2007,6 +2055,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   @override
   void dispose() {
     _playbackTimer?.cancel();
+    _atmosStreamingManager.dispose();
     super.dispose();
   }
 
@@ -2331,6 +2380,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               ),
             ),
           ),
+          if (_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) ...[
+            const SizedBox(width: 8),
+            const AtmosBadge(isAtmosSource: true),
+          ],
           const SizedBox(width: 12),
 
           // Notifications Bell Icon
@@ -5470,6 +5523,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                       ),
                     ),
                   ),
+                  if (_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) ...[
+                    const SizedBox(width: 6),
+                    const AtmosBadge(isAtmosSource: true),
+                  ],
                 ],
               ),
             );
@@ -8132,6 +8189,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                       ),
                     ),
                   ),
+                  if (_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) ...[
+                    const SizedBox(width: 6),
+                    const AtmosBadge(isAtmosSource: true),
+                  ],
                 ],
               ),
             ],
@@ -8213,6 +8274,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             setState(() {
                               _currentPosition = val;
                             });
+                            _atmosStreamingManager.player.seek(val);
                           },
                         ),
                       ),
@@ -8442,6 +8504,10 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         'Track: ${_currentSong.title} — ${_currentSong.artist}',
                         style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7)),
                       ),
+                      if (_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) ...[
+                        const SizedBox(height: 10),
+                        const AtmosBadge(isAtmosSource: true),
+                      ],
                     ],
                   ),
                 ),
