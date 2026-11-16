@@ -619,9 +619,16 @@ extension AudioQuality {
     var settingsLabel: String {
         switch self {
         case .low: return L10n.low
-        case .medium: return L10n.medium
+        case .normal: return L10n.medium
         case .high: return L10n.high
+        case .veryHigh: return "Very High"
         case .lossless: return L10n.lossless
+        case .hiResLossless: return L10n.hiResLossless
+        case .hiResAudio: return "Hi-Res Audio"
+        case .ultraHiRes: return "Ultra Hi-Res"
+        case .dolbyAtmos: return "Dolby Atmos"
+        case .spatialSony: return "Sony 360° RA"
+        case .custom: return "Custom"
         }
     }
 }

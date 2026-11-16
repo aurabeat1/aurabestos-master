@@ -1,10 +1,119 @@
+import 'package:flutter/services.dart';
+
 class WebAudioBridge {
-  static void init() {}
-  static void play(String title, [String? url]) {}
-  static void pause() {}
-  static void setSpatial(bool enabled, double width, double depth, double intensity) {}
-  static void setVolume(double volume) {}
-  static void setBassBoost(bool enabled, [double gainDb = 9.0]) {}
-  static void setEqBand(int index, double gainDb) {}
-  static void setEqualizer(List<double> bands) {}
+  static const MethodChannel _channel = MethodChannel('com.aurabeat.audio/quality');
+
+  static void init() {
+    try {
+      _channel.invokeMethod('init');
+    } catch (_) {}
+  }
+
+  static void play(String title, [String? url]) {
+    try {
+      _channel.invokeMethod('play', {
+        'title': title,
+        'url': url,
+        'sampleRate': 192000.0,
+      });
+    } catch (_) {}
+  }
+
+  static void pause() {
+    try {
+      _channel.invokeMethod('pause');
+    } catch (_) {}
+  }
+
+  static void setSpatial(bool enabled, double width, double depth, double intensity) {
+    try {
+      _channel.invokeMethod('setSpatial', {
+        'enabled': enabled,
+        'width': width,
+        'depth': depth,
+        'intensity': intensity,
+      });
+    } catch (_) {}
+  }
+
+  static void setVolume(double volume) {
+    try {
+      _channel.invokeMethod('setVolume', volume);
+    } catch (_) {}
+  }
+
+  static void setBassBoost(bool enabled, [double gainDb = 12.0]) {
+    try {
+      _channel.invokeMethod('setBassBoost', {
+        'enabled': enabled,
+        'gainDb': gainDb,
+      });
+    } catch (_) {}
+  }
+
+  static void setEqBand(int index, double gainDb) {
+    try {
+      _channel.invokeMethod('setEqBand', {
+        'index': index,
+        'gainDb': gainDb,
+      });
+    } catch (_) {}
+  }
+
+  static void setEqualizer(List<double> bands) {
+    try {
+      _channel.invokeMethod('setEqualizer', bands);
+    } catch (_) {}
+  }
+
+  static Future<Map<String, dynamic>?> getOptimalQuality() async {
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>('getOptimalQuality');
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> getNetworkStatus() async {
+    try {
+      final res = await _channel.invokeMethod<String>('getNetworkStatus');
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setQualityPreference(int qualityId) async {
+    try {
+      await _channel.invokeMethod('setQualityPreference', qualityId);
+    } catch (_) {}
+  }
+
+  static Future<int?> getQualityPreference() async {
+    try {
+      final res = await _channel.invokeMethod<int>('getQualityPreference');
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setArtistQualityOverride(String artistId, int qualityId) async {
+    try {
+      await _channel.invokeMethod('setArtistQualityOverride', {
+        'artistId': artistId,
+        'quality': qualityId,
+      });
+    } catch (_) {}
+  }
+
+  static Future<int?> getArtistQualityOverride(String artistId) async {
+    try {
+      final res = await _channel.invokeMethod<int>('getArtistQualityOverride', artistId);
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
 }

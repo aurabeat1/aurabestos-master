@@ -8,21 +8,41 @@ enum GlobalQualityProfile {
   high,
   low,
   auto,
+  // AuraBeat iOS Master Specification Quality Tiers
+  normal,
+  veryHigh,
+  hiResLossless,
+  hiResAudio,
+  ultraHiRes,
+  dolbyAtmos,
+  sony360,
 }
 
 extension GlobalQualityProfileExt on GlobalQualityProfile {
   String get value {
     switch (this) {
       case GlobalQualityProfile.max:
+      case GlobalQualityProfile.ultraHiRes:
         return 'max';
       case GlobalQualityProfile.hires:
+      case GlobalQualityProfile.hiResAudio:
         return 'hires';
+      case GlobalQualityProfile.hiResLossless:
+        return 'hires_lossless';
       case GlobalQualityProfile.lossless:
         return 'lossless';
+      case GlobalQualityProfile.veryHigh:
+        return 'very_high';
       case GlobalQualityProfile.high:
         return 'high';
+      case GlobalQualityProfile.normal:
+        return 'normal';
       case GlobalQualityProfile.low:
         return 'low';
+      case GlobalQualityProfile.dolbyAtmos:
+        return 'atmos';
+      case GlobalQualityProfile.sony360:
+        return 'sony360';
       case GlobalQualityProfile.auto:
         return 'auto';
     }
@@ -31,17 +51,29 @@ extension GlobalQualityProfileExt on GlobalQualityProfile {
   String get displayName {
     switch (this) {
       case GlobalQualityProfile.max:
-        return 'Maximum (Best Available)';
+      case GlobalQualityProfile.ultraHiRes:
+        return 'Ultra Hi-Res (24-bit / 192 kHz FLAC/ALAC)';
       case GlobalQualityProfile.hires:
-        return 'Hi-Res Lossless (Up to 24-bit/192kHz)';
+      case GlobalQualityProfile.hiResAudio:
+        return 'Hi-Res Audio (24-bit / 96 kHz Master)';
+      case GlobalQualityProfile.hiResLossless:
+        return 'Hi-Res Lossless (24-bit / 48 kHz Studio)';
       case GlobalQualityProfile.lossless:
-        return 'CD Lossless (16-bit/44.1kHz FLAC)';
+        return 'CD Lossless (16-bit / 44.1 kHz FLAC/ALAC)';
+      case GlobalQualityProfile.veryHigh:
+        return 'Very High (320 kbps MP3)';
       case GlobalQualityProfile.high:
-        return 'High Fidelity (320 kbps)';
+        return 'High (256 kbps AAC)';
+      case GlobalQualityProfile.normal:
+        return 'Normal (128 kbps AAC/MP3)';
       case GlobalQualityProfile.low:
-        return 'Data Saver (96–128 kbps)';
+        return 'Low (64 kbps Data Saver)';
+      case GlobalQualityProfile.dolbyAtmos:
+        return 'Dolby Atmos Spatial Audio (7.1.4)';
+      case GlobalQualityProfile.sony360:
+        return 'Sony 360° Reality Audio (360° Spatial)';
       case GlobalQualityProfile.auto:
-        return 'Auto (Network Adaptive)';
+        return 'Auto (Adaptive Network Streaming)';
     }
   }
 
@@ -50,15 +82,27 @@ extension GlobalQualityProfileExt on GlobalQualityProfile {
   String get badgeLabel {
     switch (this) {
       case GlobalQualityProfile.max:
-        return 'MAX';
+      case GlobalQualityProfile.ultraHiRes:
+        return 'ULTRA HI-RES';
       case GlobalQualityProfile.hires:
-        return 'HI-RES';
+      case GlobalQualityProfile.hiResAudio:
+        return 'HI-RES 96k';
+      case GlobalQualityProfile.hiResLossless:
+        return 'HI-RES 48k';
       case GlobalQualityProfile.lossless:
         return 'LOSSLESS';
+      case GlobalQualityProfile.veryHigh:
+        return '320k';
       case GlobalQualityProfile.high:
-        return 'HIGH';
+        return 'HIGH 256k';
+      case GlobalQualityProfile.normal:
+        return '128k';
       case GlobalQualityProfile.low:
-        return 'LOW';
+        return '64k';
+      case GlobalQualityProfile.dolbyAtmos:
+        return 'ATMOS';
+      case GlobalQualityProfile.sony360:
+        return '360 RA';
       case GlobalQualityProfile.auto:
         return 'AUTO';
     }

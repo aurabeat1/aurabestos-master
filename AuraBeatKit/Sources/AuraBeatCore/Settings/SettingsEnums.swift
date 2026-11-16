@@ -3,50 +3,193 @@ import Foundation
 // Ports the enums and small value types declared in data/settings/AppSettings.kt.
 // Raw values are the Android enum names: they are what is persisted and what a backup carries.
 
-/// Streaming ceiling, one per kind of connection (see ``AppSettings/audioQualityWifi`` and
+/// Audio quality tiers for AuraBeat iOS, from low-bitrate streaming to ultra-high-resolution.
+///
+/// Maps to the ``QualityTier`` enum for detailed format information.
+/// One per kind of connection (see ``AppSettings/audioQualityWifi`` and
 /// ``AppSettings/audioQualityCellular``).
 ///
-/// On the YouTube path Medium, High and Lossless all mean "the best available format"; what tells
-/// them apart is which other sources may answer *before* YouTube is asked (``permits(_:)``):
-/// - Lossless: the user's addons and JioSaavn both asked.
-/// - High: addons skipped, JioSaavn asked.
-/// - Medium and Low: both skipped; YouTube alone, capped at ``maxKbps``.
+/// On the YouTube path, each tier indicates the target format; what tells them apart is which
+/// other sources may answer *before* YouTube is asked (``permits(_:)``):
+/// - UltraHiRes: bit-perfect 24/192 FLAC/ALAC
+/// - HiRes: bit-perfect 24/96 FLAC/ALAC
+/// - Lossless: bit-perfect 16/44.1 FLAC/ALAC
+/// - VeryHigh: 320 kbps MP3
+/// - High: 256 kbps AAC
+/// - Normal: 128 kbps AAC
+/// - Low: 64 kbps AAC (speech/low-data)
+/// - SpatialAtmos: Dolby Atmos spatial audio
+/// - SpatialSony: Sony 360° Reality Audio
+/// - Custom: user-defined tier
 public enum AudioQuality: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
+    /// Low-quality streaming at 64 kbps AAC (speech, low-data mode)
     case low = "LOW"
-    case medium = "MEDIUM"
+    /// Normal quality at 128 kbps AAC (default streaming)
+    case normal = "MEDIUM"
+    /// High quality at 256 kbps AAC (critical listening)
     case high = "HIGH"
+    /// Very high quality at 320 kbps MP3 (maximum lossy)
+    case veryHigh = "VERY_HIGH"
+    /// Lossless at 16-bit/44.1 kHz FLAC/ALAC (CD fidelity)
     case lossless = "LOSSLESS"
+    /// Hi-Res Lossless at 24-bit/48 kHz FLAC/ALAC (high-resolution lossless)
+    case hiResLossless = "HI_RES_LOSSLESS"
+    /// Hi-Res Audio at 24-bit/96 kHz FLAC/ALAC (premium high-resolution)
+    case hiResAudio = "HI_RES_AUDIO"
+    /// Ultra Hi-Res at 24-bit/192 kHz FLAC/ALAC (ultimate resolution)
+    case ultraHiRes = "ULTRA_HI_RES"
+    /// Dolby Atmos spatial audio at 48 kHz/16-bit AAC-based
+    case dolbyAtmos = "DOLBY_ATMOS"
+    /// Sony 360° Reality Audio at 44.1/96 kHz/16-24-bit ATRAC-based
+    case spatialSony = "SPATIAL_SONY"
+    /// Custom user-defined quality tier
+    case custom = "CUSTOM"
 
     public var id: String { rawValue }
 
-    /// The bitrate ceiling on the YouTube path; nil means uncapped.
-    public var maxKbps: Int? { self == .low ? 64 : nil }
+    // MARK: - Bitrate & Format Properties
 
-    public var label: String {
+    /// The target bitrate in kbps (``Double.greatestFiniteMagnitude`` for bit-perfect tiers).
+    public var bitrate: Double {
         switch self {
-        case .low: return "Low"
-        case .medium: return "Medium"
-        case .high: return "High"
-        case .lossless: return "Lossless"
+        case .low: return 64
+        case .normal: return 128
+        case .high: return 256
+        case .veryHigh: return 320
+        case .lossless: return Double.greatestFiniteMagnitude
+        case .hiResLossless: return Double.greatestFiniteMagnitude
+        case .hiResAudio: return Double.greatestFiniteMagnitude
+        case .ultraHiRes: return Double.greatestFiniteMagnitude
+        case .dolbyAtmos: return 384
+        case .spatialSony: return 384
+        case .custom: return 256
         }
     }
 
+    /// The target sample rate in Hz.
+    public var sampleRate: Double {
+        switch self {
+        case .low, .normal, .lossless: return 44100
+        case .high, .veryHigh, .hiResLossless, .dolbyAtmos: return 48000
+        case .hiResAudio: return 96000
+        case .ultraHiRes: return 192000
+        case .spatialSony: return 44100
+        case .custom: return 44100
+        }
+    }
+
+    /// The target bit depth in bits.
+    public var bitDepth: Int {
+        switch self {
+        case .low, .normal, .high, .veryHigh, .dolbyAtmos: return 16
+        case .lossless: return 16
+        case .hiResLossless, .spatialSony: return 24
+        case .hiResAudio, .ultraHiRes: return 24
+        case .custom: return 16
+        }
+    }
+
+    /// The preferred codec for this quality tier on iOS.
+    public var preferredCodec: String {
+        switch self {
+        case .low, .normal, .high, .veryHigh: return "AAC"
+        case .lossless, .hiResLossless, .hiResAudio, .ultraHiRes: return "ALAC"
+        case .dolbyAtmos: return "AAC_atmos"
+        case .spatialSony: return "ATRAC"
+        case .custom: return "AAC"
+        }
+    }
+
+    /// Whether this tier is a "bit-perfect" (lossless) tier.
+    public var isLosslessTier: Bool {
+        switch self {
+        case .lossless, .hiResLossless, .hiResAudio, .ultraHiRes: return true
+        case .low, .normal, .high, .veryHigh, .dolbyAtmos, .spatialSony, .custom: return false
+        }
+    }
+
+    /// Whether this tier is higher than the other tier.
+    /// - Returns: `true` if this tier provides higher quality than `other`.
+    public func isHigherThan(_ other: AudioQuality) -> Bool {
+        let order: [AudioQuality] = [
+            .low, .normal, .high, .veryHigh, .lossless,
+            .hiResLossless, .hiResAudio, .ultraHiRes, .dolbyAtmos, .spatialSony
+        ]
+        guard let selfIndex = order.firstIndex(of: self),
+              let otherIndex = order.firstIndex(of: other) else { return false }
+        return selfIndex > otherIndex
+    }
+
+    /// Returns the tier one step lower (for adaptive streaming downgrade).
+    public var lowerTier: AudioQuality {
+        let order: [AudioQuality] = [
+            .low, .normal, .high, .veryHigh, .lossless,
+            .hiResLossless, .hiResAudio, .ultraHiRes, .dolbyAtmos, .spatialSony
+        ]
+        guard let index = order.firstIndex(of: self), index > 0 else { return .low }
+        return order[index - 1]
+    }
+
+    /// Returns the tier one step higher (for quality upgrades).
+    public var higherTier: AudioQuality? {
+        let order: [AudioQuality] = [
+            .low, .normal, .high, .veryHigh, .lossless,
+            .hiResLossless, .hiResAudio, .ultraHiRes, .dolbyAtmos, .spatialSony
+        ]
+        guard let index = order.firstIndex(of: self), index < order.count - 1 else { return nil }
+        return order[index + 1]
+    }
+
+    // MARK: - Label & Detail
+
+    /// The display label for UI.
+    public var label: String {
+        switch self {
+        case .low: return "Low"
+        case .normal: return "Normal"
+        case .high: return "High"
+        case .veryHigh: return "Very High"
+        case .lossless: return "Lossless"
+        case .hiResLossless: return "Hi-Res Lossless"
+        case .hiResAudio: return "Hi-Res Audio"
+        case .ultraHiRes: return "Ultra Hi-Res"
+        case .dolbyAtmos: return "Dolby Atmos"
+        case .spatialSony: return "Sony 360° RA"
+        case .custom: return "Custom"
+        }
+    }
+
+    /// Human-readable detail string.
     public var detail: String {
         switch self {
-        case .low: return "~64 kbps · smallest download"
-        case .medium: return "Best available from YouTube"
-        case .high: return "JioSaavn up to 320kbps, YouTube fallback"
-        case .lossless: return "Your addons + JioSaavn, bit-exact where available"
+        case .low: return "~64 kbps AAC · smallest download, speech-friendly"
+        case .normal: return "128 kbps AAC · default streaming quality"
+        case .high: return "256 kbps AAC · high-fidelity lossy"
+        case .veryHigh: return "320 kbps MP3 · maximum lossy quality"
+        case .lossless: return "16-bit/44.1 kHz FLAC/ALAC · CD fidelity, bit-perfect"
+        case .hiResLossless: return "24-bit/48 kHz FLAC/ALAC · high-resolution lossless"
+        case .hiResAudio: return "24-bit/96 kHz FLAC/ALAC · premium high-resolution"
+        case .ultraHiRes: return "24-bit/192 kHz FLAC/ALAC · ultimate resolution"
+        case .dolbyAtmos: return "Dolby Atmos spatial audio · 48 kHz/16-bit AAC-based"
+        case .spatialSony: return "Sony 360° Reality Audio · 44.1/96 kHz/16-24-bit ATRAC-based"
+        case .custom: return "User-defined quality tier"
         }
     }
 
     /// What the ceiling costs over an hour of listening: the only part a metered user cares about.
     public var hourly: String {
         switch self {
-        case .low: return "29 MB/hr"
-        case .medium: return "77 MB/hr"
-        case .high: return "144 MB/hr"
-        case .lossless: return "300+ MB/hr"
+        case .low: return "~28 MB/hr"
+        case .normal: return "~56 MB/hr"
+        case .high: return "~113 MB/hr"
+        case .veryHigh: return "~140 MB/hr"
+        case .lossless: return "~300 MB/hr (16/44.1)"
+        case .hiResLossless: return "~576 MB/hr (24/48)"
+        case .hiResAudio: return "~1.4 GB/hr (24/96)"
+        case .ultraHiRes: return "~2.8 GB/hr (24/192)"
+        case .dolbyAtmos: return "~165 MB/hr (384 kbps equiv)"
+        case .spatialSony: return "~165 MB/hr (384 kbps equiv)"
+        case .custom: return "~113 MB/hr"
         }
     }
 
@@ -58,14 +201,47 @@ public enum AudioQuality: String, Codable, Hashable, Sendable, CaseIterable, Ide
     /// while sitting on Wi-Fi). YouTube is permitted on every rung.
     public func permits(_ kind: SourceKind) -> Bool {
         switch self {
-        case .lossless:
-            return true
-        case .high:
-            // No lossless answer is wanted, and a source that can serve one is the slow half of the
-            // list: an addon fronting several catalogues walks them all before answering.
-            return !kind.canServeLossless
-        case .medium, .low:
-            return kind == .youtube
+        case .lossless, .hiResLossless, .hiResAudio, .ultraHiRes:
+            return true // Bit-perfect lossless always allowed
+        case .dolbyAtmos:
+            return kind == .youtube || kind == .addon // Atmos via addon or YouTube
+        case .spatialSony:
+            return kind == .youtube // Sony spatial via YouTube path
+        case .low, .normal, .high, .veryHigh:
+            return kind == .youtube // Lossy tiers only YouTube
+        case .custom:
+            return true // Custom: depends on user selection
+        }
+    }
+
+    /// The bitrate ceiling on the YouTube path; nil means effectively uncapped for lossless tiers.
+    public var maxKbps: Int? {
+        switch self {
+        case .low: return 64
+        case .normal: return 128
+        case .high: return 256
+        case .veryHigh: return 320
+        case .lossless, .hiResLossless, .hiResAudio, .ultraHiRes: return nil // Bit-perfect, no ceiling
+        case .dolbyAtmos: return 384
+        case .spatialSony: return 384
+        case .custom: return 256
+        }
+    }
+
+    /// Roughly what one four-minute track costs at this rung.
+    public var perTrack: String {
+        switch self {
+        case .low: return "~3 MB"
+        case .normal: return "~5 MB"
+        case .high: return "~11 MB"
+        case .veryHigh: return "~14 MB"
+        case .lossless: return "~30 MB"
+        case .hiResLossless: return "~58 MB"
+        case .hiResAudio: return "~140 MB"
+        case .ultraHiRes: return "~280 MB"
+        case .dolbyAtmos: return "~33 MB"
+        case .spatialSony: return "~33 MB"
+        case .custom: return "~11 MB"
         }
     }
 }

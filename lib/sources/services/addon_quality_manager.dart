@@ -57,25 +57,47 @@ class AddonQualityManager {
     }
 
     switch (effective) {
+      case GlobalQualityProfile.ultraHiRes:
       case GlobalQualityProfile.max:
-        final match = findMatch(['max', 'hires', 'hi-res', 'lossless', 'high', 'low']);
+        final match = findMatch(['max', 'ultra', '192', 'hires', 'hi-res', 'lossless', 'high', 'low']);
         return match ?? supportedOptions.first;
 
+      case GlobalQualityProfile.hiResAudio:
       case GlobalQualityProfile.hires:
-        final match = findMatch(['hires', 'hi-res', 'max', 'lossless', 'high', 'low']);
+        final match = findMatch(['hires', 'hi-res', '96', 'max', 'lossless', 'high', 'low']);
+        return match ?? supportedOptions.first;
+
+      case GlobalQualityProfile.hiResLossless:
+        final match = findMatch(['hires_lossless', '48', 'hires', 'lossless', 'flac', 'max', 'high']);
         return match ?? supportedOptions.first;
 
       case GlobalQualityProfile.lossless:
         final match = findMatch(['lossless', 'flac', 'hires', 'hi-res', 'max', 'high', 'low']);
         return match ?? supportedOptions.first;
 
+      case GlobalQualityProfile.veryHigh:
+        final match = findMatch(['320', 'very_high', 'high', 'standard', 'max', 'lossless']);
+        return match ?? supportedOptions.first;
+
       case GlobalQualityProfile.high:
-        final match = findMatch(['high', '320', 'standard', 'max', 'lossless', 'low']);
+        final match = findMatch(['high', '256', '320', 'standard', 'max', 'lossless', 'low']);
+        return match ?? supportedOptions.first;
+
+      case GlobalQualityProfile.normal:
+        final match = findMatch(['normal', '128', 'standard', 'high', 'low']);
         return match ?? supportedOptions.first;
 
       case GlobalQualityProfile.low:
-        final match = findMatch(['low', 'data saver', '96', '128', 'high']);
+        final match = findMatch(['low', 'data saver', '64', '96', '128', 'high']);
         return match ?? supportedOptions.last;
+
+      case GlobalQualityProfile.dolbyAtmos:
+        final match = findMatch(['atmos', 'dolby', 'spatial', 'max', 'hires', 'lossless']);
+        return match ?? supportedOptions.first;
+
+      case GlobalQualityProfile.sony360:
+        final match = findMatch(['sony360', '360', 'spatial', 'atmos', 'max', 'hires', 'lossless']);
+        return match ?? supportedOptions.first;
 
       case GlobalQualityProfile.auto:
         return supportedOptions.first;
