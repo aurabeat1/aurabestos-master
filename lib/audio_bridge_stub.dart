@@ -5,7 +5,7 @@ class WebAudioBridge {
 
   static void init() {
     try {
-      _channel.invokeMethod('init');
+      _channel.invokeMethod('init').catchError((_) {});
     } catch (_) {}
   }
 
@@ -15,13 +15,13 @@ class WebAudioBridge {
         'title': title,
         'url': url,
         'sampleRate': sampleRate,
-      });
+      }).catchError((_) {});
     } catch (_) {}
   }
 
   static void pause() {
     try {
-      _channel.invokeMethod('pause');
+      _channel.invokeMethod('pause').catchError((_) {});
     } catch (_) {}
   }
 
@@ -32,13 +32,13 @@ class WebAudioBridge {
         'width': width,
         'depth': depth,
         'intensity': intensity,
-      });
+      }).catchError((_) {});
     } catch (_) {}
   }
 
   static void setVolume(double volume) {
     try {
-      _channel.invokeMethod('setVolume', volume);
+      _channel.invokeMethod('setVolume', volume).catchError((_) {});
     } catch (_) {}
   }
 
@@ -47,7 +47,7 @@ class WebAudioBridge {
       _channel.invokeMethod('setBassBoost', {
         'enabled': enabled,
         'gainDb': gainDb,
-      });
+      }).catchError((_) {});
     } catch (_) {}
   }
 
@@ -60,13 +60,13 @@ class WebAudioBridge {
       _channel.invokeMethod('setEqBand', {
         'index': index,
         'gainDb': gainDb,
-      });
+      }).catchError((_) {});
     } catch (_) {}
   }
 
   static void setEqualizer(List<double> bands) {
     try {
-      _channel.invokeMethod('setEqualizer', bands);
+      _channel.invokeMethod('setEqualizer', bands).catchError((_) {});
     } catch (_) {}
   }
 
@@ -123,13 +123,13 @@ class WebAudioBridge {
 
   static void setPlaybackSpeed(double speed) {
     try {
-      _channel.invokeMethod('setPlaybackSpeed', speed);
+      _channel.invokeMethod('setPlaybackSpeed', speed).catchError((_) {});
     } catch (_) {}
   }
 
   static void setSilenceSkipping(bool enabled) {
     try {
-      _channel.invokeMethod('setSilenceSkipping', enabled);
+      _channel.invokeMethod('setSilenceSkipping', enabled).catchError((_) {});
     } catch (_) {}
   }
 

@@ -1560,6 +1560,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     WebAudioBridge.setSilenceSkipping(_skipSilence);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
+    AuraBeatAudioEngine.instance.setManualBands(_equalizerBands);
+    AuraBeatAudioEngine.instance.setPlaybackSpeed(_playbackSpeed);
+    AuraBeatAudioEngine.instance.setSilenceSkipping(_skipSilence);
     AddonSourceRegistry.instance.initialize();
     _updateMetadataForSong(_currentSong);
   }
@@ -1787,6 +1790,29 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
+
+    // Negotiate 6-layer audio pipeline output
+    final sourceDesc = SourceDescriptor(
+      codec: codec,
+      sampleRateHz: sampleRate,
+      channelCount: channels,
+      bitDepth: bitDepth,
+      bitrateKbps: bitrate,
+    );
+    final routeDesc = RouteDescriptor(
+      kind: effectiveSpatial ? AudioRouteKind.headphones : AudioRouteKind.builtInSpeaker,
+      deviceName: effectiveSpatial ? 'AirPods Pro (Spatial Audio)' : 'iOS Device Output',
+      isDirectCapable: true,
+      advertisedSampleRates: const [44100, 48000, 96000, 192000],
+      advertisedBitDepths: const [16, 24],
+      isSpatialAudioEnabled: effectiveSpatial,
+    );
+    AuraBeatAudioEngine.instance.negotiate(
+      source: sourceDesc,
+      route: routeDesc,
+      decoderName: isAtmos ? 'AtmosPlayer E-AC-3 JOC' : 'AuraBeat CoreAudio Lossless',
+    );
+    AuraBeatAudioEngine.instance.setStereoWidening(!isAtmos && _isSpatialAudio);
   }
 
   void _togglePlayPause() {
@@ -6170,6 +6196,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         });
         WebAudioBridge.setEqualizer(_equalizerBands);
         WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
+        AuraBeatAudioEngine.instance.setManualBands(_equalizerBands);
       },
       child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
     );
@@ -6203,6 +6230,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     _equalizerPreset = 'Custom';
                   });
                   WebAudioBridge.setEqBand(index, newVal);
+                  AuraBeatAudioEngine.instance.setManualBands(_equalizerBands);
                 },
               ),
             ),

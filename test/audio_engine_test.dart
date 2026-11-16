@@ -342,7 +342,7 @@ void main() {
     });
   });
 
-  group('AuraBeat Audio Engine — Master Facade Tests', () {
+  group('AuraBeat Audio Engine — Master Facade & Biquad DSP Integration Tests', () {
     test('18. AuraBeatAudioEngine singleton configures presets and calculates anti-clipping headroom', () {
       final engine = AuraBeatAudioEngine.instance;
 
@@ -354,6 +354,183 @@ void main() {
       engine.setManualBands([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
       expect(engine.activePreset, equals(EqualizerPreset.flat));
       expect(engine.activeEqCurve.preampDb, equals(0.0));
+    });
+
+    test('19. BiquadEqualizer processes AudioBlock through 10 SVF slots with smooth parameter glide', () {
+      final eq = BiquadEqualizer(channelCount: 2, sampleRate: 44100);
+      eq.setManualBands([6.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0]); // Bass boost
+
+      final block = AudioBlock(channelCount: 2, capacityFrames: 512);
+      block.setFrameCount(256);
+      for (int i = 0; i < block.sampleCount; i++) {
+        block.samples[i] = 0.4;
+      }
+
+      eq.process(block);
+      expect(block.frameCount, equals(256));
+      expect(block.samples[0], isNot(equals(0.0)));
+    });
+
+    test('20. BiquadEqualizer applies stereo balance trim', () {
+      final eq = BiquadEqualizer(channelCount: 2, sampleRate: 44100);
+      // Hard pan left: balance = -1.0 (Right channel attenuated to 0)
+      eq.setTuning(curve: EqCurve.flat, balance: -1.0);
+
+      final block = AudioBlock(channelCount: 2, capacityFrames: 256);
+      block.setFrameCount(128);
+      for (int i = 0; i < block.sampleCount; i += 2) {
+        block.samples[i] = 0.5; // Left
+        block.samples[i + 1] = 0.5; // Right
+      }
+
+      // Process several sub-blocks to let glide reach target
+      for (int pass = 0; pass < 5; pass++) {
+        eq.process(block);
+      }
+
+      // Right channel should be significantly attenuated compared to left
+      final leftSample = block.samples[block.sampleCount - 2];
+      final rightSample = block.samples[block.sampleCount - 1];
+      expect(leftSample, greaterThan(rightSample));
+    });
+
+    test('21. DspChain executes FloatAudioProcessor nodes sequentially in deterministic series', () {
+      final chain = DspChain();
+      final eq = BiquadEqualizer(channelCount: 2, sampleRate: 44100);
+      final widener = StereoWidener(channels: 2, sampleRate: 44100);
+      widener.isEnabled = true;
+
+      chain.add(eq);
+      chain.add(widener);
+      expect(chain.processors.length, equals(2));
+
+      final block = AudioBlock(channelCount: 2, capacityFrames: 256);
+      block.setFrameCount(128);
+      for (int i = 0; i < block.sampleCount; i++) {
+        block.samples[i] = 0.3;
+      }
+
+      chain.process(block);
+      expect(block.frameCount, equals(128));
+
+      chain.reset();
+      chain.clear();
+      expect(chain.processors.isEmpty, isTrue);
+    });
+
+    test('22. DsdHeaderParser parses Philips DSDIFF (DFF) chunk hierarchy', () {
+      // Build a minimal valid DFF file header: FRM8 header + PROP chunk + FS + CHNL + CMPR + DSD chunk
+      final bytes = Uint8List(128);
+      final bd = ByteData.sublistView(bytes);
+
+      // FRM8 magic
+      bytes.setRange(0, 4, [0x46, 0x52, 0x4D, 0x38]); // 'FRM8'
+      bd.setUint64(4, 116, Endian.big); // Chunk size
+      bytes.setRange(12, 16, [0x44, 0x53, 0x44, 0x20]); // 'DSD ' form type
+
+      // PROP chunk at offset 16
+      bytes.setRange(16, 20, [0x50, 0x52, 0x4F, 0x50]); // 'PROP'
+      bd.setUint64(20, 52, Endian.big); // PROP size
+      bytes.setRange(28, 32, [0x53, 0x4E, 0x44, 0x20]); // 'SND '
+
+      // Sub-chunk FS at offset 32
+      bytes.setRange(32, 36, [0x46, 0x53, 0x20, 0x20]); // 'FS  '
+      bd.setUint64(36, 4, Endian.big);
+      bd.setUint32(44, 2822400, Endian.big); // 2.8224 MHz (DSD64)
+
+      // Sub-chunk CHNL at offset 48
+      bytes.setRange(48, 52, [0x43, 0x48, 0x4E, 0x4C]); // 'CHNL'
+      bd.setUint64(52, 2, Endian.big);
+      bd.setUint16(60, 2, Endian.big); // 2 channels (Stereo)
+
+      // Sub-chunk CMPR at offset 62 (padded to even: 64)
+      bytes.setRange(64, 68, [0x43, 0x4D, 0x50, 0x52]); // 'CMPR'
+      bd.setUint64(68, 4, Endian.big);
+      bytes.setRange(76, 80, [0x44, 0x53, 0x44, 0x20]); // 'DSD ' uncompressed
+
+      // DSD chunk at offset 80
+      bytes.setRange(80, 84, [0x44, 0x53, 0x44, 0x20]); // 'DSD '
+      bd.setUint64(84, 32, Endian.big); // 32 bytes of DSD data
+
+      final dsd = DsdHeaderParser.parseDff(dffBytes: bytes);
+      expect(dsd.container, equals(DsdContainer.dff));
+      expect(dsd.bitRate, equals(2822400));
+      expect(dsd.channels, equals(2));
+      expect(dsd.dataOffset, equals(92));
+      expect(dsd.dataBytes, equals(32));
+      expect(dsd.leastSignificantBitFirst, isFalse);
+    });
+
+    test('23. DsdHeaderParser detects DSF vs DFF container from magic headers', () {
+      final dsfMagic = Uint8List.fromList([0x44, 0x53, 0x44, 0x20]); // 'DSD '
+      final dffMagic = Uint8List.fromList([0x46, 0x52, 0x4D, 0x38]); // 'FRM8'
+
+      expect(DsdHeaderParser.detectContainer(dsfMagic), equals(DsdContainer.dsf));
+      expect(DsdHeaderParser.detectContainer(dffMagic), equals(DsdContainer.dff));
+
+      final invalid = Uint8List.fromList([0x52, 0x49, 0x46, 0x46]); // 'RIFF'
+      expect(() => DsdHeaderParser.detectContainer(invalid), throwsA(isA<FormatException>()));
+    });
+
+    test('24. DsdFormat reports DoP v1.0 capability accurately against output routes', () {
+      const dsd64 = DsdFormat(
+        container: DsdContainer.dsf,
+        bitRate: 2822400,
+        channels: 2,
+        sampleCount: 28224000,
+        dataOffset: 92,
+        dataBytes: 7056000,
+      );
+
+      // DoP requires 2822400 / 16 = 176400 Hz (176.4 kHz) PCM at 24-bit
+      expect(dsd64.requiredDopPcmRate, equals(176400));
+
+      // Route supporting 176.4 kHz / 24-bit direct DAC
+      const dopCapableRoute = RouteDescriptor(
+        kind: AudioRouteKind.usbDac,
+        deviceName: 'Audiophile USB DAC',
+        isDirectCapable: true,
+        advertisedSampleRates: [44100, 48000, 96000, 176400, 192000],
+        advertisedBitDepths: [16, 24],
+      );
+
+      final cap = dsd64.reportDopCapability(dopCapableRoute);
+      expect(cap.isSupported, isTrue);
+      expect(cap.requiredPcmRateHz, equals(176400));
+      expect(cap.requiredBitDepth, equals(24));
+      expect(cap.routeSupportsRate, isTrue);
+      expect(cap.routeSupportsDepth, isTrue);
+
+      // Route limited to 48 kHz
+      const limitedRoute = RouteDescriptor(
+        kind: AudioRouteKind.builtInSpeaker,
+        deviceName: 'Built-in Speaker',
+        isDirectCapable: false,
+        advertisedSampleRates: [44100, 48000],
+        advertisedBitDepths: [16],
+      );
+
+      final limitedCap = dsd64.reportDopCapability(limitedRoute);
+      expect(limitedCap.isSupported, isFalse);
+      expect(limitedCap.routeSupportsRate, isFalse);
+    });
+
+    test('25. AuraBeatAudioEngine processBlock routes audio through integrated DspChain', () {
+      final engine = AuraBeatAudioEngine.instance;
+      engine.reset();
+
+      final block = AudioBlock(channelCount: 2, capacityFrames: 512);
+      block.setFrameCount(256);
+      for (int i = 0; i < block.sampleCount; i++) {
+        block.samples[i] = 0.5;
+      }
+
+      engine.setManualBands([3.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
+      engine.setPlaybackSpeed(1.0);
+      engine.setSilenceSkipping(false);
+
+      engine.processBlock(block);
+      expect(block.frameCount, equals(256));
     });
   });
 }

@@ -2,9 +2,15 @@
 // Unified Audio Engine Architecture uniting portable DSP, Output Negotiation,
 // PCM boundary layer, Equalizer curves, and format capability modeling.
 
+import 'dsp/audio_processor.dart';
+import 'dsp/biquad_equalizer.dart';
 import 'dsp/equalizer_curve.dart';
 import 'dsp/equalizer_preset.dart';
+import 'dsp/silence_skipper.dart';
+import 'dsp/sola_time_stretch.dart';
+import 'dsp/stereo_widener.dart';
 import 'negotiator/output_negotiator.dart';
+import 'pcm/audio_block.dart';
 import '../audio_bridge.dart';
 
 export 'pcm/pcm_encoding.dart';
@@ -13,6 +19,7 @@ export 'pcm/pcm_boundary.dart';
 export 'dsp/audio_processor.dart';
 export 'dsp/equalizer_curve.dart';
 export 'dsp/equalizer_preset.dart';
+export 'dsp/biquad_equalizer.dart';
 export 'dsp/sola_time_stretch.dart';
 export 'dsp/sinc_rate_converter.dart';
 export 'dsp/silence_skipper.dart';
@@ -26,14 +33,29 @@ export 'dsd/dsd_format.dart';
 class AuraBeatAudioEngine {
   static final AuraBeatAudioEngine instance = AuraBeatAudioEngine._internal();
 
-  AuraBeatAudioEngine._internal() {
-    _activeEqCurve = EqCurve.flat;
-    _activePreset = EqualizerPreset.flat;
-  }
+  final DspChain dspChain = DspChain();
+  late final BiquadEqualizer biquadEqualizer;
+  late final StereoWidener stereoWidener;
+  late final SilenceSkipper silenceSkipper;
+  late final SolaTimeStretch solaTimeStretch;
 
   late EqCurve _activeEqCurve;
   late EqualizerPreset _activePreset;
   OutputNegotiationResult? _lastNegotiationResult;
+
+  AuraBeatAudioEngine._internal() {
+    _activeEqCurve = EqCurve.flat;
+    _activePreset = EqualizerPreset.flat;
+
+    biquadEqualizer = BiquadEqualizer();
+    stereoWidener = StereoWidener();
+    silenceSkipper = SilenceSkipper();
+    solaTimeStretch = SolaTimeStretch();
+
+    dspChain.add(biquadEqualizer);
+    dspChain.add(stereoWidener);
+    dspChain.add(silenceSkipper);
+  }
 
   EqCurve get activeEqCurve => _activeEqCurve;
   EqualizerPreset get activePreset => _activePreset;
@@ -44,6 +66,7 @@ class AuraBeatAudioEngine {
     if (preset == EqualizerPreset.custom) return;
     _activePreset = preset;
     _activeEqCurve = manualCurve(preset.bandsDb);
+    biquadEqualizer.setTuning(curve: _activeEqCurve);
     _syncEqualizerToPlatform();
   }
 
@@ -51,6 +74,7 @@ class AuraBeatAudioEngine {
   void setManualBands(List<double> bandsDb) {
     _activeEqCurve = manualCurve(bandsDb);
     _activePreset = EqualizerPreset.matching(bandsDb);
+    biquadEqualizer.setTuning(curve: _activeEqCurve);
     _syncEqualizerToPlatform();
   }
 
@@ -58,7 +82,42 @@ class AuraBeatAudioEngine {
   void setTonePad(int x, int y, {bool focused = false}) {
     _activeEqCurve = toneCurve(x, y, focused: focused);
     _activePreset = EqualizerPreset.custom;
+    biquadEqualizer.setTuning(curve: _activeEqCurve);
     _syncEqualizerToPlatform();
+  }
+
+  /// Sets stereo balance trim (-1.0 to +1.0).
+  void setBalance(double balance) {
+    biquadEqualizer.setBalance(balance);
+  }
+
+  /// Sets stereo widener state.
+  void setStereoWidening(bool enabled) {
+    stereoWidener.isEnabled = enabled;
+  }
+
+  /// Sets playback speed using pitch-preserving SOLA time stretching (0.25x - 3.0x).
+  void setPlaybackSpeed(double speed) {
+    solaTimeStretch.speed = speed;
+    WebAudioBridge.setPlaybackSpeed(speed);
+  }
+
+  /// Enables or disables dynamic silence skipping.
+  void setSilenceSkipping(bool enabled) {
+    silenceSkipper.isEnabled = enabled;
+    WebAudioBridge.setSilenceSkipping(enabled);
+  }
+
+  /// Processes an audio block through the complete inline DSP chain and time-stretcher.
+  void processBlock(AudioBlock block) {
+    dspChain.process(block);
+    solaTimeStretch.processBlock(block);
+  }
+
+  /// Resets all internal DSP states, histories, and filters.
+  void reset() {
+    dspChain.reset();
+    solaTimeStretch.reset();
   }
 
   /// Negotiates audio pipeline output for a track and hardware route.
@@ -76,16 +135,6 @@ class AuraBeatAudioEngine {
     );
     _lastNegotiationResult = result;
     return result;
-  }
-
-  /// Sets playback speed using pitch-preserving SOLA time stretching (0.25x - 3.0x).
-  void setPlaybackSpeed(double speed) {
-    WebAudioBridge.setPlaybackSpeed(speed);
-  }
-
-  /// Enables or disables dynamic silence skipping.
-  void setSilenceSkipping(bool enabled) {
-    WebAudioBridge.setSilenceSkipping(enabled);
   }
 
   void _syncEqualizerToPlatform() {

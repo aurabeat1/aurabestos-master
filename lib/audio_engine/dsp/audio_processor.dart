@@ -3,8 +3,8 @@
 
 import '../pcm/audio_block.dart';
 
-/// Clean interface for inline audio processing nodes operating on canonical [AudioBlock] samples.
-abstract class AudioProcessor {
+// Clean interface for inline audio processing nodes operating on canonical [AudioBlock] samples.
+abstract class FloatAudioProcessor {
   String get name;
   bool isEnabled = true;
 
@@ -15,17 +15,20 @@ abstract class AudioProcessor {
   void reset();
 }
 
-/// Chains multiple [AudioProcessor] stages in deterministic series.
-class AudioDspChain {
-  final List<AudioProcessor> _processors = [];
+/// Backward-compatible alias for [FloatAudioProcessor].
+typedef AudioProcessor = FloatAudioProcessor;
 
-  List<AudioProcessor> get processors => List.unmodifiable(_processors);
+/// Chains multiple [FloatAudioProcessor] stages in deterministic series.
+class DspChain {
+  final List<FloatAudioProcessor> _processors = [];
 
-  void add(AudioProcessor processor) {
+  List<FloatAudioProcessor> get processors => List.unmodifiable(_processors);
+
+  void add(FloatAudioProcessor processor) {
     _processors.add(processor);
   }
 
-  void remove(AudioProcessor processor) {
+  void remove(FloatAudioProcessor processor) {
     _processors.remove(processor);
   }
 
@@ -49,3 +52,6 @@ class AudioDspChain {
     }
   }
 }
+
+/// Backward-compatible alias for [DspChain].
+typedef AudioDspChain = DspChain;
