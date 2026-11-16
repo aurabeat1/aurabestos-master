@@ -102,6 +102,19 @@ import UIKit
       case "getNetworkStatus":
         result(audioManager.currentConnectionType.rawValue)
 
+      case "setPlaybackSpeed":
+        let speed = (call.arguments as? Double) ?? 1.0
+        audioManager.setPlaybackSpeed(Float(speed))
+        result(true)
+
+      case "setSilenceSkipping":
+        let enabled = (call.arguments as? Bool) ?? false
+        audioManager.setSilenceSkipping(enabled)
+        result(true)
+
+      case "getPipelineTelemetry":
+        result(audioManager.getPipelineTelemetry().toDictionary())
+
       case "setQualityPreference":
         if let raw = call.arguments as? Int, let q = AudioQuality(rawValue: raw) {
           prefManager.globalQuality = q

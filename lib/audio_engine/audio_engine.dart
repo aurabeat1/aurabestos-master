@@ -13,6 +13,12 @@ export 'pcm/pcm_boundary.dart';
 export 'dsp/audio_processor.dart';
 export 'dsp/equalizer_curve.dart';
 export 'dsp/equalizer_preset.dart';
+export 'dsp/sola_time_stretch.dart';
+export 'dsp/sinc_rate_converter.dart';
+export 'dsp/silence_skipper.dart';
+export 'dsp/stereo_widener.dart';
+export 'pipeline/audio_pipeline_telemetry.dart';
+export 'buffer/decode_ahead_buffer.dart';
 export 'negotiator/output_negotiator.dart';
 export 'dsd/dsd_format.dart';
 
@@ -70,6 +76,16 @@ class AuraBeatAudioEngine {
     );
     _lastNegotiationResult = result;
     return result;
+  }
+
+  /// Sets playback speed using pitch-preserving SOLA time stretching (0.25x - 3.0x).
+  void setPlaybackSpeed(double speed) {
+    WebAudioBridge.setPlaybackSpeed(speed);
+  }
+
+  /// Enables or disables dynamic silence skipping.
+  void setSilenceSkipping(bool enabled) {
+    WebAudioBridge.setSilenceSkipping(enabled);
   }
 
   void _syncEqualizerToPlatform() {

@@ -120,4 +120,25 @@ class WebAudioBridge {
       return null;
     }
   }
+
+  static void setPlaybackSpeed(double speed) {
+    try {
+      _channel.invokeMethod('setPlaybackSpeed', speed);
+    } catch (_) {}
+  }
+
+  static void setSilenceSkipping(bool enabled) {
+    try {
+      _channel.invokeMethod('setSilenceSkipping', enabled);
+    } catch (_) {}
+  }
+
+  static Future<Map<String, dynamic>?> getPipelineTelemetry() async {
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>('getPipelineTelemetry');
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
 }

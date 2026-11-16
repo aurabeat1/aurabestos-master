@@ -373,6 +373,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   // Playback & DSP Settings
   bool _loudnessNormalization = true;
   bool _skipSilence = false;
+  double _playbackSpeed = 1.0;
   double _crossfadeDuration = 3.5;
   bool _automixEnabled = true;
   bool _bassBoostEnabled = true;
@@ -1555,6 +1556,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     _currentSong = _songs.first;
     WebAudioBridge.init();
     WebAudioBridge.setVolume(_volume);
+    WebAudioBridge.setPlaybackSpeed(_playbackSpeed);
+    WebAudioBridge.setSilenceSkipping(_skipSilence);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
     AddonSourceRegistry.instance.initialize();
@@ -1983,6 +1986,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     }
 
     WebAudioBridge.setVolume(_volume);
+    WebAudioBridge.setPlaybackSpeed(_playbackSpeed);
+    WebAudioBridge.setSilenceSkipping(_skipSilence);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
     final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
@@ -2013,6 +2018,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     _updateMetadataForSong(songToPlay, sourceId: activeSource?.id, requestedTier: activeTier);
     WebAudioBridge.play(songToPlay.title, songToPlay.streamUrl, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
     WebAudioBridge.setVolume(_volume);
+    WebAudioBridge.setPlaybackSpeed(_playbackSpeed);
+    WebAudioBridge.setSilenceSkipping(_skipSilence);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
     final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
@@ -6068,7 +6075,28 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           'Skip Silence',
           'Automatically skips leading and trailing silent sections in tracks',
           _skipSilence,
-          (val) => setState(() => _skipSilence = val),
+          (val) {
+            setState(() => _skipSilence = val);
+            WebAudioBridge.setSilenceSkipping(val);
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+        ),
+        _buildDivider(isDark),
+
+        // Playback Speed (SOLA Time Stretch)
+        _buildSettingSliderRow(
+          'Playback Speed (SOLA)',
+          'Pitch-preserving time stretch DSP engine (0.5x – 2.0x)',
+          _playbackSpeed,
+          0.5,
+          2.0,
+          '${_playbackSpeed.toStringAsFixed(2)}x',
+          (val) {
+            setState(() => _playbackSpeed = val);
+            WebAudioBridge.setPlaybackSpeed(val);
+          },
           isDark,
           textPrimary,
           textMuted,

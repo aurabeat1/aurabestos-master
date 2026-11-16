@@ -78,4 +78,10 @@ class WebAudioBridge {
       }
     } catch (_) {}
   }
+
+  static void setPlaybackSpeed(double speed) {}
+
+  static void setSilenceSkipping(bool enabled) {}
+
+  static Future<Map<String, dynamic>?> getPipelineTelemetry() async => null;
 }
