@@ -260,6 +260,43 @@ stereo_med.m3u8
         throwsA(predicate((e) => e.toString().contains('E-AC-3 stream not found'))),
       );
     });
+
+    test('12. Apple Developer Reference HLS manifest (adv_dv_atmos) resolves E-AC-3 JOC candidate', () async {
+      const appleManifestSample = '''
+#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aachev2-44-32",NAME="English",CHANNELS="2",URI="stereo32/prog_index.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="ac3-48-384",NAME="English",CHANNELS="6",URI="surround51/prog_index.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="ec3-48-768",NAME="English",CHANNELS="16/JOC",URI="Job932393e2-1e4f-4fdb-ab59-0d201f752656-107660254-Transcode_audio_full_en_atmos_0_1-en_audio/prog_index.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=3990516,CODECS="hvc1.2.20000000.L123.B0,ec-3",AUDIO="ec3-48-768"
+video/prog_index.m3u8
+''';
+
+      final mockPlayer = MockAtmosPlayerService();
+      final mockClient = MockClient((request) async {
+        return http.Response(appleManifestSample, 200);
+      });
+
+      final manager = AtmosStreamingManager(
+        playerService: mockPlayer,
+        httpClient: mockClient,
+      );
+
+      await manager.playAuthorizedStream(
+        'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8',
+        title: 'Apple Developer Dolby Atmos Reference Stream',
+      );
+
+      expect(manager.isAtmosSource, isTrue);
+      expect(manager.is51Fallback, isFalse);
+      expect(manager.isStereoFallback, isFalse);
+      expect(mockPlayer.isLoaded, isTrue);
+      expect(mockPlayer.isPlaying, isTrue);
+      expect(
+        mockPlayer.lastLoadedUrl,
+        equals('https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/Job932393e2-1e4f-4fdb-ab59-0d201f752656-107660254-Transcode_audio_full_en_atmos_0_1-en_audio/prog_index.m3u8'),
+      );
+    });
   });
 
   group('AuraBeat Dolby Atmos — AtmosBadge UI Component Tests', () {

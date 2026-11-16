@@ -170,40 +170,53 @@ class HlsAtmosInspector {
           caseSensitive: false,
         ).firstMatch(line);
 
+        final groupIdMatch = RegExp(
+          r'GROUP-ID="([^"]+)"',
+          caseSensitive: false,
+        ).firstMatch(line);
+
+        final groupId = groupIdMatch?.group(1) ?? '';
+
         String mediaCodec = 'Unknown';
         String mediaChannels = 'Unknown';
         String mediaUri = '';
 
         if (codecsMatch != null) {
           mediaCodec = codecsMatch.group(1)!;
-          if (mediaCodec.toLowerCase().contains('ec-3') ||
-              mediaCodec.toLowerCase().contains('eac3') ||
-              mediaCodec.toLowerCase().contains('eac-3')) {
-            eac3 = true;
-          }
+        } else if (groupId.toLowerCase().contains('ec-3') || groupId.toLowerCase().contains('ec3')) {
+          mediaCodec = 'ec-3';
+        } else if (groupId.toLowerCase().contains('aac')) {
+          mediaCodec = 'mp4a.40.2';
+        } else if (groupId.toLowerCase().contains('ac3') || groupId.toLowerCase().contains('ac-3')) {
+          mediaCodec = 'ac-3';
         }
 
         if (channelsMatch != null) {
           mediaChannels = channelsMatch.group(1)!;
           if (mediaChannels.toUpperCase().contains('JOC')) {
             joc = true;
+            if (mediaCodec == 'Unknown') mediaCodec = 'ec-3';
           }
+        }
+
+        if (mediaCodec.toLowerCase().contains('ec-3') ||
+            mediaCodec.toLowerCase().contains('eac3') ||
+            mediaCodec.toLowerCase().contains('eac-3') ||
+            groupId.toLowerCase().contains('ec-3') ||
+            groupId.toLowerCase().contains('ec3')) {
+          eac3 = true;
         }
 
         if (uriMatch != null) {
           mediaUri = uriMatch.group(1)!;
         }
 
-        if (channelsMatch != null && channels == 'Unknown') {
-          channels = mediaChannels;
-        }
-        if (codecsMatch != null && codec == 'Unknown') {
-          codec = mediaCodec;
-        }
-
         final isEac3Media = mediaCodec.toLowerCase().contains('ec-3') ||
             mediaCodec.toLowerCase().contains('eac3') ||
-            mediaCodec.toLowerCase().contains('eac-3');
+            mediaCodec.toLowerCase().contains('eac-3') ||
+            groupId.toLowerCase().contains('ec-3') ||
+            groupId.toLowerCase().contains('ec3') ||
+            mediaChannels.toUpperCase().contains('JOC');
         final isJocMedia = mediaChannels.toUpperCase().contains('JOC');
 
         if (isEac3Media && isJocMedia) {
@@ -211,6 +224,8 @@ class HlsAtmosInspector {
           channels = mediaChannels;
           eac3 = true;
           joc = true;
+        } else if (channels == 'Unknown' && channelsMatch != null) {
+          channels = mediaChannels;
         }
 
         if (mediaUri.isNotEmpty) {
