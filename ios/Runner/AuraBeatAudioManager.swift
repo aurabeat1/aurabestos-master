@@ -222,6 +222,8 @@ public struct AudioPipelineTelemetry {
     public let spatialEnabled: Bool
     public let realtimeTapActive: Bool
     public let preampAttenuationDb: Float
+    public let tapCallbackCount: Int64
+    public let processedFrames: Int64
 
     public var resampling: Bool {
         guard let dec = decodedSampleRateHz, let out = outputSampleRateHz else { return false }
@@ -246,7 +248,9 @@ public struct AudioPipelineTelemetry {
             "playbackSpeed": playbackSpeed,
             "spatialEnabled": spatialEnabled,
             "realtimeTapActive": realtimeTapActive,
-            "preampAttenuationDb": preampAttenuationDb
+            "preampAttenuationDb": preampAttenuationDb,
+            "tapCallbackCount": tapCallbackCount,
+            "processedFrames": processedFrames
         ]
     }
 }
@@ -621,6 +625,7 @@ public final class AuraBeatAudioManager: NSObject {
             itemStatusObservation?.invalidate()
             itemStatusObservation = nil
             RealtimeAudioProcessor.shared.reset()
+            RealtimeAudioProcessor.shared.resetTapCounters()
 
             activeCodec = url.pathExtension.isEmpty ? "Linear PCM / HLS" : url.pathExtension.uppercased()
             if avPlayer == nil {
@@ -813,7 +818,9 @@ public final class AuraBeatAudioManager: NSObject {
             playbackSpeed: playbackSpeed,
             spatialEnabled: spatialEnabled,
             realtimeTapActive: isTapActive,
-            preampAttenuationDb: realtimeProc.preampAttenuationDb
+            preampAttenuationDb: realtimeProc.preampAttenuationDb,
+            tapCallbackCount: realtimeProc.callbackCount,
+            processedFrames: realtimeProc.processedFrames
         )
     }
 
@@ -918,6 +925,15 @@ public final class RealtimeAudioProcessor {
     public private(set) var preampAttenuationDb: Float = 0.0
     private var targetPreampGain: Float = 1.0
     private var currentPreampGain: Float = 1.0
+
+    // Thread-safe tap execution telemetry
+    public private(set) var callbackCount: Int64 = 0
+    public private(set) var processedFrames: Int64 = 0
+
+    public func resetTapCounters() {
+        callbackCount = 0
+        processedFrames = 0
+    }
 
     // Silence detection state
     public private(set) var isCurrentlySilent: Bool = false
@@ -1130,6 +1146,8 @@ public final class RealtimeAudioProcessor {
 
     public func processAudioBufferList(_ bufferListInOut: UnsafeMutablePointer<AudioBufferList>, frames: Int) {
         guard frames > 0 else { return }
+        callbackCount += 1
+        processedFrames += Int64(frames)
         let bufferListPtr = UnsafeMutableAudioBufferListPointer(bufferListInOut)
         guard bufferListPtr.count > 0 else { return }
 

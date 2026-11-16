@@ -19,6 +19,8 @@ class AudioPipelineTelemetry {
   final bool spatialEnabled;
   final bool realtimeTapActive;
   final double preampAttenuationDb;
+  final int tapCallbackCount;
+  final int processedFrames;
 
   const AudioPipelineTelemetry({
     this.sourceFormat,
@@ -37,6 +39,8 @@ class AudioPipelineTelemetry {
     this.spatialEnabled = false,
     this.realtimeTapActive = false,
     this.preampAttenuationDb = 0.0,
+    this.tapCallbackCount = 0,
+    this.processedFrames = 0,
   });
 
   /// Whether the decoded stream must be resampled to match output device capabilities.
@@ -90,6 +94,8 @@ class AudioPipelineTelemetry {
       'spatialEnabled': spatialEnabled,
       'realtimeTapActive': realtimeTapActive,
       'preampAttenuationDb': preampAttenuationDb,
+      'tapCallbackCount': tapCallbackCount,
+      'processedFrames': processedFrames,
     };
   }
 
@@ -111,6 +117,8 @@ class AudioPipelineTelemetry {
       spatialEnabled: map['spatialEnabled'] as bool? ?? false,
       realtimeTapActive: map['realtimeTapActive'] as bool? ?? false,
       preampAttenuationDb: (map['preampAttenuationDb'] as num?)?.toDouble() ?? 0.0,
+      tapCallbackCount: (map['tapCallbackCount'] as num?)?.toInt() ?? 0,
+      processedFrames: (map['processedFrames'] as num?)?.toInt() ?? 0,
     );
   }
 }
