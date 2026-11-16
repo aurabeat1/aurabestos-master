@@ -818,10 +818,19 @@ export default {
       const tier = (url.searchParams.get('tier') || 'max').toLowerCase();
       const sid = url.searchParams.get('sid') || '';
 
-      // Verify HMAC token with tier or fallback to trackId
+      // Verify HMAC token with tier or fallback to trackId or any registered tier
       let isAllowed = await verifyMedia(`${trackId}.${tier}`, exp, sig);
       if (!isAllowed) {
         isAllowed = await verifyMedia(trackId, exp, sig);
+      }
+      if (!isAllowed) {
+        const ALL_TIERS = ['max', 'hires', 'hires_lossless', 'lossless', 'very_high', 'high', 'normal', 'low', 'atmos', 'sony360'];
+        for (const t of ALL_TIERS) {
+          if (await verifyMedia(`${trackId}.${t}`, exp, sig)) {
+            isAllowed = true;
+            break;
+          }
+        }
       }
       if (!isAllowed) {
         if (env.BITCHORD_AUTH_MODE === 'log' || !sig) {

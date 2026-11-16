@@ -1502,7 +1502,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     _updateMetadataForSong(_currentSong);
   }
 
-  void _updateMetadataForSong(SongItem song, {String? sourceId}) {
+  void _updateMetadataForSong(SongItem song, {String? sourceId, String? requestedTier}) {
     final allSources = AddonSourceRegistry.instance.allSources;
     AddonSourceConfig activeSource;
     if (sourceId != null) {
@@ -1520,17 +1520,38 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       }
     }
 
-    final activeOption = activeSource.effectiveQualityOption.toLowerCase();
+    String activeOption = (requestedTier ?? '').trim().toLowerCase();
+    if (activeOption.isEmpty || activeOption == 'auto') {
+      if (song.streamUrl != null && song.streamUrl!.isNotEmpty) {
+        final uri = Uri.tryParse(song.streamUrl!);
+        if (uri != null && uri.queryParameters.containsKey('tier')) {
+          activeOption = uri.queryParameters['tier']!.trim().toLowerCase();
+        }
+      }
+    }
+    if (activeOption.isEmpty || activeOption == 'auto') {
+      activeOption = (activeSource.selectedQualityOption ?? '').trim().toLowerCase();
+    }
+    if (activeOption.isEmpty || activeOption == 'auto') {
+      activeOption = _globalStreamingProfile.value.trim().toLowerCase();
+    }
+    if (activeOption.isEmpty || activeOption == 'auto') {
+      activeOption = activeSource.effectiveQualityOption.trim().toLowerCase();
+    }
 
     bool isAtmos = _dolbyAtmosEnabled && (
       activeOption.contains('atmos') ||
       activeOption == 'max' ||
+      activeOption == 'ultra' ||
       song.isDolbyAtmos ||
       song.title.toLowerCase().contains('atmos')
     );
 
     // If user explicitly picked a non-Atmos quality tier, honour that selection
-    if (activeOption == 'lossless' || activeOption == 'high' || activeOption == 'low') {
+    if (activeOption == 'lossless' || activeOption == 'high' || activeOption == 'low' ||
+        activeOption == 'very_high' || activeOption == '320' || activeOption == '256' ||
+        activeOption == 'normal' || activeOption == '128' || activeOption == '64' ||
+        activeOption == 'hires_lossless' || activeOption == 'hires') {
       isAtmos = false;
     }
 
@@ -1658,7 +1679,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     setState(() {
       _currentAudioMetadata = AudioMetadata(
         codec: codec,
-        container: isAtmos ? 'mp4' : 'flac',
+        container: isAtmos ? 'mp4' : (codec == 'MP3' ? 'mp3' : (codec == 'AAC' ? 'm4a' : 'flac')),
         bitrateKbps: bitrate,
         sampleRateHz: sampleRate,
         bitDepth: bitDepth,
@@ -1670,14 +1691,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         sourceName: activeSource.name,
         streamType: isAtmos ? 'Dolby Atmos Spatial Matrix Bitstream' : 'Direct HTTP Bitstream',
       );
-      _currentSong = _currentSong.copyWith(
+      _currentSong = song.copyWith(
         audioQuality: (isAtmos && isHiRes)
-            ? 'Dolby Atmos · $bitDepth-bit / ${sampleRate ~/ 1000} kHz FLAC'
+            ? 'Dolby Atmos · $bitDepth-bit / ${sampleRate ~/ 1000} kHz FLAC ($bitrate kbps)'
             : (isAtmos
-                ? 'Dolby Atmos Spatial Audio (7.1.4 Bed)'
+                ? 'Dolby Atmos Spatial Audio ($bitrate kbps)'
                 : (isHiRes
-                    ? '$bitDepth-bit / ${sampleRate ~/ 1000} kHz Master FLAC'
-                    : (isLossless ? 'CD Lossless (16-bit / 44.1 kHz FLAC)' : 'High Fidelity ($bitrate kbps)'))),
+                    ? '$bitDepth-bit / ${sampleRate ~/ 1000} kHz Master FLAC ($bitrate kbps)'
+                    : (isLossless ? 'CD Lossless (16-bit / 44.1 kHz FLAC · $bitrate kbps)' : 'High Fidelity ($bitrate kbps)'))),
         isDolbyAtmos: isAtmos,
         isHiRes: isHiRes,
         sourceId: activeSource.id,
@@ -1786,6 +1807,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     if (uri == null) return originalUrl;
     final queryParams = Map<String, String>.from(uri.queryParameters);
     queryParams['tier'] = tier;
+    queryParams['quality'] = tier;
     return uri.replace(queryParameters: queryParams).toString();
   }
 
@@ -1838,11 +1860,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _dolbyAtmosEnabled = false;
     }
 
-    _updateMetadataForSong(_currentSong, sourceId: targetSourceId);
-
     final updatedUrl = _resolveStreamUrlForQuality(_currentSong.streamUrl, qualityTier);
     if (updatedUrl != null && updatedUrl.isNotEmpty) {
       _currentSong = _currentSong.copyWith(streamUrl: updatedUrl);
+    }
+
+    _updateMetadataForSong(_currentSong, sourceId: targetSourceId, requestedTier: qualityTier);
+
+    if (updatedUrl != null && updatedUrl.isNotEmpty) {
       if (_isPlaying) {
         WebAudioBridge.play(_currentSong.title, updatedUrl, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
       }
@@ -1890,7 +1915,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       _currentPosition = 0;
       _isPlaying = true;
     });
-    _updateMetadataForSong(songToPlay);
+    _updateMetadataForSong(songToPlay, sourceId: activeSource?.id, requestedTier: activeTier);
     WebAudioBridge.play(songToPlay.title, songToPlay.streamUrl, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
     WebAudioBridge.setVolume(_volume);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
@@ -2242,13 +2267,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   Text(
                     _currentAudioMetadata.isDolbyAtmos
                         ? (_currentAudioMetadata.isHiRes
-                            ? 'Dolby Atmos · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 192000) ~/ 1000}k'
-                            : 'Dolby Atmos')
+                            ? 'Dolby Atmos · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 192000) ~/ 1000}k · ${_currentAudioMetadata.bitrateKbps ?? 9216} kbps'
+                            : 'Dolby Atmos · ${_currentAudioMetadata.bitrateKbps ?? 768} kbps')
                         : (_currentAudioMetadata.isHiRes
-                            ? 'Hi-Res ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 96000) ~/ 1000}k'
+                            ? 'Hi-Res ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 96000) ~/ 1000}k · ${_currentAudioMetadata.bitrateKbps ?? 4608} kbps'
                             : (_currentAudioMetadata.isLossless
-                                ? 'Lossless 16-bit'
-                                : 'High ${_currentAudioMetadata.bitrateKbps ?? 320}k')),
+                                ? 'Lossless 16b/44.1k · ${_currentAudioMetadata.bitrateKbps ?? 1411} kbps'
+                                : '${_currentAudioMetadata.codec} · ${_currentAudioMetadata.bitrateKbps ?? 320} kbps')),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -5379,14 +5404,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
-                        value: activeSource.effectiveQualityOption,
+                        value: activeSource.effectiveAvailableOptions.any((o) => o.value == activeSource.effectiveQualityOption)
+                            ? activeSource.effectiveQualityOption
+                            : (activeSource.effectiveAvailableOptions.isNotEmpty ? activeSource.effectiveAvailableOptions.first.value : null),
                         isExpanded: true,
                         dropdownColor: isDark ? const Color(0xFF1B1614) : Colors.white,
                         items: activeSource.effectiveAvailableOptions.map((opt) {
                           return DropdownMenuItem<String>(
                             value: opt.value,
                             child: Text(
-                              '${opt.label} (${opt.value})',
+                              opt.label,
                               style: TextStyle(fontSize: 11, color: textPrimary),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -5413,33 +5440,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
         _buildSettingChoiceRow(
           'Global Streaming Quality',
           'Primary fidelity target negotiated with add-on sources',
-          _globalStreamingProfile.label,
-          ['MAX', 'HI-RES', 'LOSSLESS', 'HIGH', 'LOW', 'AUTO'],
+          _globalStreamingProfile.pickerLabel,
+          GlobalQualityProfileExt.pickerOptions,
           (val) {
             setState(() {
-              String tier;
-              switch (val) {
-                case 'MAX':
-                  tier = 'max';
-                  break;
-                case 'HI-RES':
-                  tier = 'hires';
-                  break;
-                case 'LOSSLESS':
-                  tier = 'lossless';
-                  break;
-                case 'HIGH':
-                  tier = 'high';
-                  break;
-                case 'LOW':
-                  tier = 'low';
-                  break;
-                case 'AUTO':
-                default:
-                  tier = 'auto';
-                  break;
-              }
-              _switchAudioQuality(tier);
+              final profile = GlobalQualityProfileExt.fromPickerLabel(val);
+              _switchAudioQuality(profile.value);
             });
           },
           isDark,
@@ -7085,7 +7091,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                       Expanded(
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
-                            value: source.effectiveQualityOption,
+                            value: source.effectiveAvailableOptions.any((o) => o.value == source.effectiveQualityOption)
+                                ? source.effectiveQualityOption
+                                : (source.effectiveAvailableOptions.isNotEmpty ? source.effectiveAvailableOptions.first.value : null),
                             isDense: true,
                             dropdownColor: isDark ? const Color(0xFF1B1614) : Colors.white,
                             items: source.effectiveAvailableOptions.map((opt) {
@@ -8044,11 +8052,13 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                           Text(
                             _currentAudioMetadata.isDolbyAtmos
                                 ? (_currentAudioMetadata.isHiRes
-                                    ? 'ATMOS · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 192000) ~/ 1000}k'
-                                    : 'DOLBY ATMOS')
+                                    ? 'ATMOS · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 192000) ~/ 1000}k · ${_currentAudioMetadata.bitrateKbps ?? 9216}k'
+                                    : 'DOLBY ATMOS · ${_currentAudioMetadata.bitrateKbps ?? 768}k')
                                 : (_currentAudioMetadata.isHiRes
-                                    ? 'HI-RES · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 96000) ~/ 1000}k'
-                                    : (_currentAudioMetadata.isLossless ? 'CD LOSSLESS' : 'HIGH 320k')),
+                                    ? 'HI-RES · ${_currentAudioMetadata.bitDepth}b/${(_currentAudioMetadata.sampleRateHz ?? 96000) ~/ 1000}k · ${_currentAudioMetadata.bitrateKbps ?? 4608}k'
+                                    : (_currentAudioMetadata.isLossless
+                                        ? 'CD LOSSLESS · ${_currentAudioMetadata.bitrateKbps ?? 1411}k'
+                                        : '${_currentAudioMetadata.codec} · ${_currentAudioMetadata.bitrateKbps ?? 320}k')),
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,

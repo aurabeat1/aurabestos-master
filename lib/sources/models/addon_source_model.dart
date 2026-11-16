@@ -154,7 +154,7 @@ class AddonSourceConfig {
     }
     // BitChord standard native tiers when manifest specifies no quality options
     return const [
-      ManifestQualityOption(value: 'lossless', label: 'LOSSLESS (Bit-exact FLAC/ALAC)'),
+      ManifestQualityOption(value: 'lossless', label: 'LOSSLESS (Bit-exact FLAC/ALAC · 1411 kbps)'),
       ManifestQualityOption(value: 'high', label: 'HIGH (Best lossy ~320 kbps)'),
       ManifestQualityOption(value: 'low', label: 'LOW (Data saver <=128 kbps)'),
     ];

@@ -79,6 +79,63 @@ extension GlobalQualityProfileExt on GlobalQualityProfile {
 
   String get label => badgeLabel;
 
+  String get pickerLabel {
+    switch (this) {
+      case GlobalQualityProfile.max:
+      case GlobalQualityProfile.ultraHiRes:
+        return 'Ultra Hi-Res (9216 kbps)';
+      case GlobalQualityProfile.hires:
+      case GlobalQualityProfile.hiResAudio:
+        return 'Hi-Res Audio (4608 kbps)';
+      case GlobalQualityProfile.hiResLossless:
+        return 'Hi-Res Lossless (2304 kbps)';
+      case GlobalQualityProfile.lossless:
+        return 'CD Lossless (1411 kbps)';
+      case GlobalQualityProfile.veryHigh:
+        return 'Very High (320 kbps)';
+      case GlobalQualityProfile.high:
+        return 'High (256 kbps)';
+      case GlobalQualityProfile.normal:
+        return 'Normal (128 kbps)';
+      case GlobalQualityProfile.low:
+        return 'Low Data Saver (64 kbps)';
+      case GlobalQualityProfile.dolbyAtmos:
+        return 'Dolby Atmos (768 kbps)';
+      case GlobalQualityProfile.sony360:
+        return 'Sony 360° RA (1536 kbps)';
+      case GlobalQualityProfile.auto:
+        return 'Auto (Adaptive Network)';
+    }
+  }
+
+  static const List<String> pickerOptions = [
+    'Ultra Hi-Res (9216 kbps)',
+    'Hi-Res Audio (4608 kbps)',
+    'Hi-Res Lossless (2304 kbps)',
+    'CD Lossless (1411 kbps)',
+    'Very High (320 kbps)',
+    'High (256 kbps)',
+    'Normal (128 kbps)',
+    'Low Data Saver (64 kbps)',
+    'Dolby Atmos (768 kbps)',
+    'Sony 360° RA (1536 kbps)',
+    'Auto (Adaptive Network)',
+  ];
+
+  static GlobalQualityProfile fromPickerLabel(String pickerLabel) {
+    if (pickerLabel.contains('9216') || pickerLabel.contains('Ultra')) return GlobalQualityProfile.ultraHiRes;
+    if (pickerLabel.contains('4608') || pickerLabel.contains('Hi-Res Audio')) return GlobalQualityProfile.hiResAudio;
+    if (pickerLabel.contains('2304') || pickerLabel.contains('Hi-Res Lossless')) return GlobalQualityProfile.hiResLossless;
+    if (pickerLabel.contains('1411') || pickerLabel.contains('CD Lossless')) return GlobalQualityProfile.lossless;
+    if (pickerLabel.contains('320') || pickerLabel.contains('Very High')) return GlobalQualityProfile.veryHigh;
+    if (pickerLabel.contains('256') || pickerLabel.contains('High')) return GlobalQualityProfile.high;
+    if (pickerLabel.contains('128') || pickerLabel.contains('Normal')) return GlobalQualityProfile.normal;
+    if (pickerLabel.contains('64') || pickerLabel.contains('Low')) return GlobalQualityProfile.low;
+    if (pickerLabel.contains('Atmos') || pickerLabel.contains('768')) return GlobalQualityProfile.dolbyAtmos;
+    if (pickerLabel.contains('360') || pickerLabel.contains('1536')) return GlobalQualityProfile.sony360;
+    return GlobalQualityProfile.auto;
+  }
+
   String get badgeLabel {
     switch (this) {
       case GlobalQualityProfile.max:
@@ -202,17 +259,18 @@ class AudioMetadata {
   });
 
   String get summaryQualityLabel {
+    final br = bitrateKbps != null ? ' · $bitrateKbps kbps' : '';
     if (isDolbyAtmos && isHiRes && sampleRateHz != null && bitDepth != null) {
-      return 'Dolby Atmos · $bitDepth-bit / ${(sampleRateHz! / 1000).toStringAsFixed(sampleRateHz! % 1000 == 0 ? 0 : 1)} kHz $codec';
+      return 'Dolby Atmos · $bitDepth-bit / ${(sampleRateHz! / 1000).toStringAsFixed(sampleRateHz! % 1000 == 0 ? 0 : 1)} kHz $codec$br';
     }
-    if (isDolbyAtmos) return 'Dolby Atmos Spatial Audio';
+    if (isDolbyAtmos) return 'Dolby Atmos Spatial Audio$br';
     if (isHiRes && sampleRateHz != null && bitDepth != null) {
-      return 'Hi-Res · $bitDepth-bit / ${(sampleRateHz! / 1000).toStringAsFixed(sampleRateHz! % 1000 == 0 ? 0 : 1)} kHz $codec';
+      return 'Hi-Res · $bitDepth-bit / ${(sampleRateHz! / 1000).toStringAsFixed(sampleRateHz! % 1000 == 0 ? 0 : 1)} kHz $codec$br';
     }
     if (isLossless) {
       final sr = sampleRateHz != null ? '${(sampleRateHz! / 1000).toStringAsFixed(1)} kHz' : '44.1 kHz';
       final bd = bitDepth != null ? '$bitDepth-bit' : '16-bit';
-      return 'CD Lossless · $bd / $sr $codec';
+      return 'CD Lossless · $bd / $sr $codec$br';
     }
     if (bitrateKbps != null) {
       return 'High Fidelity · $bitrateKbps kbps $codec';
@@ -221,11 +279,11 @@ class AudioMetadata {
   }
 
   String get compactBadge {
-    if (isDolbyAtmos && isHiRes) return 'ATMOS · 24b';
-    if (isDolbyAtmos) return 'ATMOS';
-    if (isHiRes) return 'HI-RES 24b';
-    if (isLossless) return 'LOSSLESS';
-    if (bitrateKbps != null && bitrateKbps! >= 256) return 'HIGH';
+    if (isDolbyAtmos && isHiRes) return 'ATMOS · ${bitrateKbps ?? 9216}k';
+    if (isDolbyAtmos) return 'ATMOS · ${bitrateKbps ?? 768}k';
+    if (isHiRes) return 'HI-RES · ${bitrateKbps ?? 4608}k';
+    if (isLossless) return 'LOSSLESS · ${bitrateKbps ?? 1411}k';
+    if (bitrateKbps != null) return '${bitrateKbps}k';
     return 'AUDIO';
   }
 }
