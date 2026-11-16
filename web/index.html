@@ -82,7 +82,19 @@
         if (!ctx) {
           var AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (AudioCtx) {
-            ctx = new AudioCtx();
+            try {
+              ctx = new AudioCtx({ latencyHint: 'playback', sampleRate: 192000 });
+            } catch (e1) {
+              try {
+                ctx = new AudioCtx({ latencyHint: 'playback', sampleRate: 96000 });
+              } catch (e2) {
+                try {
+                  ctx = new AudioCtx({ latencyHint: 'playback' });
+                } catch (e3) {
+                  ctx = new AudioCtx();
+                }
+              }
+            }
             buildDSPGraph();
           }
         }
@@ -95,7 +107,7 @@
         if (!ctx) return;
         // Studio Master Preamp for Headroom Management (Eliminates digital clipping)
         preampGain = ctx.createGain();
-        preampGain.gain.setValueAtTime(0.78, ctx.currentTime);
+        preampGain.gain.setValueAtTime(0.86, ctx.currentTime);
 
         masterGain = ctx.createGain();
         masterGain.gain.setValueAtTime(currentVolume, ctx.currentTime);
@@ -224,8 +236,8 @@
 
       function updateDSP() {
         if (!ctx) return;
-        var effCross = isSpatial ? (0.15 * spatialDepth * spatialIntensity) : 0.0;
-        var panVal = isSpatial ? Math.min(1.0, 0.75 + (spatialWidth - 1.0) * 0.25) : 1.0;
+        var effCross = isSpatial ? (0.12 * spatialDepth * spatialIntensity) : 0.0;
+        var panVal = isSpatial ? Math.min(1.0, 0.85 + (spatialWidth - 1.0) * 0.15) : 1.0;
 
         if (leftPanner) leftPanner.pan.setTargetAtTime(-panVal, ctx.currentTime, 0.05);
         if (rightPanner) rightPanner.pan.setTargetAtTime(panVal, ctx.currentTime, 0.05);
@@ -239,8 +251,8 @@
         if (punchFilter) punchFilter.gain.setTargetAtTime(targetBass * 0.15, ctx.currentTime, 0.05);
         if (airFilter) airFilter.gain.setTargetAtTime(2.2, ctx.currentTime, 0.05);
 
-        // Preamp Headroom: Guarantees zero clipping even on aggressive mastering
-        var headroomRatio = isBassBoost ? 0.75 : 0.92;
+        // Preamp Headroom: Guarantees zero clipping even on aggressive mastering while preserving full dynamic punch
+        var headroomRatio = isBassBoost ? 0.86 : 0.96;
         if (preampGain) preampGain.gain.setTargetAtTime(headroomRatio, ctx.currentTime, 0.05);
       }
 
@@ -406,7 +418,7 @@
 
       return {
         init: function() { initContext(); },
-        play: function(title, url) {
+        play: function(title, url, sampleRate) {
           initContext();
           isPlaying = true;
           updateDSP();

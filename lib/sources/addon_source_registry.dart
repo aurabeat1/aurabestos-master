@@ -151,15 +151,18 @@ class AddonSourceRegistry {
       lastRefreshed: DateTime.now(),
       resources: ['search', 'stream'],
       qualityTiers: [
+        'Ultra Hi-Res (24-bit / 192 kHz FLAC · 9216 kbps)',
         'Lossless (FLAC, up to 24/192)',
         'High (FLAC, up to 24/96)',
         'Low (data saver)',
       ],
       qualityOptions: const [
+        ManifestQualityOption(value: 'max', label: 'Ultra Hi-Res (24-bit / 192 kHz FLAC · 9216 kbps)'),
         ManifestQualityOption(value: 'lossless', label: 'Lossless (FLAC, up to 24/192)'),
         ManifestQualityOption(value: 'high', label: 'High (FLAC, up to 24/96)'),
         ManifestQualityOption(value: 'low', label: 'Low (data saver)'),
       ],
+      selectedQualityOption: 'max',
       requiresAuth: true,
       authRealm: 'BitChord realm="bitchord-addons"',
       bitchordAuth: true,

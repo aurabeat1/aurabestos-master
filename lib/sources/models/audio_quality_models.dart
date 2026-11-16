@@ -179,8 +179,8 @@ class QualityPreferenceSettings {
   bool strictLossless;
 
   QualityPreferenceSettings({
-    this.streamingQuality = GlobalQualityProfile.hires,
-    this.wifiQuality = GlobalQualityProfile.max,
+    this.streamingQuality = GlobalQualityProfile.ultraHiRes,
+    this.wifiQuality = GlobalQualityProfile.ultraHiRes,
     this.cellularQuality = GlobalQualityProfile.high,
     this.preferredFormat = 'Auto',
     this.preferFlac = true,

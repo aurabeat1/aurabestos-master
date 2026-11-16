@@ -337,15 +337,15 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   final Set<String> _likedSongIds = {'1', '3'};
 
   // Audio Quality & AuraBeat Master Engine Settings (Phase 5, 11)
-  GlobalQualityProfile _globalStreamingProfile = GlobalQualityProfile.hires;
+  GlobalQualityProfile _globalStreamingProfile = GlobalQualityProfile.ultraHiRes;
   String _preferredAudioFormat = 'Auto';
   bool _preferHiRes = true;
   bool _preferLossless = true;
   bool _strictLossless = false;
   bool _allowLossyFallback = true;
-  String _wifiStreamingQuality = 'Lossless FLAC (24-bit/96kHz)';
-  String _cellularStreamingQuality = 'High AAC (256kbps)';
-  bool _dolbyAtmosEnabled = true;
+  String _wifiStreamingQuality = 'Ultra Hi-Res FLAC (24-bit/192kHz · 9216 kbps)';
+  String _cellularStreamingQuality = 'Hi-Res Audio (24-bit/96kHz · 4608 kbps)';
+  bool _dolbyAtmosEnabled = false;
   String _directSourceStreamMode = 'Always';
   bool _smartVersionAlignment = true;
 
@@ -353,16 +353,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   AudioMetadata _currentAudioMetadata = const AudioMetadata(
     codec: 'FLAC',
     container: 'flac',
-    bitrateKbps: 4608,
-    sampleRateHz: 96000,
+    bitrateKbps: 9216,
+    sampleRateHz: 192000,
     bitDepth: 24,
     channels: 2,
     isLossless: true,
     isHiRes: true,
     isDolbyAtmos: false,
-    sourceId: 'dev.akira.bitchord-hires',
-    sourceName: 'BitChord Hi-Res Add-on',
-    streamType: 'Direct HTTP Bitstream',
+    sourceId: 'app.bitchord.confih',
+    sourceName: 'Confih Hi-Res',
+    streamType: 'Direct Bit-Perfect Bitstream (24-bit / 192 kHz FLAC)',
   );
 
   // Playback & DSP Settings
@@ -1541,17 +1541,16 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
     bool isAtmos = _dolbyAtmosEnabled && (
       activeOption.contains('atmos') ||
-      activeOption == 'max' ||
-      activeOption == 'ultra' ||
       song.isDolbyAtmos ||
       song.title.toLowerCase().contains('atmos')
     );
 
     // If user explicitly picked a non-Atmos quality tier, honour that selection
-    if (activeOption == 'lossless' || activeOption == 'high' || activeOption == 'low' ||
-        activeOption == 'very_high' || activeOption == '320' || activeOption == '256' ||
-        activeOption == 'normal' || activeOption == '128' || activeOption == '64' ||
-        activeOption == 'hires_lossless' || activeOption == 'hires') {
+    if (activeOption == 'max' || activeOption == 'ultra' || activeOption == 'lossless' ||
+        activeOption == 'high' || activeOption == 'low' || activeOption == 'very_high' ||
+        activeOption == '320' || activeOption == '256' || activeOption == 'normal' ||
+        activeOption == '128' || activeOption == '64' || activeOption == 'hires_lossless' ||
+        activeOption == 'hires') {
       isAtmos = false;
     }
 
@@ -1559,7 +1558,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     int sampleRate = 192000;
     int bitDepth = 24;
     int bitrate = 9216;
-    int channels = 8;
+    int channels = 2;
     bool isLossless = true;
     bool isHiRes = true;
 
@@ -1569,10 +1568,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       sampleRate = 192000;
       bitDepth = 24;
       bitrate = 9216;
-      channels = _dolbyAtmosEnabled ? 8 : 2;
+      channels = isAtmos ? 8 : 2;
       isLossless = true;
       isHiRes = true;
-      isAtmos = _dolbyAtmosEnabled;
     } else if (activeOption == 'hires' || activeOption.contains('96')) {
       // 2. Hi-Res Audio (24-bit / 96 kHz FLAC Studio, ~4608 kbps)
       codec = 'FLAC';
@@ -1852,12 +1850,15 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     }
 
     final qLower = qualityTier.toLowerCase();
-    final isAtmosTarget = qLower.contains('atmos') || qLower == 'max' || qLower == 'ultra' || profile == GlobalQualityProfile.dolbyAtmos;
+    final isAtmosTarget = qLower.contains('atmos') || profile == GlobalQualityProfile.dolbyAtmos;
     if (isAtmosTarget) {
       _dolbyAtmosEnabled = true;
       _isSpatialAudio = true;
-    } else if (qLower == 'lossless' || qLower == 'hires' || qLower == 'hires_lossless' || qLower == 'very_high' || qLower == 'high' || qLower == 'normal' || qLower == 'low') {
+    } else if (qLower == 'lossless' || qLower == 'hires' || qLower == 'hires_lossless' ||
+        qLower == 'max' || qLower == 'ultra' || qLower == 'very_high' || qLower == 'high' ||
+        qLower == 'normal' || qLower == 'low') {
       _dolbyAtmosEnabled = false;
+      _isSpatialAudio = false;
     }
 
     final updatedUrl = _resolveStreamUrlForQuality(_currentSong.streamUrl, qualityTier);
@@ -5543,6 +5544,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           'Bitrate ceiling when streaming on home or office broadband networks',
           _wifiStreamingQuality,
           [
+            'Ultra Hi-Res FLAC (24-bit/192kHz · 9216 kbps)',
             'Lossless FLAC (24-bit/96kHz)',
             'High AAC (320kbps)',
             'Medium AAC (192kbps)',

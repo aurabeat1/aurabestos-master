@@ -52,7 +52,7 @@ class AddonQualityManager {
     if (requested == GlobalQualityProfile.auto) {
       effective = isWifi ? preferences.wifiQuality : preferences.cellularQuality;
       if (effective == GlobalQualityProfile.auto) {
-        effective = isWifi ? GlobalQualityProfile.hires : GlobalQualityProfile.high;
+        effective = isWifi ? GlobalQualityProfile.ultraHiRes : GlobalQualityProfile.high;
       }
     }
 
