@@ -24,6 +24,28 @@ class AudioPipelineTelemetry {
   final bool isHlsStream;
   final bool isFairPlayStream;
   final bool modernHlsTapEnabled;
+  final bool iosSpatialProcessorAttached;
+  final bool iosSpatialProcessorEnabled;
+  final bool iosSpatialProcessorActive;
+  final int iosSpatialCallbackCount;
+  final int iosSpatialProcessedFrames;
+  final String iosSpatialBypassReason;
+  final int iosSpatialInputSampleRate;
+  final int iosSpatialInputChannels;
+  final String iosSpatialLastProcessingError;
+  final bool dolbyCodecDetected;
+  final bool dolbyJocManifestDetected;
+  final bool dolbyJocMetadataVerified;
+  final bool dolbyBitstreamVerified;
+  final bool dolbyNativePlaybackActive;
+  final bool dolbySpatialPlaybackAvailable;
+  final bool dolbyAppDspBypassed;
+  final String dolbyFallbackReason;
+  final String dolbyOutputRoute;
+  final String dolbyInputCodec;
+  final double dolbyInputSampleRate;
+  final String dolbyInputChannelLayout;
+  final String dolbyRenderingVerificationStatus;
 
   const AudioPipelineTelemetry({
     this.sourceFormat,
@@ -47,6 +69,28 @@ class AudioPipelineTelemetry {
     this.isHlsStream = false,
     this.isFairPlayStream = false,
     this.modernHlsTapEnabled = false,
+    this.iosSpatialProcessorAttached = false,
+    this.iosSpatialProcessorEnabled = false,
+    this.iosSpatialProcessorActive = false,
+    this.iosSpatialCallbackCount = 0,
+    this.iosSpatialProcessedFrames = 0,
+    this.iosSpatialBypassReason = 'No Audio Tap Attached',
+    this.iosSpatialInputSampleRate = 44100,
+    this.iosSpatialInputChannels = 2,
+    this.iosSpatialLastProcessingError = 'None',
+    this.dolbyCodecDetected = false,
+    this.dolbyJocManifestDetected = false,
+    this.dolbyJocMetadataVerified = false,
+    this.dolbyBitstreamVerified = false,
+    this.dolbyNativePlaybackActive = false,
+    this.dolbySpatialPlaybackAvailable = false,
+    this.dolbyAppDspBypassed = false,
+    this.dolbyFallbackReason = 'UNKNOWN',
+    this.dolbyOutputRoute = 'UNKNOWN',
+    this.dolbyInputCodec = 'UNKNOWN',
+    this.dolbyInputSampleRate = 0.0,
+    this.dolbyInputChannelLayout = 'UNKNOWN',
+    this.dolbyRenderingVerificationStatus = 'UNKNOWN',
   });
 
   /// Whether the decoded stream must be resampled to match output device capabilities.
@@ -105,6 +149,28 @@ class AudioPipelineTelemetry {
       'isHlsStream': isHlsStream,
       'isFairPlayStream': isFairPlayStream,
       'modernHlsTapEnabled': modernHlsTapEnabled,
+      'iosSpatialProcessorAttached': iosSpatialProcessorAttached,
+      'iosSpatialProcessorEnabled': iosSpatialProcessorEnabled,
+      'iosSpatialProcessorActive': iosSpatialProcessorActive,
+      'iosSpatialCallbackCount': iosSpatialCallbackCount,
+      'iosSpatialProcessedFrames': iosSpatialProcessedFrames,
+      'iosSpatialBypassReason': iosSpatialBypassReason,
+      'iosSpatialInputSampleRate': iosSpatialInputSampleRate,
+      'iosSpatialInputChannels': iosSpatialInputChannels,
+      'iosSpatialLastProcessingError': iosSpatialLastProcessingError,
+      'dolbyCodecDetected': dolbyCodecDetected,
+      'dolbyJocManifestDetected': dolbyJocManifestDetected,
+      'dolbyJocMetadataVerified': dolbyJocMetadataVerified,
+      'dolbyBitstreamVerified': dolbyBitstreamVerified,
+      'dolbyNativePlaybackActive': dolbyNativePlaybackActive,
+      'dolbySpatialPlaybackAvailable': dolbySpatialPlaybackAvailable,
+      'dolbyAppDspBypassed': dolbyAppDspBypassed,
+      'dolbyFallbackReason': dolbyFallbackReason,
+      'dolbyOutputRoute': dolbyOutputRoute,
+      'dolbyInputCodec': dolbyInputCodec,
+      'dolbyInputSampleRate': dolbyInputSampleRate,
+      'dolbyInputChannelLayout': dolbyInputChannelLayout,
+      'dolbyRenderingVerificationStatus': dolbyRenderingVerificationStatus,
     };
   }
 
@@ -131,6 +197,28 @@ class AudioPipelineTelemetry {
       isHlsStream: map['isHlsStream'] as bool? ?? false,
       isFairPlayStream: map['isFairPlayStream'] as bool? ?? false,
       modernHlsTapEnabled: map['modernHlsTapEnabled'] as bool? ?? false,
+      iosSpatialProcessorAttached: map['iosSpatialProcessorAttached'] as bool? ?? false,
+      iosSpatialProcessorEnabled: map['iosSpatialProcessorEnabled'] as bool? ?? false,
+      iosSpatialProcessorActive: map['iosSpatialProcessorActive'] as bool? ?? false,
+      iosSpatialCallbackCount: (map['iosSpatialCallbackCount'] as num?)?.toInt() ?? 0,
+      iosSpatialProcessedFrames: (map['iosSpatialProcessedFrames'] as num?)?.toInt() ?? 0,
+      iosSpatialBypassReason: map['iosSpatialBypassReason'] as String? ?? 'No Audio Tap Attached',
+      iosSpatialInputSampleRate: (map['iosSpatialInputSampleRate'] as num?)?.toInt() ?? 44100,
+      iosSpatialInputChannels: (map['iosSpatialInputChannels'] as num?)?.toInt() ?? 2,
+      iosSpatialLastProcessingError: map['iosSpatialLastProcessingError'] as String? ?? 'None',
+      dolbyCodecDetected: map['dolbyCodecDetected'] as bool? ?? false,
+      dolbyJocManifestDetected: map['dolbyJocManifestDetected'] as bool? ?? false,
+      dolbyJocMetadataVerified: map['dolbyJocMetadataVerified'] as bool? ?? false,
+      dolbyBitstreamVerified: map['dolbyBitstreamVerified'] as bool? ?? false,
+      dolbyNativePlaybackActive: map['dolbyNativePlaybackActive'] as bool? ?? false,
+      dolbySpatialPlaybackAvailable: map['dolbySpatialPlaybackAvailable'] as bool? ?? false,
+      dolbyAppDspBypassed: map['dolbyAppDspBypassed'] as bool? ?? false,
+      dolbyFallbackReason: map['dolbyFallbackReason'] as String? ?? 'UNKNOWN',
+      dolbyOutputRoute: map['dolbyOutputRoute'] as String? ?? 'UNKNOWN',
+      dolbyInputCodec: map['dolbyInputCodec'] as String? ?? 'UNKNOWN',
+      dolbyInputSampleRate: (map['dolbyInputSampleRate'] as num?)?.toDouble() ?? 0.0,
+      dolbyInputChannelLayout: map['dolbyInputChannelLayout'] as String? ?? 'UNKNOWN',
+      dolbyRenderingVerificationStatus: map['dolbyRenderingVerificationStatus'] as String? ?? 'UNKNOWN',
     );
   }
 }

@@ -9,6 +9,11 @@ class AtmosPlayerService {
     String? artist,
     String? album,
     double? durationSeconds,
+    String? codec,
+    bool? hasJoc,
+    String? jocState,
+    String? channelLayout,
+    int? bandwidth,
   }) async {
     try {
       final result = await _channel.invokeMethod<bool>(
@@ -19,6 +24,11 @@ class AtmosPlayerService {
           if (artist != null) 'artist': artist,
           if (album != null) 'album': album,
           if (durationSeconds != null) 'duration': durationSeconds,
+          if (codec != null) 'codec': codec,
+          if (hasJoc != null) 'hasJoc': hasJoc,
+          if (jocState != null) 'jocState': jocState,
+          if (channelLayout != null) 'channelLayout': channelLayout,
+          if (bandwidth != null) 'bandwidth': bandwidth,
         },
       );
       return result ?? false;

@@ -51,7 +51,14 @@ import UIKit
         result(true)
 
       case "setSpatialAudio":
-        let enabled = (call.arguments as? Bool) ?? false
+        let enabled: Bool
+        if let b = call.arguments as? Bool {
+          enabled = b
+        } else if let dict = call.arguments as? [String: Any], let b = dict["enabled"] as? Bool {
+          enabled = b
+        } else {
+          enabled = false
+        }
         audioManager.setSpatialAudio(enabled: enabled)
         result(true)
 
@@ -82,6 +89,56 @@ import UIKit
         } else {
           result(false)
         }
+
+      case "setEqualizerMode":
+        let mode: String
+        if let m = call.arguments as? String {
+          mode = m
+        } else if let dict = call.arguments as? [String: Any], let m = dict["mode"] as? String {
+          mode = m
+        } else {
+          mode = "manual"
+        }
+        audioManager.setEqualizerMode(mode: mode)
+        result(true)
+
+      case "setTonePad":
+        guard let args = call.arguments as? [String: Any] else {
+          result(false)
+          return
+        }
+        let x = args["x"] as? Int ?? 0
+        let y = args["y"] as? Int ?? 0
+        let focused = args["focused"] as? Bool ?? false
+        audioManager.setTonePad(x: x, y: y, focused: focused)
+        result(true)
+
+      case "setBalance":
+        let balance: Float
+        if let b = call.arguments as? Double {
+          balance = Float(b)
+        } else if let dict = call.arguments as? [String: Any], let b = dict["balance"] as? Double {
+          balance = Float(b)
+        } else {
+          balance = 0.0
+        }
+        audioManager.setBalance(balance)
+        result(true)
+
+      case "setPreset":
+        let preset: String
+        if let p = call.arguments as? String {
+          preset = p
+        } else if let dict = call.arguments as? [String: Any], let p = dict["preset"] as? String {
+          preset = p
+        } else {
+          preset = "FLAT"
+        }
+        audioManager.setPreset(preset)
+        result(true)
+
+      case "getDSPDiagnostics":
+        result(audioManager.dspEngine.getDiagnosticsDictionary())
 
       case "configureAudioSession":
         let sampleRate = (call.arguments as? Double) ?? 192000.0
@@ -184,6 +241,11 @@ import UIKit
         let artist = args["artist"] as? String
         let album = args["album"] as? String
         let duration = args["duration"] as? Double
+        let codec = args["codec"] as? String
+        let hasJoc = args["hasJoc"] as? Bool
+        let jocState = args["jocState"] as? String
+        let channelLayout = args["channelLayout"] as? String
+        let bandwidth = args["bandwidth"] as? Int
 
         do {
           try self.atmosPlayer.load(
@@ -191,7 +253,12 @@ import UIKit
             title: title,
             artist: artist,
             album: album,
-            duration: duration
+            duration: duration,
+            codec: codec,
+            hasJoc: hasJoc,
+            jocState: jocState,
+            channelLayout: channelLayout,
+            bandwidth: bandwidth
           )
           result(true)
         } catch {

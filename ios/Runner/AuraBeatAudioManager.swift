@@ -138,70 +138,9 @@ public protocol AudioProcessor: AnyObject {
     func reset()
 }
 
-// MARK: - 3. Equalizer Engine (Cytomic SVF & 8-Band Parametric with Sub-Bass)
-
-public final class EqualizerEngine {
-    private let eqUnit: AVAudioUnitEQ
-    private var subBassEnabled: Bool = true
-    private var subBassGainDb: Float = 12.0
-    private var manualGains: [Float] = Array(repeating: 0.0, count: 7)
-
-    public init(eqUnit: AVAudioUnitEQ) {
-        self.eqUnit = eqUnit
-        setupBands()
-    }
-
-    private func setupBands() {
-        let freqs: [Float] = [32, 64, 120, 250, 1000, 4000, 8000, 16000]
-        for (i, freq) in freqs.enumerated() {
-            guard i < eqUnit.bands.count else { break }
-            let band = eqUnit.bands[i]
-            band.frequency = freq
-            band.gain = 0.0
-            band.bypass = false
-            if i == 0 {
-                band.filterType = .lowShelf // 32 Hz sub-bass shelf
-            } else if i == 1 {
-                band.filterType = .parametric // 64 Hz bass punch
-                band.bandwidth = 1.2
-            } else if i == 2 {
-                band.filterType = .parametric // 120 Hz mid-bass
-                band.bandwidth = 1.2
-            } else if i == freqs.count - 1 {
-                band.filterType = .highShelf // 16 kHz air shelf
-            } else {
-                band.filterType = .parametric
-                band.bandwidth = 1.0
-            }
-        }
-    }
-
-    public func setSubBass(enabled: Bool, gainDb: Float = 12.0) {
-        subBassEnabled = enabled
-        subBassGainDb = gainDb
-        guard eqUnit.bands.count >= 3 else { return }
-        let boost = enabled ? gainDb : 0.0
-        eqUnit.bands[0].gain = boost
-        eqUnit.bands[1].gain = boost * 0.85
-        eqUnit.bands[2].gain = boost * 0.5
-    }
-
-    public func setManualBands(_ bands: [Float]) {
-        for (i, val) in bands.enumerated() {
-            let targetBandIndex = i + 1 // Band 0 is reserved for sub-bass shelf
-            guard targetBandIndex < eqUnit.bands.count else { break }
-            eqUnit.bands[targetBandIndex].gain = val
-            if i < manualGains.count {
-                manualGains[i] = val
-            }
-        }
-    }
-
-    public var isEffectivelyFlat: Bool {
-        if subBassEnabled && abs(subBassGainDb) > 0.1 { return false }
-        return manualGains.allSatisfy { abs($0) < 0.1 }
-    }
-}
+// MARK: - 3. Legacy Equalizer Removed (Replaced by BitChord Desktop 1.8 AuraBeatEqualizer)
+// The obsolete 8-band AVAudioUnitEQ wrapper and ad-hoc sub-bass shelf have been completely removed.
+// All equalization and tone processing is now powered by AuraBeatEqualizer (10-slot Cytomic SVF).
 
 // MARK: - 4. Audio Pipeline Telemetry Snapshot
 
@@ -227,6 +166,28 @@ public struct AudioPipelineTelemetry {
     public let isHlsStream: Bool
     public let isFairPlayStream: Bool
     public let modernHlsTapEnabled: Bool
+    public let iosSpatialProcessorAttached: Bool
+    public let iosSpatialProcessorEnabled: Bool
+    public let iosSpatialProcessorActive: Bool
+    public let iosSpatialCallbackCount: Int64
+    public let iosSpatialProcessedFrames: Int64
+    public let iosSpatialBypassReason: String
+    public let iosSpatialInputSampleRate: Int
+    public let iosSpatialInputChannels: Int
+    public let iosSpatialLastProcessingError: String
+    public let dolbyCodecDetected: Bool
+    public let dolbyJocManifestDetected: Bool
+    public let dolbyJocMetadataVerified: Bool
+    public let dolbyBitstreamVerified: Bool
+    public let dolbyNativePlaybackActive: Bool
+    public let dolbySpatialPlaybackAvailable: Bool
+    public let dolbyAppDspBypassed: Bool
+    public let dolbyFallbackReason: String
+    public let dolbyOutputRoute: String
+    public let dolbyInputCodec: String
+    public let dolbyInputSampleRate: Double
+    public let dolbyInputChannelLayout: String
+    public let dolbyRenderingVerificationStatus: String
 
     public var resampling: Bool {
         guard let dec = decodedSampleRateHz, let out = outputSampleRateHz else { return false }
@@ -256,7 +217,29 @@ public struct AudioPipelineTelemetry {
             "processedFrames": processedFrames,
             "isHlsStream": isHlsStream,
             "isFairPlayStream": isFairPlayStream,
-            "modernHlsTapEnabled": modernHlsTapEnabled
+            "modernHlsTapEnabled": modernHlsTapEnabled,
+            "iosSpatialProcessorAttached": iosSpatialProcessorAttached,
+            "iosSpatialProcessorEnabled": iosSpatialProcessorEnabled,
+            "iosSpatialProcessorActive": iosSpatialProcessorActive,
+            "iosSpatialCallbackCount": iosSpatialCallbackCount,
+            "iosSpatialProcessedFrames": iosSpatialProcessedFrames,
+            "iosSpatialBypassReason": iosSpatialBypassReason,
+            "iosSpatialInputSampleRate": iosSpatialInputSampleRate,
+            "iosSpatialInputChannels": iosSpatialInputChannels,
+            "iosSpatialLastProcessingError": iosSpatialLastProcessingError,
+            "dolbyCodecDetected": dolbyCodecDetected,
+            "dolbyJocManifestDetected": dolbyJocManifestDetected,
+            "dolbyJocMetadataVerified": dolbyJocMetadataVerified,
+            "dolbyBitstreamVerified": dolbyBitstreamVerified,
+            "dolbyNativePlaybackActive": dolbyNativePlaybackActive,
+            "dolbySpatialPlaybackAvailable": dolbySpatialPlaybackAvailable,
+            "dolbyAppDspBypassed": dolbyAppDspBypassed,
+            "dolbyFallbackReason": dolbyFallbackReason,
+            "dolbyOutputRoute": dolbyOutputRoute,
+            "dolbyInputCodec": dolbyInputCodec,
+            "dolbyInputSampleRate": dolbyInputSampleRate,
+            "dolbyInputChannelLayout": dolbyInputChannelLayout,
+            "dolbyRenderingVerificationStatus": dolbyRenderingVerificationStatus
         ]
     }
 }
@@ -519,11 +502,10 @@ public final class AuraBeatAudioManager: NSObject {
 
     private let engine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
-    private let eqUnit = AVAudioUnitEQ(numberOfBands: 8)
     private let timePitchUnit = AVAudioUnitTimePitch() // Pitch-preserving playback speed control
     private var avPlayer: AVPlayer?
 
-    private var equalizerEngine: EqualizerEngine!
+    public let dspEngine = AuraBeatDSPEngine.shared
     private var bufferManager = AudioBufferManager()
 
     public private(set) var isTapActive: Bool = false
@@ -552,7 +534,6 @@ public final class AuraBeatAudioManager: NSObject {
 
     override private init() {
         super.init()
-        equalizerEngine = EqualizerEngine(eqUnit: eqUnit)
         setupAudioEngine()
         setupNetworkMonitoring()
         setupDeviceAndSessionCallbacks()
@@ -563,15 +544,13 @@ public final class AuraBeatAudioManager: NSObject {
     private func setupAudioEngine() {
         engine.attach(playerNode)
         engine.attach(timePitchUnit)
-        engine.attach(eqUnit)
 
-        // Connect playerNode -> timePitchUnit -> eqUnit -> mainMixerNode
+        // Connect playerNode -> timePitchUnit -> mainMixerNode (Old AVAudioUnitEQ removed)
         engine.connect(playerNode, to: timePitchUnit, format: nil)
-        engine.connect(timePitchUnit, to: eqUnit, format: nil)
-        engine.connect(eqUnit, to: engine.mainMixerNode, format: nil)
+        engine.connect(timePitchUnit, to: engine.mainMixerNode, format: nil)
 
-        // Apply saved sub-bass configuration
-        equalizerEngine.setSubBass(
+        // Apply saved bass boost configuration to BitChord Desktop 1.8 AuraBeatDSPEngine
+        dspEngine.setBassBoost(
             enabled: QualityPreferenceManager.shared.bassBoostEnabled,
             gainDb: QualityPreferenceManager.shared.bassBoostGain
         )
@@ -640,8 +619,8 @@ public final class AuraBeatAudioManager: NSObject {
             currentUrlString = urlStr
             itemStatusObservation?.invalidate()
             itemStatusObservation = nil
-            RealtimeAudioProcessor.shared.reset()
-            RealtimeAudioProcessor.shared.resetTapCounters()
+            dspEngine.reset()
+            dspEngine.resetTapCounters()
 
             activeCodec = url.pathExtension.isEmpty ? "Linear PCM / HLS" : url.pathExtension.uppercased()
             if avPlayer == nil {
@@ -694,31 +673,46 @@ public final class AuraBeatAudioManager: NSObject {
         if let player = avPlayer, player.rate > 0 {
             player.rate = playbackSpeed
         }
+        dspEngine.setPlaybackSpeed(playbackSpeed)
         print("[AuraBeatAudio] Playback speed set to: \(playbackSpeed)x")
     }
 
     public func setSilenceSkipping(_ enabled: Bool) {
         silenceSkippingEnabled = enabled
-        RealtimeAudioProcessor.shared.setSilenceSkipping(enabled: enabled)
+        dspEngine.setSilenceSkipping(enabled: enabled)
         print("[AuraBeatAudio] Silence skipping: \(enabled)")
     }
 
     public func setBassBoost(enabled: Bool, gainDb: Float = 12.0) {
         QualityPreferenceManager.shared.bassBoostEnabled = enabled
         QualityPreferenceManager.shared.bassBoostGain = gainDb
-        equalizerEngine.setSubBass(enabled: enabled, gainDb: gainDb)
-        RealtimeAudioProcessor.shared.setSubBass(enabled: enabled, gainDb: gainDb)
+        dspEngine.setBassBoost(enabled: enabled, gainDb: gainDb)
         print("[AuraBeatAudio] Sub-bass boost set: enabled=\(enabled), gain=\(gainDb)dB")
     }
 
     public func setEqualizer(bands: [Float]) {
-        equalizerEngine.setManualBands(bands)
-        RealtimeAudioProcessor.shared.setManualBands(bands)
+        dspEngine.setManualBands(bands)
+    }
+
+    public func setEqualizerMode(mode: String) {
+        dspEngine.setEqualizerMode(mode: mode)
+    }
+
+    public func setTonePad(x: Int, y: Int, focused: Bool) {
+        dspEngine.setTonePad(x: x, y: y, focused: focused)
+    }
+
+    public func setBalance(_ balance: Float) {
+        dspEngine.setBalance(balance)
+    }
+
+    public func setPreset(_ preset: String) {
+        dspEngine.setPreset(preset)
     }
 
     public func setSpatialAudio(enabled: Bool) {
         spatialEnabled = enabled
-        RealtimeAudioProcessor.shared.setSpatialAudio(enabled: enabled)
+        dspEngine.setSpatialAudio(enabled: enabled)
         print("[AuraBeatAudio] Desktop spatial audio set to: \(enabled)")
     }
 
@@ -728,9 +722,19 @@ public final class AuraBeatAudioManager: NSObject {
 
     // MARK: - Real-Time Audio Tap, HLS Compatibility & Dolby Atmos Isolation
     public func isAtmosTrack(item: AVPlayerItem?, urlString: String?, title: String) -> Bool {
-        if title.lowercased().contains("atmos") { return true }
-        if let url = urlString?.lowercased(), url.contains("atmos") || url.contains("dolby") { return true }
-        if activeCodec.contains("ATMOS") || activeCodec.contains("E-AC-3") { return true }
+        let t = title.lowercased()
+        if t.contains("atmos") || t.contains("dolby") || t.contains("e-ac-3") || t.contains("eac3") || t.contains("ec-3") || t.contains("joc") {
+            return true
+        }
+        if let url = urlString?.lowercased() {
+            if url.contains("atmos") || url.contains("dolby") || url.contains("eac3") || url.contains("ec-3") || url.contains("joc") {
+                return true
+            }
+        }
+        let c = activeCodec.uppercased()
+        if c.contains("ATMOS") || c.contains("DOLBY") || c.contains("E-AC-3") || c.contains("EAC3") || c.contains("EC-3") || c.contains("JOC") {
+            return true
+        }
         return false
     }
 
@@ -747,7 +751,7 @@ public final class AuraBeatAudioManager: NSObject {
     private func createRealtimeProcessingTap() -> MTAudioProcessingTap? {
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: UnsafeMutableRawPointer(Unmanaged.passUnretained(RealtimeAudioProcessor.shared).toOpaque()),
+            clientInfo: UnsafeMutableRawPointer(Unmanaged.passUnretained(AuraBeatDSPEngine.shared).toOpaque()),
             init: realtimeTapInit,
             finalize: realtimeTapFinalize,
             prepare: realtimeTapPrepare,
@@ -862,46 +866,121 @@ public final class AuraBeatAudioManager: NSObject {
     // MARK: - Signal Chain Telemetry
     public func getPipelineTelemetry() -> AudioPipelineTelemetry {
         let session = AVAudioSession.sharedInstance()
-        let realtimeProc = RealtimeAudioProcessor.shared
+        let dsp = AuraBeatDSPEngine.shared
+        let spatialProc = dsp.spatialAudio
+        let isAtmos = isAtmosTrack(item: nil, urlString: currentUrlString, title: "")
+        let isFairPlay = isFairPlayStream(urlString: currentUrlString)
+        let isHls = isHlsStream(urlString: currentUrlString)
+
         let decoderLabel: String
         if isTapActive {
-            if isHlsStream(urlString: currentUrlString) {
+            if isHls {
                 decoderLabel = "MTAudioProcessingTap / AVPlayerItem (HLS TrackMixID Mix)"
             } else {
                 decoderLabel = "MTAudioProcessingTap / AVPlayerItem"
             }
-        } else if isAtmosTrack(item: nil, urlString: currentUrlString, title: "") {
+        } else if isAtmos {
             decoderLabel = "Apple E-AC-3 JOC Decoder (Spatial Passthrough)"
-        } else if isFairPlayStream(urlString: currentUrlString) {
+        } else if isFairPlay {
             decoderLabel = "AVPlayer / CoreAudio (FairPlay DRM Hardware Enclave Bypass)"
-        } else if isHlsStream(urlString: currentUrlString) {
+        } else if isHls {
             decoderLabel = "AVPlayer / CoreAudio (HLS Native Bypass)"
         } else {
             decoderLabel = "AuraBeat AVFoundation / AudioToolbox"
         }
 
+        let tapAttached = isTapActive
+        let spatialEnabledState = spatialEnabled
+        let spatialActive = tapAttached && spatialEnabledState && spatialProc.applies && dsp.isFormatValid && !isAtmos && !isFairPlay
+
+        let bypassReason: String
+        if isAtmos {
+            bypassReason = "Dolby Atmos E-AC-3 JOC Passthrough"
+        } else if isFairPlay {
+            bypassReason = "FairPlay DRM Enclave Bypass"
+        } else if !tapAttached {
+            bypassReason = "No Audio Tap Attached"
+        } else if !dsp.isFormatValid {
+            bypassReason = "Unsupported Audio Format (Non-Float / Non-LPCM)"
+        } else if !spatialEnabledState {
+            bypassReason = "Disabled by User"
+        } else if !spatialProc.applies {
+            if dsp.channels == 1 {
+                bypassReason = "Mono Input (Bit-Identical Bypass)"
+            } else {
+                bypassReason = "Multichannel Input (Bit-Identical Bypass)"
+            }
+        } else {
+            bypassReason = "None (Active)"
+        }
+
+        var isSpatialRoute = false
+        if #available(iOS 15.0, *) {
+            isSpatialRoute = session.isSpatialAudioEnabled
+        }
+
+        let dolbyCodecDetected = activeCodec.uppercased().contains("E-AC-3") || activeCodec.uppercased().contains("EC-3") || activeCodec.uppercased().contains("EAC3")
+        let dolbyJocManifestDetected = false
+        let dolbyJocMetadataVerified = false
+        let dolbyBitstreamVerified = false
+        let dolbyNativePlaybackActive = isPlaying && isAtmos
+        let dolbySpatialPlaybackAvailable = isSpatialRoute
+        let dolbyAppDspBypassed = isAtmos
+        let dolbyFallbackReason = isAtmos
+            ? (isSpatialRoute ? "" : "Route does not support Spatial Audio (Stereo Downmix)")
+            : "Non-Atmos standard stereo stream"
+        let dolbyOutputRoute = session.currentRoute.outputs.first?.portName ?? "UNKNOWN"
+        let dolbyInputCodec = isAtmos ? (dolbyCodecDetected ? activeCodec : "E-AC-3 (Inferred)") : (activeCodec.isEmpty ? "UNKNOWN" : activeCodec)
+        let dolbyInputSampleRate = activeSampleRate > 0 ? activeSampleRate : 0.0
+        let dolbyInputChannelLayout = isAtmos ? "UNKNOWN (AVPlayer Encapsulated)" : (dsp.channels == 1 ? "Mono (1.0)" : (dsp.channels == 2 ? "Stereo (2.0)" : "\(dsp.channels) Channels"))
+        let dolbyRenderingVerificationStatus = isAtmos
+            ? "NOT_VERIFIABLE_BY_APP"
+            : "UNKNOWN"
+
         return AudioPipelineTelemetry(
             sourceFormat: activeCodec,
             decoderName: decoderLabel,
             decodedSampleRateHz: Int(activeSampleRate),
-            decodedChannels: 2,
+            decodedChannels: dsp.channels,
             outputSampleRateHz: Int(session.sampleRate),
             outputChannels: session.outputNumberOfChannels,
             outputIsFloat: true,
             outputBytesPerSample: 4,
             deviceName: AudioDeviceManager.shared.currentDeviceName,
             bufferBytes: Int(bufferManager.capacityFrames * 4),
-            equalizerEnabled: !realtimeProc.isEffectivelyFlat || !equalizerEngine.isEffectivelyFlat,
+            equalizerEnabled: !dsp.isEffectivelyFlat,
             skipSilence: silenceSkippingEnabled,
             playbackSpeed: playbackSpeed,
-            spatialEnabled: spatialEnabled,
+            spatialEnabled: spatialEnabledState,
             realtimeTapActive: isTapActive,
-            preampAttenuationDb: realtimeProc.preampAttenuationDb,
-            tapCallbackCount: realtimeProc.callbackCount,
-            processedFrames: realtimeProc.processedFrames,
-            isHlsStream: isHlsStream(urlString: currentUrlString),
-            isFairPlayStream: isFairPlayStream(urlString: currentUrlString),
-            modernHlsTapEnabled: enableModernHlsAudioTap
+            preampAttenuationDb: dsp.preampAttenuationDb,
+            tapCallbackCount: dsp.callbackCount,
+            processedFrames: dsp.processedFrames,
+            isHlsStream: isHls,
+            isFairPlayStream: isFairPlay,
+            modernHlsTapEnabled: enableModernHlsAudioTap,
+            iosSpatialProcessorAttached: tapAttached,
+            iosSpatialProcessorEnabled: spatialEnabledState,
+            iosSpatialProcessorActive: spatialActive,
+            iosSpatialCallbackCount: spatialProc.callbackCount,
+            iosSpatialProcessedFrames: spatialProc.processedFrames,
+            iosSpatialBypassReason: bypassReason,
+            iosSpatialInputSampleRate: Int(dsp.sampleRate),
+            iosSpatialInputChannels: dsp.channels,
+            iosSpatialLastProcessingError: spatialProc.lastProcessingError,
+            dolbyCodecDetected: dolbyCodecDetected,
+            dolbyJocManifestDetected: dolbyJocManifestDetected,
+            dolbyJocMetadataVerified: dolbyJocMetadataVerified,
+            dolbyBitstreamVerified: dolbyBitstreamVerified,
+            dolbyNativePlaybackActive: dolbyNativePlaybackActive,
+            dolbySpatialPlaybackAvailable: dolbySpatialPlaybackAvailable,
+            dolbyAppDspBypassed: dolbyAppDspBypassed,
+            dolbyFallbackReason: dolbyFallbackReason,
+            dolbyOutputRoute: dolbyOutputRoute,
+            dolbyInputCodec: dolbyInputCodec,
+            dolbyInputSampleRate: dolbyInputSampleRate,
+            dolbyInputChannelLayout: dolbyInputChannelLayout,
+            dolbyRenderingVerificationStatus: dolbyRenderingVerificationStatus
         )
     }
 
@@ -928,9 +1007,8 @@ public final class AuraBeatAudioManager: NSObject {
     }
 }
 
-// MARK: - 11. Realtime Audio Processor & MediaToolbox MTAudioProcessingTap Engine
+// MARK: - 11. MediaToolbox MTAudioProcessingTap C-Convention Callbacks
 
-// Global C-convention callbacks for MTAudioProcessingTap
 private func realtimeTapInit(
     tap: MTAudioProcessingTap,
     clientInfo: UnsafeMutableRawPointer?,
@@ -948,17 +1026,14 @@ private func realtimeTapPrepare(
     processingFormat: UnsafePointer<AudioStreamBasicDescription>
 ) {
     let clientInfo = MTAudioProcessingTapGetStorage(tap)
-    let processor = Unmanaged<RealtimeAudioProcessor>.fromOpaque(clientInfo).takeUnretainedValue()
-    processor.prepare(
-        sampleRate: processingFormat.pointee.mSampleRate,
-        channels: Int(processingFormat.pointee.mChannelsPerFrame)
-    )
+    let dsp = Unmanaged<AuraBeatDSPEngine>.fromOpaque(clientInfo).takeUnretainedValue()
+    dsp.prepare(format: processingFormat.pointee)
 }
 
 private func realtimeTapUnprepare(tap: MTAudioProcessingTap) {
     let clientInfo = MTAudioProcessingTapGetStorage(tap)
-    let processor = Unmanaged<RealtimeAudioProcessor>.fromOpaque(clientInfo).takeUnretainedValue()
-    processor.reset()
+    let dsp = Unmanaged<AuraBeatDSPEngine>.fromOpaque(clientInfo).takeUnretainedValue()
+    dsp.reset()
 }
 
 private func realtimeTapProcess(
@@ -980,445 +1055,809 @@ private func realtimeTapProcess(
     guard status == noErr else { return }
 
     let clientInfo = MTAudioProcessingTapGetStorage(tap)
-    let processor = Unmanaged<RealtimeAudioProcessor>.fromOpaque(clientInfo).takeUnretainedValue()
-    processor.processAudioBufferList(bufferListInOut, frames: Int(numberFramesOut.pointee))
+    let dsp = Unmanaged<AuraBeatDSPEngine>.fromOpaque(clientInfo).takeUnretainedValue()
+    dsp.processAudioBufferList(bufferListInOut, frames: Int(numberFramesOut.pointee))
 }
 
-/// Real-time audio processor executing in-place 8-band Cytomic/Direct Form II Transposed biquad EQ,
-/// anti-clipping makeup attenuation, denormal flushing, and Mid/Side stereo widening.
-public final class RealtimeAudioProcessor {
-    public static let shared = RealtimeAudioProcessor()
+// MARK: - 12. Component 1: AuraBeatDSPConfiguration
 
-    public private(set) var sampleRate: Double = 44100.0
-    public private(set) var channels: Int = 2
+public enum AuraBeatEqualizerMode: String {
+    case off = "off"
+    case manual = "manual"
+    case dynamicMode = "dynamic"
+}
 
-    // EQ & Gain configuration
-    public private(set) var subBassEnabled: Bool = true
-    public private(set) var subBassGainDb: Float = 12.0
-    public private(set) var manualGains: [Float] = Array(repeating: 0.0, count: 7)
+public final class AuraBeatDSPConfiguration {
+    public static let shared = AuraBeatDSPConfiguration()
 
-    // Spatial & Silence configuration (BitChord Desktop 1.8 DesktopSpatialAudio)
-    public private(set) var spatialEnabled: Bool = false
-    public private(set) var silenceSkippingEnabled: Bool = false
+    public var eqMode: AuraBeatEqualizerMode = .manual
+    public var manualBands: [Float] = Array(repeating: 0.0, count: 7) // ±12 dB
+    public var toneX: Int = 0 // -5...5
+    public var toneY: Int = 0 // -5...5
+    public var toneFocused: Bool = false
+    public var balance: Float = 0.0 // -1.0...1.0
+    public var presetName: String = "FLAT"
+    public var spatialAudioEnabled: Bool = false
+    public var silenceSkippingEnabled: Bool = false
+    public var playbackSpeed: Float = 1.0
+    public var bassBoostEnabled: Bool = false
+    public var bassBoostGain: Float = 0.0
 
-    // Desktop Spatial Audio parameters (DesktopAudioProcessors.kt: DesktopSpatialAudio)
-    private let spatialWidthGain: Float = 2.5
-    private let spatialOutputGain: Float = 0.82
-    private let spatialCrossfeedGain: Float = 0.2
-    private let spatialLowpassCoeff: Float = 0.3
-    private let spatialDelayMs: Float = 15.0
+    private init() {}
+}
 
-    private var spatialDelayFrames: Int = 662
-    private var spatialDelayLeft: [Float] = []
-    private var spatialDelayRight: [Float] = []
-    private var spatialDelayIndex: Int = 0
-    private var spatialLowpassLeft: Float = 0.0
-    private var spatialLowpassRight: Float = 0.0
+// MARK: - 13. Component 2: AuraBeatAudioFormatValidator
 
-    // Anti-clipping preamp attenuation (dB and linear)
-    public private(set) var preampAttenuationDb: Float = 0.0
-    private var targetPreampGain: Float = 1.0
-    private var currentPreampGain: Float = 1.0
+public enum AuraBeatBufferLayout {
+    case interleavedStereo(ptr: UnsafeMutablePointer<Float>)
+    case planarStereo(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>)
+    case monoBypass(ptr: UnsafeMutablePointer<Float>)
+    case multichannelBypass(channelCount: Int)
+    case invalid(reason: String)
+}
 
-    // Thread-safe tap execution telemetry
-    public private(set) var callbackCount: Int64 = 0
-    public private(set) var processedFrames: Int64 = 0
-
-    public func resetTapCounters() {
-        callbackCount = 0
-        processedFrames = 0
+public final class AuraBeatAudioFormatValidator {
+    public static func validateASBD(_ format: AudioStreamBasicDescription) -> (isValid: Bool, isNonInterleaved: Bool, reason: String) {
+        guard format.mFormatID == kAudioFormatLinearPCM else {
+            return (false, false, "Not Linear PCM (formatID=\(format.mFormatID))")
+        }
+        guard (format.mFormatFlags & kAudioFormatFlagIsFloat) != 0 else {
+            return (false, false, "PCM format is not 32-bit Float")
+        }
+        guard format.mBitsPerChannel == 32 else {
+            return (false, false, "Bits per channel is not 32 (got \(format.mBitsPerChannel))")
+        }
+        guard format.mSampleRate > 0 else {
+            return (false, false, "Sample rate is <= 0")
+        }
+        guard format.mChannelsPerFrame > 0 else {
+            return (false, false, "Channels per frame is <= 0")
+        }
+        let isNonInterleaved = (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0
+        return (true, isNonInterleaved, "OK")
     }
 
-    // Silence detection state
+    public static func classifyBufferList(
+        _ bufferListInOut: UnsafeMutablePointer<AudioBufferList>,
+        isNonInterleaved: Bool,
+        frames: Int
+    ) -> AuraBeatBufferLayout {
+        guard frames > 0 else {
+            return .invalid(reason: "Frame count is 0")
+        }
+        let bufferListPtr = UnsafeMutableAudioBufferListPointer(bufferListInOut)
+        let bufferCount = bufferListPtr.count
+        guard bufferCount > 0 else {
+            return .invalid(reason: "Buffer count is 0")
+        }
+        let floatSize = MemoryLayout<Float>.size
+
+        // Interleaved Stereo: 1 buffer, 2 channels, !isNonInterleaved
+        if bufferCount == 1 && bufferListPtr[0].mNumberChannels == 2 && !isNonInterleaved {
+            guard let raw = bufferListPtr[0].mData else {
+                return .invalid(reason: "Null mData pointer in interleaved stereo")
+            }
+            let requiredBytes = frames * 2 * floatSize
+            guard bufferListPtr[0].mDataByteSize >= UInt32(requiredBytes) else {
+                return .invalid(reason: "Truncated buffer capacity in interleaved stereo")
+            }
+            return .interleavedStereo(ptr: raw.assumingMemoryBound(to: Float.self))
+        }
+
+        // Planar Stereo: 2 buffers, 1 channel each
+        if bufferCount == 2 && bufferListPtr[0].mNumberChannels == 1 && bufferListPtr[1].mNumberChannels == 1 {
+            guard let leftRaw = bufferListPtr[0].mData, let rightRaw = bufferListPtr[1].mData else {
+                return .invalid(reason: "Null mData pointer in planar stereo")
+            }
+            let requiredBytes = frames * floatSize
+            guard bufferListPtr[0].mDataByteSize >= UInt32(requiredBytes),
+                  bufferListPtr[1].mDataByteSize >= UInt32(requiredBytes) else {
+                return .invalid(reason: "Truncated buffer capacity in planar stereo")
+            }
+            return .planarStereo(
+                left: leftRaw.assumingMemoryBound(to: Float.self),
+                right: rightRaw.assumingMemoryBound(to: Float.self)
+            )
+        }
+
+        // Mono: 1 buffer, 1 channel -> Bypass
+        if bufferCount == 1 && bufferListPtr[0].mNumberChannels == 1 {
+            guard let raw = bufferListPtr[0].mData else {
+                return .invalid(reason: "Null mData pointer in mono")
+            }
+            return .monoBypass(ptr: raw.assumingMemoryBound(to: Float.self))
+        }
+
+        // Multichannel: >2 buffers or >2 channels -> Bypass
+        if bufferCount > 2 || bufferListPtr[0].mNumberChannels > 2 {
+            let totalCh = bufferCount > 1 ? bufferCount : Int(bufferListPtr[0].mNumberChannels)
+            return .multichannelBypass(channelCount: totalCh)
+        }
+
+        return .invalid(reason: "Unrecognized buffer layout (count=\(bufferCount), ch0=\(bufferListPtr[0].mNumberChannels))")
+    }
+}
+
+// MARK: - 14. Component 3: AuraBeatSpatialAudioProcessor (Desktop 1.8 Parity)
+
+/// Direct Swift port of BitChord Desktop 1.8 DesktopSpatialAudio (DesktopAudioProcessors.kt).
+///
+/// Widens stereo tracks using Mid/Side expansion, 15ms opposite-ear head-shadow delay,
+/// single-pole lowpass filter, crossfeed, and -1.72 dB (0.82) makeup attenuation.
+/// Applies strictly to 2-channel stereo. Mono and multichannel streams are bit-identical bypassed.
+public final class AuraBeatSpatialAudioProcessor {
+    public static let delayMs: Float = 15.0
+    public static let widthGain: Float = 2.5
+    public static let outputGain: Float = 0.82
+    public static let crossfeedGain: Float = 0.2
+    public static let lowpassCoeff: Float = 0.3
+
+    public var enabled: Bool = false
+    public let channels: Int
+    public let sampleRate: Double
+
+    public var applies: Bool {
+        return channels == 2
+    }
+
+    public let delayFrames: Int
+    private var delayLeft: [Float]
+    private var delayRight: [Float]
+    private var delayIndex: Int = 0
+    private var lowpassLeft: Float = 0.0
+    private var lowpassRight: Float = 0.0
+
+    public private(set) var callbackCount: Int64 = 0
+    public private(set) var processedFrames: Int64 = 0
+    public private(set) var lastProcessingError: String = "None"
+
+    public init(channels: Int, sampleRate: Double) {
+        self.channels = channels > 0 ? channels : 2
+        let rate = sampleRate > 0 ? sampleRate : 44100.0
+        self.sampleRate = rate
+        let frames = max(1, Int((rate * Double(AuraBeatSpatialAudioProcessor.delayMs) / 1000.0).rounded()))
+        self.delayFrames = frames
+        self.delayLeft = Array(repeating: 0.0, count: frames)
+        self.delayRight = Array(repeating: 0.0, count: frames)
+    }
+
+    public func reset() {
+        for i in 0..<delayLeft.count { delayLeft[i] = 0.0 }
+        for i in 0..<delayRight.count { delayRight[i] = 0.0 }
+        delayIndex = 0
+        lowpassLeft = 0.0
+        lowpassRight = 0.0
+    }
+
+    public func resetCounters() {
+        callbackCount = 0
+        processedFrames = 0
+        lastProcessingError = "None"
+    }
+
+    public func recordError(_ error: String) {
+        lastProcessingError = error
+    }
+
+    public func processInterleaved(samples: UnsafeMutablePointer<Float>, count: Int) {
+        guard enabled && applies && count >= 2 else { return }
+        callbackCount += 1
+        let frames = count / 2
+        processedFrames += Int64(frames)
+
+        var index = 0
+        while index + 1 < count {
+            let left = samples[index]
+            let right = samples[index + 1]
+
+            let mid = (left + right) * 0.5
+            let side = (left - right) * 0.5 * AuraBeatSpatialAudioProcessor.widthGain
+            var widenedLeft = mid + side
+            var widenedRight = mid - side
+
+            lowpassLeft += AuraBeatSpatialAudioProcessor.lowpassCoeff * (delayRight[delayIndex] - lowpassLeft)
+            lowpassRight += AuraBeatSpatialAudioProcessor.lowpassCoeff * (delayLeft[delayIndex] - lowpassRight)
+            widenedLeft += lowpassLeft * AuraBeatSpatialAudioProcessor.crossfeedGain
+            widenedRight += lowpassRight * AuraBeatSpatialAudioProcessor.crossfeedGain
+
+            delayLeft[delayIndex] = left
+            delayRight[delayIndex] = right
+            delayIndex = (delayIndex + 1) % delayFrames
+
+            samples[index] = widenedLeft * AuraBeatSpatialAudioProcessor.outputGain
+            samples[index + 1] = widenedRight * AuraBeatSpatialAudioProcessor.outputGain
+            index += 2
+        }
+    }
+
+    public func processPlanar(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int) {
+        guard enabled && applies && frames > 0 else { return }
+        callbackCount += 1
+        processedFrames += Int64(frames)
+
+        for i in 0..<frames {
+            let l = left[i]
+            let r = right[i]
+
+            let mid = (l + r) * 0.5
+            let side = (l - r) * 0.5 * AuraBeatSpatialAudioProcessor.widthGain
+            var widenedLeft = mid + side
+            var widenedRight = mid - side
+
+            lowpassLeft += AuraBeatSpatialAudioProcessor.lowpassCoeff * (delayRight[delayIndex] - lowpassLeft)
+            lowpassRight += AuraBeatSpatialAudioProcessor.lowpassCoeff * (delayLeft[delayIndex] - lowpassRight)
+            widenedLeft += lowpassLeft * AuraBeatSpatialAudioProcessor.crossfeedGain
+            widenedRight += lowpassRight * AuraBeatSpatialAudioProcessor.crossfeedGain
+
+            delayLeft[delayIndex] = l
+            delayRight[delayIndex] = r
+            delayIndex = (delayIndex + 1) % delayFrames
+
+            left[i] = widenedLeft * AuraBeatSpatialAudioProcessor.outputGain
+            right[i] = widenedRight * AuraBeatSpatialAudioProcessor.outputGain
+        }
+    }
+}
+
+// MARK: - 15. Component 4: AuraBeatEqualizer (Desktop 1.8 Cytomic SVF Parity)
+
+public enum AuraBeatFilterKind {
+    case bell
+    case lowShelf
+    case highShelf
+}
+
+public struct AuraBeatFilterSlot {
+    public let kind: AuraBeatFilterKind
+    public let frequencyHz: Float
+    public init(kind: AuraBeatFilterKind, frequencyHz: Float) {
+        self.kind = kind
+        self.frequencyHz = frequencyHz
+    }
+}
+
+public struct AuraBeatEqLayout {
+    public static let manualBandsHz: [Float] = [60.0, 150.0, 400.0, 1000.0, 2500.0, 6000.0, 14000.0]
+    public static let manualQ: Float = 1.0
+    public static let manualFirst: Int = 0
+    public static let manualCount: Int = 7
+    public static let toneLow: Int = 7
+    public static let toneMid: Int = 8
+    public static let toneHigh: Int = 9
+    public static let totalSlots: Int = 10
+    public static let manualRangeDb: Float = 12.0
+    public static let toneSteps: Int = 5
+    public static let toneDbPerStep: Float = 1.2
+    public static let toneTiltHz: [Float] = [250.0, 4000.0]
+
+    public static let slots: [AuraBeatFilterSlot] = [
+        AuraBeatFilterSlot(kind: .lowShelf, frequencyHz: 60.0),
+        AuraBeatFilterSlot(kind: .bell, frequencyHz: 150.0),
+        AuraBeatFilterSlot(kind: .bell, frequencyHz: 400.0),
+        AuraBeatFilterSlot(kind: .bell, frequencyHz: 1000.0),
+        AuraBeatFilterSlot(kind: .bell, frequencyHz: 2500.0),
+        AuraBeatFilterSlot(kind: .bell, frequencyHz: 6000.0),
+        AuraBeatFilterSlot(kind: .highShelf, frequencyHz: 14000.0),
+        AuraBeatFilterSlot(kind: .lowShelf, frequencyHz: 250.0),
+        AuraBeatFilterSlot(kind: .bell, frequencyHz: 1000.0),
+        AuraBeatFilterSlot(kind: .highShelf, frequencyHz: 4000.0)
+    ]
+}
+
+public struct AuraBeatEqCurve {
+    public let gainsDb: [Float]
+    public let qs: [Float]
+    public let preampDb: Float
+
+    public static let flat: AuraBeatEqCurve = AuraBeatEqCurve.of(
+        gainsDb: Array(repeating: 0.0, count: AuraBeatEqLayout.totalSlots),
+        qs: Array(repeating: 0.707, count: AuraBeatEqLayout.totalSlots)
+    )
+
+    public static func of(gainsDb: [Float], qs: [Float]) -> AuraBeatEqCurve {
+        return AuraBeatEqCurve(gainsDb: gainsDb, qs: qs, preampDb: preampFor(gainsDb: gainsDb, qs: qs))
+    }
+
+    public static func manualCurve(bandsDb: [Float]) -> AuraBeatEqCurve {
+        var gains = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+        var qs = Array(repeating: Float(0.707), count: AuraBeatEqLayout.totalSlots)
+        for band in 0..<AuraBeatEqLayout.manualCount {
+            let val = band < bandsDb.count ? bandsDb[band] : 0.0
+            gains[band] = max(-AuraBeatEqLayout.manualRangeDb, min(val, AuraBeatEqLayout.manualRangeDb))
+            qs[band] = AuraBeatEqLayout.manualQ
+        }
+        return AuraBeatEqCurve.of(gainsDb: gains, qs: qs)
+    }
+
+    public static func toneCurve(x: Int, y: Int, focused: Bool) -> AuraBeatEqCurve {
+        var gains = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+        var qs = Array(repeating: Float(0.707), count: AuraBeatEqLayout.totalSlots)
+        let steps = AuraBeatEqLayout.toneSteps
+        let clampedX = max(-steps, min(x, steps))
+        let clampedY = max(-steps, min(y, steps))
+        let tilt = Float(clampedX) * AuraBeatEqLayout.toneDbPerStep
+        let contour = Float(clampedY) * AuraBeatEqLayout.toneDbPerStep
+
+        gains[AuraBeatEqLayout.toneLow] = -tilt
+        gains[AuraBeatEqLayout.toneHigh] = tilt
+        gains[AuraBeatEqLayout.toneMid] = contour
+
+        let shelfQ: Float = focused ? 0.9 : 0.5
+        let bellQ: Float = focused ? 2.2 : 0.7
+        qs[AuraBeatEqLayout.toneLow] = shelfQ
+        qs[AuraBeatEqLayout.toneHigh] = shelfQ
+        qs[AuraBeatEqLayout.toneMid] = bellQ
+        return AuraBeatEqCurve.of(gainsDb: gains, qs: qs)
+    }
+
+    private static let responsePoints: Int = 96
+
+    public static func preampFor(gainsDb: [Float], qs: [Float]) -> Float {
+        var peak: Float = 0.0
+        for point in 0..<responsePoints {
+            let hz = responseFrequency(point: point)
+            var sum: Float = 0.0
+            for slot in 0..<AuraBeatEqLayout.totalSlots {
+                sum += sectionGainDb(slot: AuraBeatEqLayout.slots[slot], gainDb: gainsDb[slot], q: qs[slot], hz: hz)
+            }
+            if sum > peak {
+                peak = sum
+            }
+        }
+        return -peak
+    }
+
+    private static func responseFrequency(point: Int) -> Float {
+        let fraction = Double(point) / Double(responsePoints - 1)
+        return Float(20.0 * pow(1000.0, fraction))
+    }
+
+    public static func sectionGainDb(slot: AuraBeatFilterSlot, gainDb: Float, q: Float, hz: Float) -> Float {
+        if abs(gainDb) < 0.01 { return 0.0 }
+        let a = pow(10.0, Double(gainDb) / 40.0)
+        let a2 = a * a
+        let x = Double(hz) / Double(slot.frequencyHz)
+        let x2 = x * x
+        let qq = Double(q * q)
+        let magnitude: Double
+        switch slot.kind {
+        case .bell:
+            let flat = (1.0 - x2) * (1.0 - x2)
+            magnitude = sqrt((flat + x2 * a2 / qq) / (flat + x2 / (a2 * qq)))
+        case .lowShelf:
+            let common = x2 * a / qq
+            magnitude = a * sqrt(((a - x2) * (a - x2) + common) / ((1.0 - a * x2) * (1.0 - a * x2) + common))
+        case .highShelf:
+            let common = x2 * a / qq
+            magnitude = a * sqrt(((1.0 - a * x2) * (1.0 - a * x2) + common) / ((a - x2) * (a - x2) + common))
+        }
+        return Float(20.0 * log10(magnitude))
+    }
+}
+
+public enum AuraBeatEqualizerPreset: String, CaseIterable {
+    case flat = "FLAT"
+    case acoustic = "ACOUSTIC"
+    case bassBoost = "BASS_BOOST"
+    case bassCut = "BASS_CUT"
+    case vocal = "VOCAL"
+    case trebleBoost = "TREBLE_BOOST"
+    case trebleCut = "TREBLE_CUT"
+    case loudness = "LOUDNESS"
+    case spokenWord = "SPOKEN_WORD"
+    case electronic = "ELECTRONIC"
+    case rock = "ROCK"
+    case hipHop = "HIP_HOP"
+    case jazz = "JAZZ"
+    case classical = "CLASSICAL"
+    case smallSpeakers = "SMALL_SPEAKERS"
+    case lateNight = "LATE_NIGHT"
+    case custom = "CUSTOM"
+
+    public var bandsDb: [Float] {
+        switch self {
+        case .flat: return [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        case .acoustic: return [3.0, 1.5, 0.0, 1.5, 2.5, 2.0, 1.0]
+        case .bassBoost: return [6.0, 4.0, 1.5, 0.0, 0.0, 0.0, 0.0]
+        case .bassCut: return [-6.0, -4.0, -1.5, 0.0, 0.0, 0.0, 0.0]
+        case .vocal: return [-3.0, -1.5, 1.0, 3.5, 3.0, 1.0, -1.0]
+        case .trebleBoost: return [0.0, 0.0, 0.0, 0.0, 1.5, 3.5, 5.0]
+        case .trebleCut: return [0.0, 0.0, 0.0, 0.0, -1.5, -3.5, -5.0]
+        case .loudness: return [6.0, 3.5, 0.0, -1.5, -1.0, 2.0, 5.0]
+        case .spokenWord: return [-5.0, -2.5, 1.5, 4.0, 3.5, 1.5, -2.0]
+        case .electronic: return [5.0, 3.0, -1.0, 0.0, 1.0, 3.0, 4.0]
+        case .rock: return [4.0, 2.5, -1.0, -1.5, 1.0, 3.0, 3.5]
+        case .hipHop: return [6.0, 4.0, 0.5, -1.0, 0.5, 2.0, 2.5]
+        case .jazz: return [3.0, 1.5, 0.0, 1.0, 1.5, 2.0, 2.5]
+        case .classical: return [3.0, 2.0, 0.0, 0.0, 1.0, 2.5, 3.0]
+        case .smallSpeakers: return [5.0, 4.0, 2.0, 0.5, 0.0, -1.0, -2.0]
+        case .lateNight: return [3.0, 1.0, 0.0, 1.5, 1.0, -1.0, -3.0]
+        case .custom: return []
+        }
+    }
+
+    public static func matching(bandsDb: [Float]) -> AuraBeatEqualizerPreset {
+        for preset in AuraBeatEqualizerPreset.allCases {
+            if preset == .custom { continue }
+            let pBands = preset.bandsDb
+            if pBands.count == bandsDb.count {
+                var match = true
+                for i in 0..<pBands.count {
+                    if abs(pBands[i] - bandsDb[i]) >= 0.05 {
+                        match = false
+                        break
+                    }
+                }
+                if match { return preset }
+            }
+        }
+        return .custom
+    }
+}
+
+public final class AuraBeatEqualizer {
+    public static let glideFrames: Int = 64
+    public static let glideRate: Float = 0.08
+    public static let settledDb: Float = 0.01
+    public static let settledBalance: Float = 0.0005
+    public static let minQ: Float = 0.05
+    public static let minHz: Float = 10.0
+    public static let maxFrequencyFraction: Float = 0.45
+    public static let denormalFloor: Float = 1e-12
+
+    private struct Tuning {
+        let curve: AuraBeatEqCurve
+        let balance: Float
+        static let off = Tuning(curve: .flat, balance: 0.0)
+    }
+
+    private var target: Tuning = .off
+    public private(set) var channels: Int = 0
+    public private(set) var sampleRate: Double = 0.0
+
+    private var currentGainDb = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+    private var currentQ = Array(repeating: Float(0.707), count: AuraBeatEqLayout.totalSlots)
+    public private(set) var currentPreampDb: Float = 0.0
+    public private(set) var currentBalance: Float = 0.0
+
+    private var coeffA1 = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+    private var coeffA2 = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+    private var coeffA3 = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+    private var mixInput = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+    private var mixBand = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+    private var mixLow = Array(repeating: Float(0.0), count: AuraBeatEqLayout.totalSlots)
+
+    private var activeSlots = Array(repeating: 0, count: AuraBeatEqLayout.totalSlots)
+    private var running = Array(repeating: false, count: AuraBeatEqLayout.totalSlots)
+
+    private var state: [Float] = []
+    private var channelGain: [Float] = []
+
+    public var isEffectivelyFlat: Bool {
+        return abs(target.balance) < AuraBeatEqualizer.settledBalance &&
+               abs(target.curve.preampDb) < AuraBeatEqualizer.settledDb &&
+               target.curve.gainsDb.allSatisfy { abs($0) < AuraBeatEqualizer.settledDb }
+    }
+
+    public init(channels: Int = 2, sampleRate: Double = 44100.0) {
+        configure(channels: channels, sampleRate: sampleRate)
+    }
+
+    public func setTuning(enabled: Bool, curve: AuraBeatEqCurve, balance: Float) {
+        let clampedBalance = max(-1.0, min(balance, 1.0))
+        target = enabled ? Tuning(curve: curve, balance: clampedBalance) : Tuning.off
+    }
+
+    public func configure(channels: Int, sampleRate: Double) {
+        let ch = max(1, channels)
+        let sr = sampleRate > 0 ? sampleRate : 44100.0
+        if ch == self.channels && sr == self.sampleRate { return }
+        self.channels = ch
+        self.sampleRate = sr
+        self.state = Array(repeating: 0.0, count: ch * AuraBeatEqLayout.totalSlots * 2)
+        self.channelGain = Array(repeating: 1.0, count: ch)
+        self.running = Array(repeating: false, count: AuraBeatEqLayout.totalSlots)
+        snapToTarget()
+    }
+
+    public func reset() {
+        for i in 0..<state.count { state[i] = 0.0 }
+        for i in 0..<running.count { running[i] = false }
+        snapToTarget()
+    }
+
+    public func resetStateOnly() {
+        for i in 0..<state.count { state[i] = 0.0 }
+        for i in 0..<running.count { running[i] = false }
+    }
+
+    private func snapToTarget() {
+        let tuning = target
+        for i in 0..<AuraBeatEqLayout.totalSlots {
+            currentGainDb[i] = tuning.curve.gainsDb[i]
+            currentQ[i] = tuning.curve.qs[i]
+        }
+        currentPreampDb = tuning.curve.preampDb
+        currentBalance = tuning.balance
+    }
+
+    private func glideTowards(tuning: Tuning) {
+        for slot in 0..<AuraBeatEqLayout.totalSlots {
+            currentGainDb[slot] = linearGlide(current: currentGainDb[slot], target: tuning.curve.gainsDb[slot])
+            currentQ[slot] = geometricGlide(current: currentQ[slot], target: tuning.curve.qs[slot])
+        }
+        currentPreampDb = linearGlide(current: currentPreampDb, target: tuning.curve.preampDb)
+        currentBalance = linearGlide(current: currentBalance, target: tuning.balance)
+    }
+
+    private func linearGlide(current: Float, target: Float) -> Float {
+        return current + (target - current) * AuraBeatEqualizer.glideRate
+    }
+
+    private func geometricGlide(current: Float, target: Float) -> Float {
+        let from = log(max(AuraBeatEqualizer.minQ, current))
+        let to = log(max(AuraBeatEqualizer.minQ, target))
+        return exp(from + (to - from) * AuraBeatEqualizer.glideRate)
+    }
+
+    private func isFlat(tuning: Tuning) -> Bool {
+        return abs(tuning.balance) < AuraBeatEqualizer.settledBalance &&
+               abs(tuning.curve.preampDb) < AuraBeatEqualizer.settledDb &&
+               tuning.curve.gainsDb.allSatisfy { abs($0) < AuraBeatEqualizer.settledDb }
+    }
+
+    private func isSettled(tuning: Tuning) -> Bool {
+        if abs(currentBalance - tuning.balance) >= AuraBeatEqualizer.settledBalance { return false }
+        if abs(currentPreampDb - tuning.curve.preampDb) >= AuraBeatEqualizer.settledDb { return false }
+        for slot in 0..<AuraBeatEqLayout.totalSlots {
+            if abs(currentGainDb[slot] - tuning.curve.gainsDb[slot]) >= AuraBeatEqualizer.settledDb { return false }
+        }
+        return true
+    }
+
+    private func prepareSections() -> Int {
+        var active = 0
+        for slot in 0..<AuraBeatEqLayout.totalSlots {
+            if abs(currentGainDb[slot]) >= AuraBeatEqualizer.settledDb {
+                updateCoefficients(slot: slot)
+                activeSlots[active] = slot
+                active += 1
+                running[slot] = true
+            } else if running[slot] {
+                clearState(slot: slot)
+                running[slot] = false
+            }
+        }
+        return active
+    }
+
+    private func updateCoefficients(slot: Int) {
+        let spec = AuraBeatEqLayout.slots[slot]
+        let a = pow(10.0, currentGainDb[slot] / 40.0)
+        let q = max(AuraBeatEqualizer.minQ, currentQ[slot])
+        let base = tan(Float.pi * usableFrequency(hz: spec.frequencyHz) / Float(sampleRate))
+        let g: Float
+        let k: Float
+        switch spec.kind {
+        case .bell:
+            g = base
+            k = 1.0 / (q * a)
+            mixInput[slot] = 1.0
+            mixBand[slot] = k * (a * a - 1.0)
+            mixLow[slot] = 0.0
+        case .lowShelf:
+            g = base / sqrt(a)
+            k = 1.0 / q
+            mixInput[slot] = 1.0
+            mixBand[slot] = k * (a - 1.0)
+            mixLow[slot] = a * a - 1.0
+        case .highShelf:
+            g = base * sqrt(a)
+            k = 1.0 / q
+            mixInput[slot] = a * a
+            mixBand[slot] = k * (1.0 - a) * a
+            mixLow[slot] = 1.0 - a * a
+        }
+        let d = 1.0 / (1.0 + g * (g + k))
+        coeffA1[slot] = d
+        coeffA2[slot] = g * d
+        coeffA3[slot] = g * (g * d)
+    }
+
+    private func usableFrequency(hz: Float) -> Float {
+        return max(AuraBeatEqualizer.minHz, min(hz, Float(sampleRate) * AuraBeatEqualizer.maxFrequencyFraction))
+    }
+
+    private func prepareChannelGains() {
+        let preamp = pow(10.0, currentPreampDb / 20.0)
+        if channels == 2 {
+            channelGain[0] = preamp * min(1.0, 1.0 - currentBalance)
+            channelGain[1] = preamp * min(1.0, 1.0 + currentBalance)
+        } else {
+            for i in 0..<channels {
+                channelGain[i] = preamp
+            }
+        }
+    }
+
+    @inline(__always)
+    private func section(slot: Int, channel: Int, input: Float) -> Float {
+        let i = (channel * AuraBeatEqLayout.totalSlots + slot) * 2
+        let ic1 = state[i]
+        let ic2 = state[i + 1]
+        let v3 = input - ic2
+        let v1 = coeffA1[slot] * ic1 + coeffA2[slot] * v3
+        let v2 = ic2 + coeffA2[slot] * ic1 + coeffA3[slot] * v3
+        state[i] = 2.0 * v1 - ic1
+        state[i + 1] = 2.0 * v2 - ic2
+        return mixInput[slot] * input + mixBand[slot] * v1 + mixLow[slot] * v2
+    }
+
+    private func clearState(slot: Int) {
+        for channel in 0..<channels {
+            let i = (channel * AuraBeatEqLayout.totalSlots + slot) * 2
+            state[i] = 0.0
+            state[i + 1] = 0.0
+        }
+    }
+
+    private func flushDenormals(active: Int) {
+        for index in 0..<active {
+            let slot = activeSlots[index]
+            for channel in 0..<channels {
+                let i = (channel * AuraBeatEqLayout.totalSlots + slot) * 2
+                if abs(state[i]) < AuraBeatEqualizer.denormalFloor { state[i] = 0.0 }
+                if abs(state[i + 1]) < AuraBeatEqualizer.denormalFloor { state[i + 1] = 0.0 }
+            }
+        }
+    }
+
+    public func processInterleaved(block: UnsafeMutablePointer<Float>, count: Int) {
+        if count == 0 || channels == 0 || sampleRate == 0 { return }
+        let tuning = target
+        if isFlat(tuning: tuning) && isSettled(tuning: tuning) { return }
+
+        var index = 0
+        while index < count {
+            let remaining = count - index
+            let blockSize = min(remaining, AuraBeatEqualizer.glideFrames * channels)
+            glideTowards(tuning: tuning)
+            let active = prepareSections()
+            prepareChannelGains()
+
+            var at = index
+            let end = index + blockSize
+            while at < end {
+                for channel in 0..<channels {
+                    if at >= end { break }
+                    var sample = block[at]
+                    for slotIdx in 0..<active {
+                        sample = section(slot: activeSlots[slotIdx], channel: channel, input: sample)
+                    }
+                    block[at] = sample * channelGain[channel]
+                    at += 1
+                }
+            }
+            flushDenormals(active: active)
+            index = end
+        }
+    }
+
+    public func processPlanar(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int) {
+        if frames == 0 || channels < 2 || sampleRate == 0 { return }
+        let tuning = target
+        if isFlat(tuning: tuning) && isSettled(tuning: tuning) { return }
+
+        var index = 0
+        while index < frames {
+            let remaining = frames - index
+            let blockSize = min(remaining, AuraBeatEqualizer.glideFrames)
+            glideTowards(tuning: tuning)
+            let active = prepareSections()
+            prepareChannelGains()
+
+            let end = index + blockSize
+            for at in index..<end {
+                var sL = left[at]
+                for slotIdx in 0..<active {
+                    sL = section(slot: activeSlots[slotIdx], channel: 0, input: sL)
+                }
+                left[at] = sL * channelGain[0]
+
+                var sR = right[at]
+                for slotIdx in 0..<active {
+                    sR = section(slot: activeSlots[slotIdx], channel: 1, input: sR)
+                }
+                right[at] = sR * channelGain[1]
+            }
+            flushDenormals(active: active)
+            index = end
+        }
+    }
+}
+
+// MARK: - 16. Component 5: AuraBeatPCMProcessor (Processing Order Parity)
+
+public final class AuraBeatPCMProcessor {
+    public let spatialProcessor: AuraBeatSpatialAudioProcessor
+    public let equalizer: AuraBeatEqualizer
     public private(set) var isCurrentlySilent: Bool = false
     public private(set) var silenceSkippedSeconds: Double = 0.0
     private var consecutiveSilenceFrames: Int = 0
 
-    // 8 Biquad filter bands
-    public struct BiquadBand {
-        public var frequency: Float
-        public var gainDb: Float = 0.0
-        public var q: Float = 1.0
-        public var isShelf: Bool = false
-        public var isHighShelf: Bool = false
-
-        // Normalized biquad coefficients
-        var b0: Float = 1.0
-        var b1: Float = 0.0
-        var b2: Float = 0.0
-        var a1: Float = 0.0
-        var a2: Float = 0.0
-
-        // Direct Form II Transposed states per channel (L = 0, R = 1)
-        var s1_L: Float = 0.0
-        var s2_L: Float = 0.0
-        var s1_R: Float = 0.0
-        var s2_R: Float = 0.0
-
-        public init(frequency: Float, q: Float = 1.0, isShelf: Bool = false, isHighShelf: Bool = false) {
-            self.frequency = frequency
-            self.q = q
-            self.isShelf = isShelf
-            self.isHighShelf = isHighShelf
-        }
-
-        public mutating func resetStates() {
-            s1_L = 0.0
-            s2_L = 0.0
-            s1_R = 0.0
-            s2_R = 0.0
-        }
-
-        public mutating func recalculateCoefficients(sampleRate: Double) {
-            if abs(gainDb) < 0.05 {
-                b0 = 1.0
-                b1 = 0.0
-                b2 = 0.0
-                a1 = 0.0
-                a2 = 0.0
-                return
-            }
-
-            let fs = Float(sampleRate > 0 ? sampleRate : 44100.0)
-            let f0 = min(frequency, fs * 0.45)
-            let w0 = 2.0 * Float.pi * f0 / fs
-            let cosW0 = cos(w0)
-            let sinW0 = sin(w0)
-            let A = pow(10.0, gainDb / 40.0)
-
-            if isShelf {
-                let alpha = sinW0 / 2.0 * sqrt(2.0)
-                let sqrtA2Alpha = 2.0 * sqrt(A) * alpha
-                let a0 = (A + 1.0) + (A - 1.0) * cosW0 + sqrtA2Alpha
-                b0 = (A * ((A + 1.0) - (A - 1.0) * cosW0 + sqrtA2Alpha)) / a0
-                b1 = (2.0 * A * ((A - 1.0) - (A + 1.0) * cosW0)) / a0
-                b2 = (A * ((A + 1.0) - (A - 1.0) * cosW0 - sqrtA2Alpha)) / a0
-                a1 = (-2.0 * ((A - 1.0) + (A + 1.0) * cosW0)) / a0
-                a2 = ((A + 1.0) + (A - 1.0) * cosW0 - sqrtA2Alpha) / a0
-            } else if isHighShelf {
-                let alpha = sinW0 / 2.0 * sqrt(2.0)
-                let sqrtA2Alpha = 2.0 * sqrt(A) * alpha
-                let a0 = (A + 1.0) - (A - 1.0) * cosW0 + sqrtA2Alpha
-                b0 = (A * ((A + 1.0) + (A - 1.0) * cosW0 + sqrtA2Alpha)) / a0
-                b1 = (-2.0 * A * ((A - 1.0) + (A + 1.0) * cosW0)) / a0
-                b2 = (A * ((A + 1.0) + (A - 1.0) * cosW0 - sqrtA2Alpha)) / a0
-                a1 = (2.0 * ((A - 1.0) - (A + 1.0) * cosW0)) / a0
-                a2 = ((A + 1.0) - (A - 1.0) * cosW0 - sqrtA2Alpha) / a0
-            } else {
-                let alpha = sinW0 / (2.0 * q)
-                let a0 = 1.0 + alpha / A
-                b0 = (1.0 + alpha * A) / a0
-                b1 = (-2.0 * cosW0) / a0
-                b2 = (1.0 - alpha * A) / a0
-                a1 = (-2.0 * cosW0) / a0
-                a2 = (1.0 - alpha / A) / a0
-            }
-        }
-
-        @inline(__always)
-        public mutating func processSample(input: Float, isLeft: Bool) -> Float {
-            var s1 = isLeft ? s1_L : s1_R
-            var s2 = isLeft ? s2_L : s2_R
-            let y = b0 * input + s1
-            s1 = b1 * input - a1 * y + s2
-            s2 = b2 * input - a2 * y
-            // Denormal protection
-            if abs(s1) < 1e-15 { s1 = 0.0 }
-            if abs(s2) < 1e-15 { s2 = 0.0 }
-            if isLeft {
-                s1_L = s1
-                s2_L = s2
-            } else {
-                s1_R = s1
-                s2_R = s2
-            }
-            return y
-        }
-    }
-
-    private var filterBands: [BiquadBand] = [
-        BiquadBand(frequency: 32.0, q: 0.707, isShelf: true, isHighShelf: false), // Band 0: Sub-bass low shelf
-        BiquadBand(frequency: 64.0, q: 1.2, isShelf: false, isHighShelf: false),  // Band 1: Bass punch
-        BiquadBand(frequency: 120.0, q: 1.2, isShelf: false, isHighShelf: false), // Band 2: Mid-bass
-        BiquadBand(frequency: 250.0, q: 1.0, isShelf: false, isHighShelf: false), // Band 3: Lower midrange
-        BiquadBand(frequency: 1000.0, q: 1.0, isShelf: false, isHighShelf: false),// Band 4: Midrange
-        BiquadBand(frequency: 4000.0, q: 1.0, isShelf: false, isHighShelf: false),// Band 5: Upper midrange
-        BiquadBand(frequency: 8000.0, q: 1.0, isShelf: false, isHighShelf: false),// Band 6: Presence
-        BiquadBand(frequency: 16000.0, q: 0.707, isShelf: false, isHighShelf: true)// Band 7: Air high shelf
-    ]
-
-    private init() {
-        updateGainsAndPreamp()
-    }
-
-    public func prepare(sampleRate: Double, channels: Int) {
-        self.sampleRate = sampleRate > 0 ? sampleRate : 44100.0
-        self.channels = channels > 0 ? channels : 2
-        let frames = max(1, Int((self.sampleRate * Double(spatialDelayMs) / 1000.0).rounded()))
-        self.spatialDelayFrames = frames
-        self.spatialDelayLeft = Array(repeating: 0.0, count: frames)
-        self.spatialDelayRight = Array(repeating: 0.0, count: frames)
-        self.spatialDelayIndex = 0
-        self.spatialLowpassLeft = 0.0
-        self.spatialLowpassRight = 0.0
-        reset()
-        recalculateAllCoefficients()
-        print("[RealtimeAudioProcessor] Prepared for \(sampleRate) Hz, \(channels) channels (Desktop Spatial delay=\(frames) frames)")
+    public init(spatialProcessor: AuraBeatSpatialAudioProcessor, equalizer: AuraBeatEqualizer) {
+        self.spatialProcessor = spatialProcessor
+        self.equalizer = equalizer
     }
 
     public func reset() {
-        for i in 0..<filterBands.count {
-            filterBands[i].resetStates()
-        }
-        if spatialDelayFrames > 0 {
-            spatialDelayLeft = Array(repeating: 0.0, count: spatialDelayFrames)
-            spatialDelayRight = Array(repeating: 0.0, count: spatialDelayFrames)
-            spatialDelayIndex = 0
-            spatialLowpassLeft = 0.0
-            spatialLowpassRight = 0.0
-        }
-        consecutiveSilenceFrames = 0
+        spatialProcessor.reset()
+        equalizer.reset()
         isCurrentlySilent = false
         silenceSkippedSeconds = 0.0
+        consecutiveSilenceFrames = 0
     }
 
-    public func setSubBass(enabled: Bool, gainDb: Float = 12.0) {
-        subBassEnabled = enabled
-        subBassGainDb = gainDb
-        updateGainsAndPreamp()
-        recalculateAllCoefficients()
-    }
-
-    public func setManualBands(_ bands: [Float]) {
-        for (i, val) in bands.prefix(7).enumerated() {
-            manualGains[i] = val
-        }
-        updateGainsAndPreamp()
-        recalculateAllCoefficients()
-    }
-
-    public func setSpatialAudio(enabled: Bool) {
-        spatialEnabled = enabled
-    }
-
-    public func setSpatial(enabled: Bool, width: Float = 2.5) {
-        setSpatialAudio(enabled: enabled)
-    }
-
-    public func setSilenceSkipping(enabled: Bool) {
-        silenceSkippingEnabled = enabled
-    }
-
-    private func updateGainsAndPreamp() {
-        let subBoost = subBassEnabled ? subBassGainDb : 0.0
-        filterBands[0].gainDb = subBoost
-        filterBands[1].gainDb = (subBoost * 0.85) + manualGains[0]
-        filterBands[2].gainDb = (subBoost * 0.50) + manualGains[1]
-        filterBands[3].gainDb = manualGains[2]
-        filterBands[4].gainDb = manualGains[3]
-        filterBands[5].gainDb = manualGains[4]
-        filterBands[6].gainDb = manualGains[5]
-        filterBands[7].gainDb = manualGains[6]
-
-        var maxBoost: Float = 0.0
-        for band in filterBands {
-            if band.gainDb > maxBoost {
-                maxBoost = band.gainDb
-            }
+    public func processInterleaved(
+        ptr: UnsafeMutablePointer<Float>,
+        frames: Int,
+        silenceSkippingEnabled: Bool,
+        sampleRate: Double
+    ) {
+        // Stage 1: Spatial Audio Widening (DesktopAudioEngine.kt: blend)
+        if spatialProcessor.enabled && spatialProcessor.applies {
+            spatialProcessor.processInterleaved(samples: ptr, count: frames * 2)
         }
 
-        if maxBoost > 0.0 {
-            preampAttenuationDb = -maxBoost
-            targetPreampGain = pow(10.0, -maxBoost / 20.0)
-        } else {
-            preampAttenuationDb = 0.0
-            targetPreampGain = 1.0
-        }
-    }
+        // Stage 2: Equalizer and Preamp (DesktopEqualizer)
+        equalizer.processInterleaved(block: ptr, count: frames * 2)
 
-    private func recalculateAllCoefficients() {
-        for i in 0..<filterBands.count {
-            filterBands[i].recalculateCoefficients(sampleRate: sampleRate)
-        }
-    }
-
-    public var isEffectivelyFlat: Bool {
-        if subBassEnabled && abs(subBassGainDb) > 0.1 { return false }
-        return manualGains.allSatisfy { abs($0) < 0.1 }
-    }
-
-    public var isBassBoostActive: Bool {
-        return subBassEnabled && subBassGainDb > 0.1
-    }
-
-    public var isWidenerActive: Bool {
-        return spatialEnabled && channels == 2
-    }
-
-    public func processAudioBufferList(_ bufferListInOut: UnsafeMutablePointer<AudioBufferList>, frames: Int) {
-        guard frames > 0 else { return }
-        callbackCount += 1
-        processedFrames += Int64(frames)
-        let bufferListPtr = UnsafeMutableAudioBufferListPointer(bufferListInOut)
-        guard bufferListPtr.count > 0 else { return }
-
-        if bufferListPtr.count == 1 {
-            let buffer = bufferListPtr[0]
-            guard let rawData = buffer.mData else { return }
-            let floatPtr = rawData.assumingMemoryBound(to: Float.self)
-            if buffer.mNumberChannels == 2 {
-                processInterleavedStereo(floatPtr, frames: frames)
-            } else if buffer.mNumberChannels == 1 {
-                processMono(floatPtr, frames: frames)
-            }
-        } else if bufferListPtr.count >= 2 {
-            guard let leftData = bufferListPtr[0].mData,
-                  let rightData = bufferListPtr[1].mData else { return }
-            let leftPtr = leftData.assumingMemoryBound(to: Float.self)
-            let rightPtr = rightData.assumingMemoryBound(to: Float.self)
-            processPlanarStereo(left: leftPtr, right: rightPtr, frames: frames)
-        }
-    }
-
-    private func processInterleavedStereo(_ ptr: UnsafeMutablePointer<Float>, frames: Int) {
+        // Stage 3: Silence Detection (RMS < 0.001 / -60 dBFS)
         var sumEnergy: Float = 0.0
-
         for i in 0..<frames {
-            let idxL = i * 2
-            let idxR = i * 2 + 1
-            var l = ptr[idxL]
-            var r = ptr[idxR]
-
+            let l = ptr[i * 2]
+            let r = ptr[i * 2 + 1]
             sumEnergy += (l * l + r * r) * 0.5
-
-            // Zipper-free preamp glide
-            currentPreampGain += (targetPreampGain - currentPreampGain) * 0.005
-            l *= currentPreampGain
-            r *= currentPreampGain
-
-            // Stage 1: Desktop Spatial Audio (Widened FIRST, matching BitChord Desktop 1.8: DesktopAudioEngine.kt: blend)
-            // Exactly preserves DesktopAudioProcessors.kt: DesktopSpatialAudio (15ms delay line, 0.3 lowpass, 0.2 crossfeed, 0.82 gain)
-            if spatialEnabled && channels == 2 && spatialDelayFrames > 0 {
-                let mid = (l + r) * 0.5
-                let side = (l - r) * 0.5 * spatialWidthGain
-                var widenedLeft = mid + side
-                var widenedRight = mid - side
-
-                let dR = spatialDelayRight.isEmpty ? 0.0 : spatialDelayRight[spatialDelayIndex]
-                let dL = spatialDelayLeft.isEmpty ? 0.0 : spatialDelayLeft[spatialDelayIndex]
-
-                spatialLowpassLeft += spatialLowpassCoeff * (dR - spatialLowpassLeft)
-                spatialLowpassRight += spatialLowpassCoeff * (dL - spatialLowpassRight)
-
-                widenedLeft += spatialLowpassLeft * spatialCrossfeedGain
-                widenedRight += spatialLowpassRight * spatialCrossfeedGain
-
-                if !spatialDelayLeft.isEmpty {
-                    spatialDelayLeft[spatialDelayIndex] = l
-                    spatialDelayRight[spatialDelayIndex] = r
-                    spatialDelayIndex = (spatialDelayIndex + 1) % spatialDelayFrames
-                }
-
-                l = widenedLeft * spatialOutputGain
-                r = widenedRight * spatialOutputGain
-            }
-
-            // Stage 2: Cascaded 8-Band Equalizer (Equalised SECOND, matching DesktopAudioEngine)
-            for bandIdx in 0..<8 {
-                l = filterBands[bandIdx].processSample(input: l, isLeft: true)
-                r = filterBands[bandIdx].processSample(input: r, isLeft: false)
-            }
-
-            ptr[idxL] = l
-            ptr[idxR] = r
         }
-
         let rms = sqrt(sumEnergy / Float(frames))
-        updateSilence(rms: rms, frames: frames)
+        updateSilence(rms: rms, frames: frames, silenceSkippingEnabled: silenceSkippingEnabled, sampleRate: sampleRate)
     }
 
-    private func processPlanarStereo(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int) {
+    public func processPlanar(
+        left: UnsafeMutablePointer<Float>,
+        right: UnsafeMutablePointer<Float>,
+        frames: Int,
+        silenceSkippingEnabled: Bool,
+        sampleRate: Double
+    ) {
+        // Stage 1: Spatial Audio Widening
+        if spatialProcessor.enabled && spatialProcessor.applies {
+            spatialProcessor.processPlanar(left: left, right: right, frames: frames)
+        }
+
+        // Stage 2: Equalizer and Preamp
+        equalizer.processPlanar(left: left, right: right, frames: frames)
+
+        // Stage 3: Silence Detection
         var sumEnergy: Float = 0.0
-
         for i in 0..<frames {
-            var l = left[i]
-            var r = right[i]
-
+            let l = left[i]
+            let r = right[i]
             sumEnergy += (l * l + r * r) * 0.5
-
-            currentPreampGain += (targetPreampGain - currentPreampGain) * 0.005
-            l *= currentPreampGain
-            r *= currentPreampGain
-
-            // Stage 1: Desktop Spatial Audio (Widened FIRST, matching BitChord Desktop 1.8)
-            if spatialEnabled && channels == 2 && spatialDelayFrames > 0 {
-                let mid = (l + r) * 0.5
-                let side = (l - r) * 0.5 * spatialWidthGain
-                var widenedLeft = mid + side
-                var widenedRight = mid - side
-
-                let dR = spatialDelayRight.isEmpty ? 0.0 : spatialDelayRight[spatialDelayIndex]
-                let dL = spatialDelayLeft.isEmpty ? 0.0 : spatialDelayLeft[spatialDelayIndex]
-
-                spatialLowpassLeft += spatialLowpassCoeff * (dR - spatialLowpassLeft)
-                spatialLowpassRight += spatialLowpassCoeff * (dL - spatialLowpassRight)
-
-                widenedLeft += spatialLowpassLeft * spatialCrossfeedGain
-                widenedRight += spatialLowpassRight * spatialCrossfeedGain
-
-                if !spatialDelayLeft.isEmpty {
-                    spatialDelayLeft[spatialDelayIndex] = l
-                    spatialDelayRight[spatialDelayIndex] = r
-                    spatialDelayIndex = (spatialDelayIndex + 1) % spatialDelayFrames
-                }
-
-                l = widenedLeft * spatialOutputGain
-                r = widenedRight * spatialOutputGain
-            }
-
-            // Stage 2: Cascaded 8-Band Equalizer (Equalised SECOND, matching DesktopAudioEngine)
-            for bandIdx in 0..<8 {
-                l = filterBands[bandIdx].processSample(input: l, isLeft: true)
-                r = filterBands[bandIdx].processSample(input: r, isLeft: false)
-            }
-
-            left[i] = l
-            right[i] = r
         }
-
         let rms = sqrt(sumEnergy / Float(frames))
-        updateSilence(rms: rms, frames: frames)
+        updateSilence(rms: rms, frames: frames, silenceSkippingEnabled: silenceSkippingEnabled, sampleRate: sampleRate)
     }
 
-    private func processMono(_ ptr: UnsafeMutablePointer<Float>, frames: Int) {
-        var sumEnergy: Float = 0.0
-
-        for i in 0..<frames {
-            var m = ptr[i]
-            sumEnergy += m * m
-
-            currentPreampGain += (targetPreampGain - currentPreampGain) * 0.005
-            m *= currentPreampGain
-
-            for bandIdx in 0..<8 {
-                m = filterBands[bandIdx].processSample(input: m, isLeft: true)
-            }
-
-            ptr[i] = max(-1.0, min(1.0, m))
-        }
-
-        let rms = sqrt(sumEnergy / Float(frames))
-        updateSilence(rms: rms, frames: frames)
-    }
-
-    private func updateSilence(rms: Float, frames: Int) {
+    private func updateSilence(rms: Float, frames: Int, silenceSkippingEnabled: Bool, sampleRate: Double) {
+        let sr = sampleRate > 0 ? sampleRate : 44100.0
         if rms < 0.001 { // -60 dBFS
             consecutiveSilenceFrames += frames
-            let silentSeconds = Double(consecutiveSilenceFrames) / sampleRate
+            let silentSeconds = Double(consecutiveSilenceFrames) / sr
             if silentSeconds >= 1.0 {
                 isCurrentlySilent = true
                 if silenceSkippingEnabled {
-                    silenceSkippedSeconds += Double(frames) / sampleRate
+                    silenceSkippedSeconds += Double(frames) / sr
                 }
             }
         } else {
@@ -1426,12 +1865,373 @@ public final class RealtimeAudioProcessor {
             isCurrentlySilent = false
         }
     }
+}
 
-    /// Direct array processor for testing and offline block verification
+// MARK: - 17. Component 6: AuraBeatAudioLifecycleManager
+
+public final class AuraBeatAudioLifecycleManager {
+    private unowned let dspEngine: AuraBeatDSPEngine
+
+    public init(dspEngine: AuraBeatDSPEngine) {
+        self.dspEngine = dspEngine
+    }
+
+    public func onTrackChanged() {
+        dspEngine.reset()
+        dspEngine.resetTapCounters()
+    }
+
+    public func onSeek() {
+        dspEngine.equalizer.resetStateOnly()
+        dspEngine.spatialAudio.reset()
+    }
+
+    public func onFormatChanged(format: AudioStreamBasicDescription) {
+        dspEngine.prepare(format: format)
+    }
+
+    public func onPause() {
+    }
+
+    public func onResume() {
+    }
+}
+
+// MARK: - 18. Component 7: AuraBeatDSPDiagnostics
+
+public struct AuraBeatDSPDiagnostics {
+    public let sampleRate: Double
+    public let channels: Int
+    public let isFormatValid: Bool
+    public let isNonInterleaved: Bool
+    public let spatialEnabled: Bool
+    public let spatialActive: Bool
+    public let spatialBypassReason: String
+    public let equalizerEnabled: Bool
+    public let eqMode: String
+    public let preampAttenuationDb: Float
+    public let balance: Float
+    public let preset: String
+    public let callbackCount: Int64
+    public let processedFrames: Int64
+    public let silenceSkippingEnabled: Bool
+    public let isCurrentlySilent: Bool
+    public let silenceSkippedSeconds: Double
+
+    public func toDictionary() -> [String: Any] {
+        return [
+            "sampleRate": sampleRate,
+            "channels": channels,
+            "isFormatValid": isFormatValid,
+            "isNonInterleaved": isNonInterleaved,
+            "spatialEnabled": spatialEnabled,
+            "spatialActive": spatialActive,
+            "spatialBypassReason": spatialBypassReason,
+            "equalizerEnabled": equalizerEnabled,
+            "eqMode": eqMode,
+            "preampAttenuationDb": preampAttenuationDb,
+            "balance": balance,
+            "preset": preset,
+            "callbackCount": callbackCount,
+            "processedFrames": processedFrames,
+            "silenceSkippingEnabled": silenceSkippingEnabled,
+            "isCurrentlySilent": isCurrentlySilent,
+            "silenceSkippedSeconds": silenceSkippedSeconds
+        ]
+    }
+}
+
+// MARK: - 19. Component 8: AuraBeatDSPEngine (Master Orchestrator Facade)
+
+public final class AuraBeatDSPEngine {
+    public static let shared = AuraBeatDSPEngine()
+
+    public let config = AuraBeatDSPConfiguration.shared
+    public private(set) var sampleRate: Double = 44100.0
+    public private(set) var channels: Int = 2
+
+    public private(set) var streamFormat: AudioStreamBasicDescription? = nil
+    public private(set) var isFormatValid: Bool = true
+    public private(set) var isNonInterleaved: Bool = false
+
+    public private(set) var spatialAudio: AuraBeatSpatialAudioProcessor
+    public private(set) var equalizer: AuraBeatEqualizer
+    public private(set) var pcmProcessor: AuraBeatPCMProcessor
+    public private(set) var lifecycle: AuraBeatAudioLifecycleManager!
+
+    public private(set) var callbackCount: Int64 = 0
+    public private(set) var processedFrames: Int64 = 0
+
+    // Backward compatibility properties matching RealtimeAudioProcessor
+    public var spatialEnabled: Bool {
+        get { return spatialAudio.enabled }
+        set { setSpatialAudio(enabled: newValue) }
+    }
+
+    public var preampAttenuationDb: Float {
+        return equalizer.currentPreampDb
+    }
+
+    public var isEffectivelyFlat: Bool {
+        return equalizer.isEffectivelyFlat
+    }
+
+    public var isBassBoostActive: Bool {
+        return config.bassBoostEnabled && config.bassBoostGain > 0.1
+    }
+
+    public var isWidenerActive: Bool {
+        return spatialAudio.enabled && spatialAudio.applies
+    }
+
+    private init() {
+        self.spatialAudio = AuraBeatSpatialAudioProcessor(channels: 2, sampleRate: 44100.0)
+        self.equalizer = AuraBeatEqualizer(channels: 2, sampleRate: 44100.0)
+        self.pcmProcessor = AuraBeatPCMProcessor(spatialProcessor: spatialAudio, equalizer: equalizer)
+        self.lifecycle = AuraBeatAudioLifecycleManager(dspEngine: self)
+        applyConfigurationToEqualizer()
+    }
+
+    public func prepare(format: AudioStreamBasicDescription) {
+        self.streamFormat = format
+        let validation = AuraBeatAudioFormatValidator.validateASBD(format)
+        self.isFormatValid = validation.isValid
+        self.isNonInterleaved = validation.isNonInterleaved
+        self.sampleRate = format.mSampleRate > 0 ? format.mSampleRate : 44100.0
+        self.channels = Int(format.mChannelsPerFrame > 0 ? format.mChannelsPerFrame : 2)
+
+        let currentSpatialEnabled = self.spatialAudio.enabled
+        self.spatialAudio = AuraBeatSpatialAudioProcessor(channels: self.channels, sampleRate: self.sampleRate)
+        self.spatialAudio.enabled = currentSpatialEnabled
+
+        self.equalizer.configure(channels: self.channels, sampleRate: self.sampleRate)
+        self.pcmProcessor = AuraBeatPCMProcessor(spatialProcessor: spatialAudio, equalizer: equalizer)
+
+        reset()
+        applyConfigurationToEqualizer()
+        print("[AuraBeatDSPEngine] Prepared format: \(self.sampleRate) Hz, \(self.channels) ch, isNonInterleaved=\(self.isNonInterleaved), valid=\(self.isFormatValid)")
+    }
+
+    public func prepare(sampleRate: Double, channels: Int) {
+        var desc = AudioStreamBasicDescription()
+        desc.mFormatID = kAudioFormatLinearPCM
+        desc.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked
+        desc.mSampleRate = sampleRate > 0 ? sampleRate : 44100.0
+        desc.mChannelsPerFrame = UInt32(channels > 0 ? channels : 2)
+        desc.mBitsPerChannel = 32
+        desc.mBytesPerFrame = desc.mChannelsPerFrame * 4
+        desc.mFramesPerPacket = 1
+        desc.mBytesPerPacket = desc.mBytesPerFrame
+        prepare(format: desc)
+    }
+
+    public func reset() {
+        pcmProcessor.reset()
+    }
+
+    public func resetTapCounters() {
+        callbackCount = 0
+        processedFrames = 0
+        spatialAudio.resetCounters()
+    }
+
+    public func setSpatialAudio(enabled: Bool) {
+        config.spatialAudioEnabled = enabled
+        spatialAudio.enabled = enabled
+    }
+
+    public func setSpatial(enabled: Bool, width: Float = 2.5) {
+        setSpatialAudio(enabled: enabled)
+    }
+
+    public func setEqualizerMode(mode: String) {
+        switch mode.lowercased() {
+        case "off":
+            config.eqMode = .off
+        case "dynamic":
+            config.eqMode = .dynamicMode
+        default:
+            config.eqMode = .manual
+        }
+        applyConfigurationToEqualizer()
+    }
+
+    public func setManualBands(_ bands: [Float]) {
+        for (i, val) in bands.prefix(7).enumerated() {
+            config.manualBands[i] = val
+        }
+        config.presetName = AuraBeatEqualizerPreset.matching(bandsDb: config.manualBands).rawValue
+        if config.eqMode != .manual {
+            config.eqMode = .manual
+        }
+        applyConfigurationToEqualizer()
+    }
+
+    public func setTonePad(x: Int, y: Int, focused: Bool) {
+        config.toneX = max(-5, min(x, 5))
+        config.toneY = max(-5, min(y, 5))
+        config.toneFocused = focused
+        config.eqMode = .dynamicMode
+        applyConfigurationToEqualizer()
+    }
+
+    public func setBalance(_ balance: Float) {
+        config.balance = max(-1.0, min(balance, 1.0))
+        applyConfigurationToEqualizer()
+    }
+
+    public func setPreset(_ preset: String) {
+        if let p = AuraBeatEqualizerPreset(rawValue: preset.uppercased()), p != .custom {
+            config.presetName = p.rawValue
+            let pBands = p.bandsDb
+            for i in 0..<min(7, pBands.count) {
+                config.manualBands[i] = pBands[i]
+            }
+            config.eqMode = .manual
+            applyConfigurationToEqualizer()
+        }
+    }
+
+    public func setBassBoost(enabled: Bool, gainDb: Float = 12.0) {
+        config.bassBoostEnabled = enabled
+        config.bassBoostGain = gainDb
+        if enabled {
+            config.manualBands[0] = min(12.0, gainDb * 0.5)
+            config.manualBands[1] = min(12.0, gainDb * 0.3)
+        } else {
+            config.manualBands[0] = 0.0
+            config.manualBands[1] = 0.0
+        }
+        applyConfigurationToEqualizer()
+    }
+
+    public func setSubBass(enabled: Bool, gainDb: Float = 12.0) {
+        setBassBoost(enabled: enabled, gainDb: gainDb)
+    }
+
+    public func setSilenceSkipping(enabled: Bool) {
+        config.silenceSkippingEnabled = enabled
+    }
+
+    public func setPlaybackSpeed(_ speed: Float) {
+        config.playbackSpeed = max(0.25, min(speed, 3.0))
+    }
+
+    private func applyConfigurationToEqualizer() {
+        switch config.eqMode {
+        case .off:
+            equalizer.setTuning(enabled: false, curve: .flat, balance: config.balance)
+        case .manual:
+            let curve = AuraBeatEqCurve.manualCurve(bandsDb: config.manualBands)
+            equalizer.setTuning(enabled: true, curve: curve, balance: config.balance)
+        case .dynamicMode:
+            let curve = AuraBeatEqCurve.toneCurve(x: config.toneX, y: config.toneY, focused: config.toneFocused)
+            equalizer.setTuning(enabled: true, curve: curve, balance: config.balance)
+        }
+    }
+
+    public func processAudioBufferList(_ bufferListInOut: UnsafeMutablePointer<AudioBufferList>, frames: Int) {
+        guard frames > 0 else { return }
+        callbackCount += 1
+
+        guard isFormatValid else {
+            spatialAudio.recordError("Invalid ASBD: non-Float or non-LPCM")
+            return
+        }
+
+        let layout = AuraBeatAudioFormatValidator.classifyBufferList(
+            bufferListInOut,
+            isNonInterleaved: isNonInterleaved,
+            frames: frames
+        )
+
+        switch layout {
+        case .interleavedStereo(let ptr):
+            pcmProcessor.processInterleaved(
+                ptr: ptr,
+                frames: frames,
+                silenceSkippingEnabled: config.silenceSkippingEnabled,
+                sampleRate: sampleRate
+            )
+            processedFrames += Int64(frames)
+
+        case .planarStereo(let left, let right):
+            pcmProcessor.processPlanar(
+                left: left,
+                right: right,
+                frames: frames,
+                silenceSkippingEnabled: config.silenceSkippingEnabled,
+                sampleRate: sampleRate
+            )
+            processedFrames += Int64(frames)
+
+        case .monoBypass:
+            // Bit-identical full-pipeline bypass: spatial widening, crossfeed, biquad EQ,
+            // and preamp attenuation are completely skipped to preserve mono signal 100% untouched.
+            break
+
+        case .multichannelBypass:
+            // Bit-identical full-pipeline bypass: spatial widening, crossfeed, biquad EQ,
+            // and preamp attenuation are completely skipped to preserve discrete channel beds.
+            break
+
+        case .invalid(let reason):
+            spatialAudio.recordError(reason)
+        }
+    }
+
     public func processInterleaved(samples: inout [Float], frameCount: Int) {
         samples.withUnsafeMutableBufferPointer { bufferPtr in
             guard let baseAddr = bufferPtr.baseAddress else { return }
-            processInterleavedStereo(baseAddr, frames: frameCount)
+            pcmProcessor.processInterleaved(
+                ptr: baseAddr,
+                frames: frameCount,
+                silenceSkippingEnabled: config.silenceSkippingEnabled,
+                sampleRate: sampleRate
+            )
         }
     }
+
+    public func getDiagnostics() -> AuraBeatDSPDiagnostics {
+        let spatialActive = spatialAudio.enabled && spatialAudio.applies && isFormatValid
+        let bypassReason: String
+        if !isFormatValid {
+            bypassReason = "Invalid ASBD Format"
+        } else if !spatialAudio.enabled {
+            bypassReason = "Disabled by User"
+        } else if !spatialAudio.applies {
+            bypassReason = channels == 1 ? "Mono Input (Bit-Identical Bypass)" : "Multichannel Input (Bit-Identical Bypass)"
+        } else {
+            bypassReason = "None (Active)"
+        }
+
+        return AuraBeatDSPDiagnostics(
+            sampleRate: sampleRate,
+            channels: channels,
+            isFormatValid: isFormatValid,
+            isNonInterleaved: isNonInterleaved,
+            spatialEnabled: spatialAudio.enabled,
+            spatialActive: spatialActive,
+            spatialBypassReason: bypassReason,
+            equalizerEnabled: !isEffectivelyFlat,
+            eqMode: config.eqMode.rawValue,
+            preampAttenuationDb: preampAttenuationDb,
+            balance: config.balance,
+            preset: config.presetName,
+            callbackCount: callbackCount,
+            processedFrames: processedFrames,
+            silenceSkippingEnabled: config.silenceSkippingEnabled,
+            isCurrentlySilent: pcmProcessor.isCurrentlySilent,
+            silenceSkippedSeconds: pcmProcessor.silenceSkippedSeconds
+        )
+    }
+
+    public func getDiagnosticsDictionary() -> [String: Any] {
+        return getDiagnostics().toDictionary()
+    }
 }
+
+// MARK: - 20. Backward Compatibility Aliases
+public typealias RealtimeAudioProcessor = AuraBeatDSPEngine
+public typealias DesktopSpatialAudio = AuraBeatSpatialAudioProcessor
+public typealias EqualizerEngine = AuraBeatEqualizer

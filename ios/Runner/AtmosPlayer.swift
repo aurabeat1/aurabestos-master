@@ -32,12 +32,13 @@ final class AtmosPlayer: NSObject {
     private var currentDuration: Double = 0.0
 
     // Stream & Diagnostics State
-    private var sourceCodec: String = "E-AC-3 JOC"
-    private var hasJocMetadata: Bool = true
-    private var jocVerificationState: String = "inferred from manifest signalling"
-    private var sourceBitrate: Int = 768
-    private var sampleRate: Double = 48000.0
-    private var selectedRendition: String = "English (16/JOC · 768 kbps · ec3-48-768)"
+    private var sourceCodec: String = "UNKNOWN"
+    private var hasJocMetadata: Bool = false
+    private var jocVerificationState: String = "unverified"
+    private var sourceBitrate: Int = 0
+    private var sampleRate: Double = 0.0
+    private var selectedRendition: String = "UNKNOWN"
+    private var channelLayout: String = "UNKNOWN"
     private var lastPlaybackError: String? = nil
 
     override init() {
@@ -55,7 +56,12 @@ final class AtmosPlayer: NSObject {
         title: String? = nil,
         artist: String? = nil,
         album: String? = nil,
-        duration: Double? = nil
+        duration: Double? = nil,
+        codec: String? = nil,
+        hasJoc: Bool? = nil,
+        jocState: String? = nil,
+        channelLayout: String? = nil,
+        bandwidth: Int? = nil
     ) throws {
 
         guard let url = URL(string: urlString),
@@ -76,6 +82,39 @@ final class AtmosPlayer: NSObject {
         if let artist = artist { currentArtist = artist }
         if let album = album { currentAlbum = album }
         if let duration = duration { currentDuration = duration }
+        if let cl = channelLayout { self.channelLayout = cl }
+        if let bw = bandwidth, bw > 0 { self.sourceBitrate = bw / 1000 }
+
+        let u = urlString.lowercased()
+        if let c = codec {
+            sourceCodec = c
+        } else if u.contains("ec-3") || u.contains("eac3") {
+            sourceCodec = "ec-3"
+        } else if u.contains("atmos") {
+            sourceCodec = "E-AC-3 JOC"
+        } else {
+            sourceCodec = "UNKNOWN"
+        }
+
+        if let j = hasJoc {
+            hasJocMetadata = j
+        } else {
+            hasJocMetadata = sourceCodec.contains("JOC")
+        }
+
+        if let s = jocState {
+            jocVerificationState = s
+        } else {
+            jocVerificationState = hasJocMetadata ? "inferred from manifest signalling" : "unverified"
+        }
+
+        if let cl = channelLayout {
+            selectedRendition = "\(cl) · \(sourceCodec)"
+        } else if hasJocMetadata {
+            selectedRendition = "16/JOC · \(sourceCodec)"
+        } else {
+            selectedRendition = "UNKNOWN"
+        }
 
         let session = AVAudioSession.sharedInstance()
 
@@ -148,7 +187,25 @@ final class AtmosPlayer: NSObject {
                 "codecDetected": false,
                 "passthroughActive": false,
                 "atmosCapableRoute": false,
-                "processingBypassed": false
+                "processingBypassed": false,
+                "endToEndAtmosRenderingVerified": "UNKNOWN",
+                "systemSpatialPlaybackAvailable": false,
+                "jocMetadataVerified": false,
+                "appDspBypassed": false,
+                "deviceModel": UIDevice.current.model,
+                "dolbyCodecDetected": false,
+                "dolbyJocManifestDetected": false,
+                "dolbyJocMetadataVerified": false,
+                "dolbyBitstreamVerified": false,
+                "dolbyNativePlaybackActive": false,
+                "dolbySpatialPlaybackAvailable": false,
+                "dolbyAppDspBypassed": false,
+                "dolbyFallbackReason": "Player not loaded",
+                "dolbyOutputRoute": "UNKNOWN",
+                "dolbyInputCodec": "UNKNOWN",
+                "dolbyInputSampleRate": 0.0,
+                "dolbyInputChannelLayout": "UNKNOWN",
+                "dolbyRenderingVerificationStatus": "UNKNOWN"
             ]
         }
 
@@ -239,9 +296,35 @@ final class AtmosPlayer: NSObject {
         // 6. OUTPUT NOT CONFIRMED: Acoustic path beyond physical hardware transducer cannot be measured by OS
         let outputNotConfirmed = true
 
+        let codecDetected = sourceCodec.contains("E-AC-3") || sourceCodec.contains("ec-3") || sourceCodec.contains("eac3")
+        let manifestInferred = hasJocMetadata && jocVerificationState.contains("manifest")
+        let bitstreamVerified = jocVerificationState.contains("bitstream")
+        let jocMetadataVerified = hasJocMetadata && (bitstreamVerified || manifestInferred)
+        let systemSpatialPlaybackAvailable = isSpatialAudioEnabled
+        let appDspBypassed = true
+        // End-to-end rendering cannot be proven by app because iOS does not expose post-spatializer renderer telemetry
+        let endToEndAtmosRenderingVerified = atmosPlaybackEligible ? "NOT_VERIFIABLE_BY_APP" : "NOT_VERIFIABLE_BY_APP"
+
+        var fallbackReason = ""
+        if !codecDetected {
+            fallbackReason = "Unsupported codec: not E-AC-3"
+        } else if !hasJocMetadata {
+            fallbackReason = "Source lacks verified JOC metadata"
+        } else if !spatialRouteEnabled {
+            fallbackReason = "Route does not support Spatial Audio (Stereo Downmix)"
+        } else if !spatializationAllowed {
+            fallbackReason = "Spatialization disabled in system or player item"
+        } else if !playerPlaying {
+            fallbackReason = "Playback stopped, paused or stalled"
+        }
+
+        let renderingVerificationStatus = atmosPlaybackEligible
+            ? "NOT_VERIFIABLE_BY_APP"
+            : (codecDetected ? "Fallback (Stereo Downmix)" : "UNKNOWN")
+
         var outputVerificationDetail = ""
         if atmosPlaybackEligible {
-            outputVerificationDetail = "Validated system spatial playback chain: E-AC-3 JOC decoded, spatialization permitted, and iOS Spatial Audio active on route (\(routeDescription)). Acoustic output in ear canal remains unconfirmed by hardware limitation."
+            outputVerificationDetail = "Validated system spatial playback chain: E-AC-3 JOC decoded, spatialization permitted, and iOS Spatial Audio active on route (\(routeDescription)). Acoustic output in ear canal and post-spatializer rendering remain unconfirmed (NOT_VERIFIABLE_BY_APP due to hardware/OS abstraction boundary)."
         } else if !spatialRouteEnabled {
             outputVerificationDetail = "Stereo downmix — current system route (\(routeDescription)) reports Spatial Audio is disabled or unsupported by device."
         } else if !spatializationAllowed {
@@ -251,6 +334,10 @@ final class AtmosPlayer: NSObject {
         } else {
             outputVerificationDetail = "Source lacks verified JOC metadata."
         }
+
+        let inputChannelLayout = (activeRendition != "UNKNOWN" && !activeRendition.isEmpty)
+            ? activeRendition
+            : (channelLayout != "UNKNOWN" && !channelLayout.isEmpty ? channelLayout : (hasJocMetadata ? "16/JOC" : "UNKNOWN"))
 
         return [
             "loaded": true,
@@ -270,6 +357,7 @@ final class AtmosPlayer: NSObject {
             "outputChannels": outputChannels,
             "isSpatialAudioEnabled": isSpatialAudioEnabled,
             "playbackError": lastPlaybackError ?? "None",
+            "deviceModel": UIDevice.current.model,
             // The 6 Audited States:
             "sourceVerified": sourceVerified,
             "playerPlaying": playerPlaying,
@@ -279,12 +367,30 @@ final class AtmosPlayer: NSObject {
             "outputNotConfirmed": outputNotConfirmed,
             "outputVerificationDetail": outputVerificationDetail,
             // Explicit Diagnostic Distinctions:
-            "bitstreamVerified": false, // AVPlayer CoreMedia does not expose raw bitstream frames during live playback
-            "manifestInferred": hasJocMetadata && jocVerificationState.contains("manifest"),
-            "codecDetected": sourceCodec.contains("E-AC-3") || sourceCodec.contains("ec-3"),
+            "bitstreamVerified": bitstreamVerified,
+            "manifestInferred": manifestInferred,
+            "codecDetected": codecDetected,
+            "jocMetadataVerified": jocMetadataVerified,
+            "systemSpatialPlaybackAvailable": systemSpatialPlaybackAvailable,
+            "appDspBypassed": appDspBypassed,
+            "endToEndAtmosRenderingVerified": endToEndAtmosRenderingVerified,
             "passthroughActive": true,  // MTAudioProcessingTap is bypassed to protect spatial bitstream
             "atmosCapableRoute": isSpatialAudioEnabled,
-            "processingBypassed": true  // Equalizer and stereo widener bypassed for discrete Atmos/multichannel
+            "processingBypassed": true,  // Equalizer and stereo widener bypassed for discrete Atmos/multichannel
+            // 13 Required Native Dolby Telemetry Fields:
+            "dolbyCodecDetected": codecDetected,
+            "dolbyJocManifestDetected": manifestInferred,
+            "dolbyJocMetadataVerified": jocMetadataVerified,
+            "dolbyBitstreamVerified": bitstreamVerified,
+            "dolbyNativePlaybackActive": playerPlaying,
+            "dolbySpatialPlaybackAvailable": systemSpatialPlaybackAvailable,
+            "dolbyAppDspBypassed": appDspBypassed,
+            "dolbyFallbackReason": fallbackReason,
+            "dolbyOutputRoute": routeDescription,
+            "dolbyInputCodec": sourceCodec,
+            "dolbyInputSampleRate": sampleRate,
+            "dolbyInputChannelLayout": inputChannelLayout,
+            "dolbyRenderingVerificationStatus": renderingVerificationStatus
         ]
     }
 

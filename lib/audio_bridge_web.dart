@@ -83,6 +83,16 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
+  static void setEqualizerMode(String mode) {}
+
+  static void setTonePad(int x, int y, {bool focused = false}) {}
+
+  static void setBalance(double balance) {}
+
+  static void setPreset(String preset) {}
+
+  static Future<Map<String, dynamic>?> getDSPDiagnostics() async => null;
+
   static void setPlaybackSpeed(double speed) {}
 
   static void setSilenceSkipping(bool enabled) {}

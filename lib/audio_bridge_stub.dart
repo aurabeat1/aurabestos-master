@@ -71,6 +71,43 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
+  static void setEqualizerMode(String mode) {
+    try {
+      _channel.invokeMethod('setEqualizerMode', mode).catchError((_) {});
+    } catch (_) {}
+  }
+
+  static void setTonePad(int x, int y, {bool focused = false}) {
+    try {
+      _channel.invokeMethod('setTonePad', {
+        'x': x,
+        'y': y,
+        'focused': focused,
+      }).catchError((_) {});
+    } catch (_) {}
+  }
+
+  static void setBalance(double balance) {
+    try {
+      _channel.invokeMethod('setBalance', balance).catchError((_) {});
+    } catch (_) {}
+  }
+
+  static void setPreset(String preset) {
+    try {
+      _channel.invokeMethod('setPreset', preset).catchError((_) {});
+    } catch (_) {}
+  }
+
+  static Future<Map<String, dynamic>?> getDSPDiagnostics() async {
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>('getDSPDiagnostics');
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<Map<String, dynamic>?> getOptimalQuality() async {
     try {
       final res = await _channel.invokeMapMethod<String, dynamic>('getOptimalQuality');
