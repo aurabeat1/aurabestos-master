@@ -73,6 +73,12 @@ class MockAtmosPlayerService extends AtmosPlayerService {
       'spatializationPermission': 'SPATIALIZATION ALLOWED (.monoStereoAndMultichannel)',
       'currentRoute': 'Built-in Speaker (builtInSpeaker)',
       'outputVerificationDetail': 'Validated spatial playback chain: E-AC-3 JOC decoded, spatialization permitted, and iOS Spatial Audio active on route. Acoustic output in ear canal remains unconfirmed by hardware limitation.',
+      'bitstreamVerified': false,
+      'manifestInferred': true,
+      'codecDetected': true,
+      'passthroughActive': true,
+      'atmosCapableRoute': true,
+      'processingBypassed': true,
     };
   }
 
@@ -683,6 +689,34 @@ video/prog_index.m3u8
       expect(find.text('SOURCE VERIFIED'), findsOneWidget);
       expect(find.text('OUTPUT NOT CONFIRMED'), findsOneWidget);
       expect(find.text('HARDWARE LIMIT'), findsOneWidget);
+    });
+
+    testWidgets('25. Diagnostic distinguishes 6 specific states: bitstreamVerified, manifestInferred, codecDetected, passthroughActive, atmosCapableRoute, processingBypassed', (tester) async {
+      final mockPlayer = MockAtmosPlayerService();
+      final statusMap = await mockPlayer.status();
+
+      expect(statusMap.containsKey('bitstreamVerified'), isTrue);
+      expect(statusMap['bitstreamVerified'], isFalse); // AVPlayer isolates bitstream during live playback
+      expect(statusMap['manifestInferred'], isTrue);
+      expect(statusMap['codecDetected'], isTrue);
+      expect(statusMap['passthroughActive'], isTrue);
+      expect(statusMap['atmosCapableRoute'], isTrue);
+      expect(statusMap['processingBypassed'], isTrue);
+
+      final manager = AtmosStreamingManager(playerService: mockPlayer);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtmosDiagnosticScreen(streamingManager: manager),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bitstream Verified'), findsOneWidget);
+      expect(find.text('Manifest Inferred'), findsOneWidget);
+      expect(find.text('Codec Detected'), findsOneWidget);
+      expect(find.text('Passthrough Active'), findsOneWidget);
+      expect(find.text('Atmos-Capable Route'), findsOneWidget);
+      expect(find.text('Processing Bypassed'), findsOneWidget);
     });
   });
 }

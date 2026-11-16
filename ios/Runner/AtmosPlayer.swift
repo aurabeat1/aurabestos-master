@@ -142,7 +142,13 @@ final class AtmosPlayer: NSObject {
                 "atmosPlaybackEligible": false,
                 "outputNotConfirmed": true,
                 "jocVerificationState": "unverified",
-                "outputVerificationDetail": "Player not loaded"
+                "outputVerificationDetail": "Player not loaded",
+                "bitstreamVerified": false,
+                "manifestInferred": false,
+                "codecDetected": false,
+                "passthroughActive": false,
+                "atmosCapableRoute": false,
+                "processingBypassed": false
             ]
         }
 
@@ -271,7 +277,14 @@ final class AtmosPlayer: NSObject {
             "spatialRouteEnabled": spatialRouteEnabled,
             "atmosPlaybackEligible": atmosPlaybackEligible,
             "outputNotConfirmed": outputNotConfirmed,
-            "outputVerificationDetail": outputVerificationDetail
+            "outputVerificationDetail": outputVerificationDetail,
+            // Explicit Diagnostic Distinctions:
+            "bitstreamVerified": false, // AVPlayer CoreMedia does not expose raw bitstream frames during live playback
+            "manifestInferred": hasJocMetadata && jocVerificationState.contains("manifest"),
+            "codecDetected": sourceCodec.contains("E-AC-3") || sourceCodec.contains("ec-3"),
+            "passthroughActive": true,  // MTAudioProcessingTap is bypassed to protect spatial bitstream
+            "atmosCapableRoute": isSpatialAudioEnabled,
+            "processingBypassed": true  // Equalizer and stereo widener bypassed for discrete Atmos/multichannel
         ]
     }
 

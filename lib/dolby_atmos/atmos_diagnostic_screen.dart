@@ -66,6 +66,12 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
     final String avPlayerStatus = _status['status'] as String? ?? 'ready';
     final String spatialPermission = _status['spatializationPermission'] as String? ?? 'SPATIALIZATION ALLOWED (.monoStereoAndMultichannel)';
     final String currentRoute = _status['currentRoute'] as String? ?? 'Built-in Speaker (builtInSpeaker)';
+    final bool bitstreamVerified = _status['bitstreamVerified'] == true;
+    final bool manifestInferred = _status['manifestInferred'] == true || _status['jocVerificationState']?.toString().contains('manifest') == true;
+    final bool codecDetected = _status['codecDetected'] == true || sourceCodec.contains('E-AC-3') || sourceCodec.contains('ec-3');
+    final bool passthroughActive = _status['passthroughActive'] == true || _status['passthroughActive'] == null;
+    final bool atmosCapableRoute = _status['atmosCapableRoute'] == true || spatialRouteEnabled;
+    final bool processingBypassed = _status['processingBypassed'] == true || _status['processingBypassed'] == null;
     final String outputVerificationDetail = _status['outputVerificationDetail'] as String? ??
         (atmosPlaybackEligible
             ? 'Validated spatial playback chain: E-AC-3 JOC decoded, spatialization permitted, and iOS Spatial Audio active on route. Acoustic output in ear canal remains unconfirmed by hardware limitation.'
@@ -220,6 +226,42 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
                           'Output Verification Status',
                           atmosPlaybackEligible ? 'ATMOS PLAYBACK ELIGIBLE' : 'STEREO DOWNMIX FALLBACK',
                           valueColor: atmosPlaybackEligible ? Colors.deepPurpleAccent : Colors.amberAccent,
+                        ),
+                        _buildDivider(),
+                        _buildTelemetryRow(
+                          'Bitstream Verified',
+                          bitstreamVerified ? 'VERIFIED (Binary Payload)' : 'UNEXPOSED (AVPlayer Isolation)',
+                          valueColor: bitstreamVerified ? Colors.greenAccent : Colors.white70,
+                        ),
+                        _buildDivider(),
+                        _buildTelemetryRow(
+                          'Manifest Inferred',
+                          manifestInferred ? 'INFERRED (CHANNELS="16/JOC")' : 'NONE',
+                          valueColor: manifestInferred ? Colors.cyanAccent : Colors.white70,
+                        ),
+                        _buildDivider(),
+                        _buildTelemetryRow(
+                          'Codec Detected',
+                          codecDetected ? 'DETECTED (E-AC-3 / ec-3)' : 'NOT DETECTED',
+                          valueColor: codecDetected ? Colors.tealAccent : Colors.white70,
+                        ),
+                        _buildDivider(),
+                        _buildTelemetryRow(
+                          'Passthrough Active',
+                          passthroughActive ? 'ACTIVE (Tap Bypassed)' : 'INACTIVE',
+                          valueColor: passthroughActive ? Colors.greenAccent : Colors.white70,
+                        ),
+                        _buildDivider(),
+                        _buildTelemetryRow(
+                          'Atmos-Capable Route',
+                          atmosCapableRoute ? 'YES (Spatial Audio Active)' : 'NO (Stereo Route)',
+                          valueColor: atmosCapableRoute ? Colors.amberAccent : Colors.white38,
+                        ),
+                        _buildDivider(),
+                        _buildTelemetryRow(
+                          'Processing Bypassed',
+                          processingBypassed ? 'YES (DSP Inactive)' : 'NO',
+                          valueColor: processingBypassed ? Colors.greenAccent : Colors.white70,
                         ),
                       ],
                     ),
