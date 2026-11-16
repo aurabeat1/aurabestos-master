@@ -7,6 +7,7 @@ import 'package:aurabeat/dolby_atmos/hls_inspector.dart';
 import 'package:aurabeat/dolby_atmos/atmos_player.dart';
 import 'package:aurabeat/dolby_atmos/atmos_streaming_manager.dart';
 import 'package:aurabeat/dolby_atmos/atmos_badge.dart';
+import 'package:aurabeat/dolby_atmos/atmos_diagnostic_screen.dart';
 
 class MockAtmosPlayerService extends AtmosPlayerService {
   bool isLoaded = false;
@@ -324,6 +325,34 @@ video/prog_index.m3u8
 
       expect(find.text('DOLBY ATMOS SOURCE'), findsNothing);
       expect(find.byType(SizedBox), findsOneWidget);
+    });
+
+    testWidgets('13. AtmosDiagnosticScreen renders 3 distinct statuses and telemetry rows', (tester) async {
+      final mockPlayer = MockAtmosPlayerService();
+      final manager = AtmosStreamingManager(playerService: mockPlayer);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtmosDiagnosticScreen(streamingManager: manager),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify the 3 distinct statuses are individually present
+      expect(find.text('SOURCE VERIFIED'), findsOneWidget);
+      expect(find.text('PLAYER PLAYING'), findsOneWidget);
+      expect(find.text('ATMOS OUTPUT VERIFIED'), findsOneWidget);
+
+      // Verify technical telemetry labels
+      expect(find.text('Source Codec'), findsOneWidget);
+      expect(find.text('JOC Metadata Detection'), findsOneWidget);
+      expect(find.text('Source Bitrate'), findsOneWidget);
+      expect(find.text('Sample Rate'), findsOneWidget);
+      expect(find.text('Selected Audio Rendition'), findsOneWidget);
+      expect(find.text('AVPlayer Status'), findsOneWidget);
+      expect(find.text('Spatialization Permission'), findsOneWidget);
+      expect(find.text('Current Audio Route'), findsOneWidget);
+      expect(find.text('Output Verification Status'), findsOneWidget);
     });
   });
 }

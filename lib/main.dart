@@ -13,6 +13,7 @@ import 'sources/services/lossless_output_manager.dart';
 import 'sources/services/addon_logger.dart';
 import 'dolby_atmos/atmos_badge.dart';
 import 'dolby_atmos/atmos_streaming_manager.dart';
+import 'dolby_atmos/atmos_diagnostic_screen.dart';
 
 void main() {
   runApp(const AuraBeatApp());
@@ -2408,7 +2409,15 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           ),
           if (_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) ...[
             const SizedBox(width: 8),
-            const AtmosBadge(isAtmosSource: true),
+            AtmosBadge(
+              isAtmosSource: true,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AtmosDiagnosticScreen(streamingManager: _atmosStreamingManager),
+                ),
+              ),
+            ),
           ],
           const SizedBox(width: 12),
 
@@ -5551,7 +5560,15 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   ),
                   if (_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) ...[
                     const SizedBox(width: 6),
-                    const AtmosBadge(isAtmosSource: true),
+                    AtmosBadge(
+                      isAtmosSource: true,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AtmosDiagnosticScreen(streamingManager: _atmosStreamingManager),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -8217,7 +8234,15 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                   ),
                   if (_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) ...[
                     const SizedBox(width: 6),
-                    const AtmosBadge(isAtmosSource: true),
+                    AtmosBadge(
+                      isAtmosSource: true,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AtmosDiagnosticScreen(streamingManager: _atmosStreamingManager),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -8532,7 +8557,18 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                       ),
                       if (_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) ...[
                         const SizedBox(height: 10),
-                        const AtmosBadge(isAtmosSource: true),
+                        AtmosBadge(
+                          isAtmosSource: true,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AtmosDiagnosticScreen(streamingManager: _atmosStreamingManager),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ],
                   ),
@@ -8628,6 +8664,58 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         },
                       ),
                     ],
+                  ),
+                ),
+
+                // Dolby Atmos Diagnostic Lab Button
+                InkWell(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AtmosDiagnosticScreen(
+                          streamingManager: _atmosStreamingManager,
+                        ),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 18),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.deepPurpleAccent.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.deepPurpleAccent.withOpacity(0.5)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.troubleshoot_rounded, color: Colors.deepPurpleAccent, size: 22),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Dolby Atmos Diagnostic Lab',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'View real-time bitstream audit: Source, Player & Output Verification',
+                                style: TextStyle(fontSize: 10, color: Colors.white60),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.arrow_forward_ios_rounded, color: Colors.white54, size: 14),
+                      ],
+                    ),
                   ),
                 ),
 

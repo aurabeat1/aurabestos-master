@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 class AtmosBadge extends StatelessWidget {
   final bool isAtmosSource;
+  final VoidCallback? onTap;
 
   const AtmosBadge({
     super.key,
     required this.isAtmosSource,
+    this.onTap,
   });
 
   @override
@@ -14,7 +16,7 @@ class AtmosBadge extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Container(
+    final badge = Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 12,
         vertical: 6,
@@ -36,5 +38,14 @@ class AtmosBadge extends StatelessWidget {
         ),
       ),
     );
+
+    if (onTap != null) {
+      return GestureDetector(
+        onTap: onTap,
+        child: badge,
+      );
+    }
+
+    return badge;
   }
 }
