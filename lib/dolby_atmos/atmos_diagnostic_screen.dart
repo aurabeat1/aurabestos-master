@@ -48,23 +48,28 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
     final cardBg = const Color(0xFF1E1A17);
     final peach = const Color(0xFFFEDBB3);
 
-    // Three distinct statuses:
+    // Six Distinct Audited States:
     final bool sourceVerified = _status['sourceVerified'] == true || widget.streamingManager.isAtmosSource;
     final bool playerPlaying = _status['playerPlaying'] == true || _status['playing'] == true;
-    final bool atmosOutputVerified = _status['atmosOutputVerified'] == true;
+    final bool spatializationAllowed = _status['spatializationAllowed'] == true;
+    final bool spatialRouteEnabled = _status['spatialRouteEnabled'] == true || _status['isSpatialAudioEnabled'] == true;
+    final bool atmosPlaybackEligible = _status['atmosPlaybackEligible'] == true ||
+        (sourceVerified && playerPlaying && spatializationAllowed && spatialRouteEnabled);
+    const bool outputNotConfirmed = true; // Always unconfirmed beyond physical transducer
 
     final String sourceCodec = _status['sourceCodec'] as String? ?? 'E-AC-3 JOC';
     final bool hasJocMetadata = _status['hasJocMetadata'] as bool? ?? true;
+    final String jocVerificationState = _status['jocVerificationState'] as String? ?? 'inferred from manifest signalling';
     final int sourceBitrate = _status['sourceBitrate'] as int? ?? 768;
     final double sampleRate = (_status['sampleRate'] as num?)?.toDouble() ?? 48000.0;
     final String selectedRendition = _status['selectedRendition'] as String? ?? 'English (16/JOC · ec3-48-768)';
     final String avPlayerStatus = _status['status'] as String? ?? 'ready';
-    final String spatialPermission = _status['spatializationPermission'] as String? ?? 'monoStereoAndMultichannel (Allowed)';
+    final String spatialPermission = _status['spatializationPermission'] as String? ?? 'SPATIALIZATION ALLOWED (.monoStereoAndMultichannel)';
     final String currentRoute = _status['currentRoute'] as String? ?? 'Built-in Speaker (builtInSpeaker)';
     final String outputVerificationDetail = _status['outputVerificationDetail'] as String? ??
-        (atmosOutputVerified
-            ? 'Active multichannel binaural spatial audio path on compatible route'
-            : 'Stereo downmix — current hardware route does not support spatial audio rendering');
+        (atmosPlaybackEligible
+            ? 'Validated spatial playback chain: E-AC-3 JOC decoded, spatialization permitted, and iOS Spatial Audio active on route. Acoustic output in ear canal remains unconfirmed by hardware limitation.'
+            : 'Spatial playback chain incomplete — check route, playback status, or spatialization settings.');
 
     return Scaffold(
       backgroundColor: bg,
@@ -100,36 +105,76 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Status 1: SOURCE VERIFIED
-                  _buildStatusCard(
-                    statusNumber: '1',
-                    statusTitle: 'SOURCE VERIFIED',
-                    isVerified: sourceVerified,
-                    verifiedSubtitle: 'Authentic E-AC-3 JOC bitstream declared via CODECS="ec-3" & CHANNELS="16/JOC"',
-                    unverifiedSubtitle: 'Source lacks JOC metadata or is standard stereo stream',
+                  // State 1: SOURCE VERIFIED
+                  _buildStateCard(
+                    number: '1',
+                    title: 'SOURCE VERIFIED',
+                    isAffirmative: sourceVerified,
+                    verifiedSubtitle: 'Authentic E-AC-3 JOC bitstream ($jocVerificationState)',
+                    unverifiedSubtitle: 'Source lacks verified JOC metadata or is stereo',
                     activeColor: Colors.greenAccent,
+                    tagText: sourceVerified ? 'VERIFIED' : 'UNVERIFIED',
                   ),
                   const SizedBox(height: 10),
 
-                  // Status 2: PLAYER PLAYING
-                  _buildStatusCard(
-                    statusNumber: '2',
-                    statusTitle: 'PLAYER PLAYING',
-                    isVerified: playerPlaying,
+                  // State 2: PLAYER PLAYING
+                  _buildStateCard(
+                    number: '2',
+                    title: 'PLAYER PLAYING',
+                    isAffirmative: playerPlaying,
                     verifiedSubtitle: 'AVPlayer active (timeControlStatus == .playing, status == .readyToPlay)',
                     unverifiedSubtitle: 'Playback paused, stopped, or buffering',
                     activeColor: Colors.cyanAccent,
+                    tagText: playerPlaying ? 'ACTIVE' : 'IDLE',
                   ),
                   const SizedBox(height: 10),
 
-                  // Status 3: ATMOS OUTPUT VERIFIED
-                  _buildStatusCard(
-                    statusNumber: '3',
-                    statusTitle: 'ATMOS OUTPUT VERIFIED',
-                    isVerified: atmosOutputVerified,
-                    verifiedSubtitle: 'Reliable spatial audio path active on verified compatible output route',
-                    unverifiedSubtitle: 'Standard stereo downmix — output device or iOS Spatial Audio toggle is inactive',
+                  // State 3: SPATIALIZATION ALLOWED
+                  _buildStateCard(
+                    number: '3',
+                    title: 'SPATIALIZATION ALLOWED',
+                    isAffirmative: spatializationAllowed,
+                    verifiedSubtitle: 'AVPlayerItem.allowedAudioSpatializationFormats = .monoStereoAndMultichannel',
+                    unverifiedSubtitle: 'Multichannel spatialization permission is disabled or restricted',
+                    activeColor: Colors.tealAccent,
+                    tagText: spatializationAllowed ? 'ALLOWED' : 'RESTRICTED',
+                  ),
+                  const SizedBox(height: 10),
+
+                  // State 4: SPATIAL ROUTE ENABLED
+                  _buildStateCard(
+                    number: '4',
+                    title: 'SPATIAL ROUTE ENABLED',
+                    isAffirmative: spatialRouteEnabled,
+                    verifiedSubtitle: 'System reports Spatial Audio is active on current output route ($currentRoute)',
+                    unverifiedSubtitle: 'Spatial Audio is disabled or unsupported by system on current route ($currentRoute)',
+                    activeColor: Colors.amberAccent,
+                    tagText: spatialRouteEnabled ? 'ENABLED' : 'DISABLED',
+                  ),
+                  const SizedBox(height: 10),
+
+                  // State 5: ATMOS PLAYBACK ELIGIBLE
+                  _buildStateCard(
+                    number: '5',
+                    title: 'ATMOS PLAYBACK ELIGIBLE',
+                    isAffirmative: atmosPlaybackEligible,
+                    verifiedSubtitle: 'All preconditions met: Source verified + Playing + Spatialization allowed + Route enabled',
+                    unverifiedSubtitle: 'Ineligible: One or more spatial playback preconditions are not satisfied',
                     activeColor: Colors.deepPurpleAccent,
+                    tagText: atmosPlaybackEligible ? 'ELIGIBLE' : 'INELIGIBLE',
+                  ),
+                  const SizedBox(height: 10),
+
+                  // State 6: OUTPUT NOT CONFIRMED
+                  _buildStateCard(
+                    number: '6',
+                    title: 'OUTPUT NOT CONFIRMED',
+                    isAffirmative: outputNotConfirmed,
+                    verifiedSubtitle: 'AVFoundation CoreAudio lacks in-ear acoustic pressure sensors; output confirmed only to transducer',
+                    unverifiedSubtitle: 'Acoustic verification confirmed',
+                    activeColor: Colors.orangeAccent,
+                    tagText: 'HARDWARE LIMIT',
+                    isWarning: true,
                   ),
                   const SizedBox(height: 24),
 
@@ -157,6 +202,8 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
                         _buildDivider(),
                         _buildTelemetryRow('JOC Metadata Detection', hasJocMetadata ? 'Detected (16/JOC)' : 'None'),
                         _buildDivider(),
+                        _buildTelemetryRow('JOC Verification Mode', jocVerificationState),
+                        _buildDivider(),
                         _buildTelemetryRow('Source Bitrate', '$sourceBitrate kbps'),
                         _buildDivider(),
                         _buildTelemetryRow('Sample Rate', '${sampleRate.toInt()} Hz (48 kHz)'),
@@ -171,15 +218,15 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
                         _buildDivider(),
                         _buildTelemetryRow(
                           'Output Verification Status',
-                          atmosOutputVerified ? 'VERIFIED ATMOS' : 'DOWNMIXED STEREO',
-                          valueColor: atmosOutputVerified ? Colors.deepPurpleAccent : Colors.amberAccent,
+                          atmosPlaybackEligible ? 'ATMOS PLAYBACK ELIGIBLE' : 'STEREO DOWNMIX FALLBACK',
+                          valueColor: atmosPlaybackEligible ? Colors.deepPurpleAccent : Colors.amberAccent,
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
 
-                  // Explanation Card
+                  // Audit Standards Card
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -192,10 +239,10 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.info_outline_rounded, size: 16, color: Colors.white70),
+                            Icon(Icons.verified_user_rounded, size: 16, color: Colors.white70),
                             SizedBox(width: 8),
                             Text(
-                              'Audit Methodology & Standards',
+                              'AuraBeat Strict Audit Standards',
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                           ],
@@ -205,10 +252,14 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
                           outputVerificationDetail,
                           style: TextStyle(fontSize: 11, color: peach.withOpacity(0.85), height: 1.4),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         const Text(
-                          'Note: AirPods connection alone does not prove Atmos rendering. Actual Atmos output is confirmed only when iOS Spatial Audio is active, the route is spatial-capable, and the source has verified E-AC-3 JOC metadata.',
-                          style: TextStyle(fontSize: 10, color: Colors.white38, height: 1.3),
+                          'Rules Enforced:\n'
+                          '• SPATIALIZATION ALLOWED indicates system permission, not proof of active rendering.\n'
+                          '• SPATIAL ROUTE ENABLED inspects system-reported state, never device names alone.\n'
+                          '• Built-in iPhone speakers are evaluated via actual system capability (session.isSpatialAudioEnabled).\n'
+                          '• OUTPUT NOT CONFIRMED explicitly acknowledges acoustic telemetry limits beyond the transducer.',
+                          style: TextStyle(fontSize: 10, color: Colors.white54, height: 1.4),
                         ),
                       ],
                     ),
@@ -262,23 +313,29 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
     );
   }
 
-  Widget _buildStatusCard({
-    required String statusNumber,
-    required String statusTitle,
-    required bool isVerified,
+  Widget _buildStateCard({
+    required String number,
+    required String title,
+    required bool isAffirmative,
     required String verifiedSubtitle,
     required String unverifiedSubtitle,
     required Color activeColor,
+    required String tagText,
+    bool isWarning = false,
   }) {
+    final color = isWarning ? Colors.orangeAccent : (isAffirmative ? activeColor : Colors.white38);
+    final bgColor = isAffirmative ? color.withOpacity(0.12) : const Color(0xFF1E1A17);
+    final borderColor = isAffirmative ? color.withOpacity(0.7) : Colors.white12;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isVerified ? activeColor.withOpacity(0.12) : const Color(0xFF1E1A17),
+        color: bgColor,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isVerified ? activeColor.withOpacity(0.7) : Colors.white12,
-          width: isVerified ? 1.5 : 1.0,
+          color: borderColor,
+          width: isAffirmative ? 1.5 : 1.0,
         ),
       ),
       child: Row(
@@ -287,13 +344,15 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: isVerified ? activeColor.withOpacity(0.2) : Colors.white10,
+              color: color.withOpacity(0.2),
               shape: BoxShape.circle,
             ),
             child: Icon(
-              isVerified ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+              isWarning
+                  ? Icons.info_outline_rounded
+                  : (isAffirmative ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
               size: 18,
-              color: isVerified ? activeColor : Colors.white38,
+              color: color,
             ),
           ),
           const SizedBox(width: 12),
@@ -305,26 +364,26 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      statusTitle,
+                      title,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1.0,
-                        color: isVerified ? activeColor : Colors.white54,
+                        color: isAffirmative ? color : Colors.white54,
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: isVerified ? activeColor.withOpacity(0.25) : Colors.white10,
+                        color: color.withOpacity(0.25),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        isVerified ? 'VERIFIED' : 'UNVERIFIED',
+                        tagText,
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: isVerified ? activeColor : Colors.white38,
+                          color: color,
                         ),
                       ),
                     ),
@@ -332,10 +391,10 @@ class _AtmosDiagnosticScreenState extends State<AtmosDiagnosticScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  isVerified ? verifiedSubtitle : unverifiedSubtitle,
+                  isAffirmative ? verifiedSubtitle : unverifiedSubtitle,
                   style: TextStyle(
                     fontSize: 11,
-                    color: isVerified ? Colors.white.withOpacity(0.85) : Colors.white38,
+                    color: isAffirmative ? Colors.white.withOpacity(0.85) : Colors.white38,
                     height: 1.3,
                   ),
                 ),

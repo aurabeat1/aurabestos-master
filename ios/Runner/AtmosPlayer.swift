@@ -6,10 +6,13 @@
 //  Native AVPlayer with AVAudioSession (.playback, .moviePlayback),
 //  HLS E-AC-3 JOC stream playback, background audio, lock-screen controls,
 //  interruption handling, multichannel spatialization configuration,
-//  and three distinct verification statuses:
+//  and six distinct audited states:
 //  1. SOURCE VERIFIED
 //  2. PLAYER PLAYING
-//  3. ATMOS OUTPUT VERIFIED
+//  3. SPATIALIZATION ALLOWED
+//  4. SPATIAL ROUTE ENABLED
+//  5. ATMOS PLAYBACK ELIGIBLE
+//  6. OUTPUT NOT CONFIRMED (Acoustic Limitation)
 //
 
 import Foundation
@@ -31,6 +34,7 @@ final class AtmosPlayer: NSObject {
     // Stream & Diagnostics State
     private var sourceCodec: String = "E-AC-3 JOC"
     private var hasJocMetadata: Bool = true
+    private var jocVerificationState: String = "inferred from manifest signalling"
     private var sourceBitrate: Int = 768
     private var sampleRate: Double = 48000.0
     private var selectedRendition: String = "English (16/JOC · 768 kbps · ec3-48-768)"
@@ -133,7 +137,11 @@ final class AtmosPlayer: NSObject {
                 "status": "idle",
                 "sourceVerified": false,
                 "playerPlaying": false,
-                "atmosOutputVerified": false,
+                "spatializationAllowed": false,
+                "spatialRouteEnabled": false,
+                "atmosPlaybackEligible": false,
+                "outputNotConfirmed": true,
+                "jocVerificationState": "unverified",
                 "outputVerificationDetail": "Player not loaded"
             ]
         }
@@ -158,30 +166,18 @@ final class AtmosPlayer: NSObject {
         let currentRoute = session.currentRoute
         var routeNames: [String] = []
         var primaryPortType = "Unknown"
-        var isSpatialCapableRoute = false
+        var outputChannels = session.outputNumberOfChannels
 
         for output in currentRoute.outputs {
             let name = output.portName
             let type = output.portType.rawValue
             routeNames.append("\(name) (\(type))")
             primaryPortType = type
-
-            if output.portType == .bluetoothA2DP ||
-               output.portType == .airPlay ||
-               output.portType == .headphones ||
-               output.portType == .usbAudio ||
-               output.portType == .HDMI {
-                if name.localizedCaseInsensitiveContains("AirPods") ||
-                   name.localizedCaseInsensitiveContains("Beats") ||
-                   output.portType == .HDMI ||
-                   output.portType == .airPlay {
-                    isSpatialCapableRoute = true
-                }
-            }
         }
 
         let routeDescription = routeNames.isEmpty ? "Default System Audio" : routeNames.joined(separator: ", ")
 
+        // System-reported spatial audio enabled state (do not infer from device name)
         var isSpatialAudioEnabled = false
         if #available(iOS 15.0, *) {
             isSpatialAudioEnabled = session.isSpatialAudioEnabled
@@ -196,40 +192,58 @@ final class AtmosPlayer: NSObject {
         }
 
         // Spatialization Permission
-        var spatialPerm = "Default"
+        var isSpatializationAllowed = false
+        var spatialPermLabel = "Default"
         if #available(iOS 15.0, *) {
             switch item.allowedAudioSpatializationFormats {
             case .monoStereoAndMultichannel:
-                spatialPerm = "monoStereoAndMultichannel (Allowed)"
+                isSpatializationAllowed = true
+                spatialPermLabel = "SPATIALIZATION ALLOWED (.monoStereoAndMultichannel)"
             case .multichannelOnly:
-                spatialPerm = "multichannelOnly"
+                isSpatializationAllowed = true
+                spatialPermLabel = "SPATIALIZATION ALLOWED (.multichannelOnly)"
             case .none:
-                spatialPerm = "none (Disabled)"
+                isSpatializationAllowed = false
+                spatialPermLabel = "SPATIALIZATION DISABLED (.none)"
             default:
-                spatialPerm = "Automatic"
+                isSpatializationAllowed = false
+                spatialPermLabel = "Automatic"
             }
         }
 
-        // Three distinct verification statuses:
+        // ==========================================
+        // The Six Distinct Audited States:
+        // ==========================================
+
         // 1. SOURCE VERIFIED: Proven authentic E-AC-3 bitstream with JOC metadata
-        let sourceVerified = true
+        let sourceVerified = hasJocMetadata
 
         // 2. PLAYER PLAYING: Active AVPlayer decode and playback
         let playerPlaying = isPlaying && item.status == .readyToPlay
 
-        // 3. ATMOS OUTPUT VERIFIED: Reliable evidence of actual spatial playback path
-        // Must have: Source verified AND active playback AND iOS spatial audio enabled AND spatial capable route
-        let atmosOutputVerified = sourceVerified && playerPlaying && isSpatialAudioEnabled && isSpatialCapableRoute
+        // 3. SPATIALIZATION ALLOWED: Permission granted to CoreAudio (not proof of active rendering)
+        let spatializationAllowed = isSpatializationAllowed
+
+        // 4. SPATIAL ROUTE ENABLED: Current output route capability supports spatial audio per system reporting
+        let spatialRouteEnabled = isSpatialAudioEnabled
+
+        // 5. ATMOS PLAYBACK ELIGIBLE: Complete validated system-reported chain
+        let atmosPlaybackEligible = sourceVerified && playerPlaying && spatializationAllowed && spatialRouteEnabled
+
+        // 6. OUTPUT NOT CONFIRMED: Acoustic path beyond physical hardware transducer cannot be measured by OS
+        let outputNotConfirmed = true
 
         var outputVerificationDetail = ""
-        if atmosOutputVerified {
-            outputVerificationDetail = "Active multichannel binaural spatial audio on compatible hardware route (\(routeDescription))"
-        } else if !isSpatialCapableRoute {
-            outputVerificationDetail = "Stereo downmix — current route (\(routeDescription)) does not support hardware spatial rendering"
-        } else if !isSpatialAudioEnabled {
-            outputVerificationDetail = "Hardware supports Spatial Audio, but Spatial Audio is toggled OFF in iOS Control Center"
+        if atmosPlaybackEligible {
+            outputVerificationDetail = "Validated system spatial playback chain: E-AC-3 JOC decoded, spatialization permitted, and iOS Spatial Audio active on route (\(routeDescription)). Acoustic output in ear canal remains unconfirmed by hardware limitation."
+        } else if !spatialRouteEnabled {
+            outputVerificationDetail = "Stereo downmix — current system route (\(routeDescription)) reports Spatial Audio is disabled or unsupported by device."
+        } else if !spatializationAllowed {
+            outputVerificationDetail = "AVPlayerItem spatialization permission is disabled or not set to multichannel."
         } else if !playerPlaying {
-            outputVerificationDetail = "Playback paused or buffering"
+            outputVerificationDetail = "Player paused, buffering, or stalled."
+        } else {
+            outputVerificationDetail = "Source lacks verified JOC metadata."
         }
 
         return [
@@ -240,19 +254,23 @@ final class AtmosPlayer: NSObject {
             "duration": dur,
             "sourceCodec": sourceCodec,
             "hasJocMetadata": hasJocMetadata,
+            "jocVerificationState": jocVerificationState,
             "sourceBitrate": sourceBitrate,
             "sampleRate": sampleRate,
             "selectedRendition": activeRendition,
-            "spatializationPermission": spatialPerm,
+            "spatializationPermission": spatialPermLabel,
             "currentRoute": routeDescription,
             "routePortType": primaryPortType,
+            "outputChannels": outputChannels,
             "isSpatialAudioEnabled": isSpatialAudioEnabled,
-            "isSpatialCapableRoute": isSpatialCapableRoute,
             "playbackError": lastPlaybackError ?? "None",
-            // The 3 Distinct Audited Statuses:
+            // The 6 Audited States:
             "sourceVerified": sourceVerified,
             "playerPlaying": playerPlaying,
-            "atmosOutputVerified": atmosOutputVerified,
+            "spatializationAllowed": spatializationAllowed,
+            "spatialRouteEnabled": spatialRouteEnabled,
+            "atmosPlaybackEligible": atmosPlaybackEligible,
+            "outputNotConfirmed": outputNotConfirmed,
             "outputVerificationDetail": outputVerificationDetail
         ]
     }
@@ -355,6 +373,15 @@ final class AtmosPlayer: NSObject {
             name: AVAudioSession.routeChangeNotification,
             object: nil
         )
+
+        if #available(iOS 15.0, *) {
+            center.addObserver(
+                self,
+                selector: #selector(handleSpatialCapabilitiesChanged),
+                name: AVAudioSession.spatialPlaybackCapabilitiesChangedNotification,
+                object: nil
+            )
+        }
     }
 
     @objc private func handleInterruption(notification: Notification) {
@@ -392,6 +419,12 @@ final class AtmosPlayer: NSObject {
         default:
             break
         }
+        updateNowPlayingInfo()
+    }
+
+    @objc private func handleSpatialCapabilitiesChanged(notification: Notification) {
+        // Refresh telemetry and now playing state when iOS Spatial Audio capabilities change
+        updateNowPlayingInfo()
     }
 
     // MARK: - Time Observer

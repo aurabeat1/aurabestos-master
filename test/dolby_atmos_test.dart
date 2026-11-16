@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +9,7 @@ import 'package:aurabeat/dolby_atmos/atmos_player.dart';
 import 'package:aurabeat/dolby_atmos/atmos_streaming_manager.dart';
 import 'package:aurabeat/dolby_atmos/atmos_badge.dart';
 import 'package:aurabeat/dolby_atmos/atmos_diagnostic_screen.dart';
+import 'package:aurabeat/dolby_atmos/eac3_bitstream_validator.dart';
 
 class MockAtmosPlayerService extends AtmosPlayerService {
   bool isLoaded = false;
@@ -15,6 +17,7 @@ class MockAtmosPlayerService extends AtmosPlayerService {
   String? lastLoadedUrl;
   double? lastSeekSeconds;
   bool isDisposed = false;
+  Map<String, dynamic>? customStatus;
 
   @override
   Future<bool> load(
@@ -46,12 +49,30 @@ class MockAtmosPlayerService extends AtmosPlayerService {
 
   @override
   Future<Map<String, dynamic>> status() async {
+    if (customStatus != null) {
+      return customStatus!;
+    }
     return {
       'loaded': isLoaded,
       'playing': isPlaying,
       'status': isPlaying ? 'playing' : 'ready',
       'currentTime': 12.0,
       'duration': 240.0,
+      'sourceVerified': true,
+      'playerPlaying': isPlaying,
+      'spatializationAllowed': true,
+      'spatialRouteEnabled': true,
+      'atmosPlaybackEligible': isPlaying,
+      'outputNotConfirmed': true,
+      'sourceCodec': 'E-AC-3 JOC',
+      'hasJocMetadata': true,
+      'jocVerificationState': 'inferred from manifest signalling',
+      'sourceBitrate': 768,
+      'sampleRate': 48000.0,
+      'selectedRendition': 'English (16/JOC · ec3-48-768)',
+      'spatializationPermission': 'SPATIALIZATION ALLOWED (.monoStereoAndMultichannel)',
+      'currentRoute': 'Built-in Speaker (builtInSpeaker)',
+      'outputVerificationDetail': 'Validated spatial playback chain: E-AC-3 JOC decoded, spatialization permitted, and iOS Spatial Audio active on route. Acoustic output in ear canal remains unconfirmed by hardware limitation.',
     };
   }
 
@@ -61,6 +82,93 @@ class MockAtmosPlayerService extends AtmosPlayerService {
     isPlaying = false;
     isLoaded = false;
   }
+}
+
+/// Helper to generate synthetic E-AC-3 frames according to ETSI TS 102 366
+Uint8List _createSyntheticEac3Frame({
+  int frameSize = 3072,
+  bool withJocBitstreamMarker = false,
+  List<int>? extraPayloadSyncwords,
+}) {
+  final bytes = Uint8List(frameSize);
+  // Syncword 0x0B77
+  bytes[0] = 0x0B;
+  bytes[1] = 0x77;
+  // frmsiz = frameSize / 2 - 1
+  final frmsiz = (frameSize ~/ 2) - 1;
+  bytes[2] = ((0 & 0x03) << 6) | ((0 & 0x07) << 3) | ((frmsiz >> 8) & 0x07);
+  bytes[3] = frmsiz & 0xFF;
+  // fscod = 0 (48kHz)
+  bytes[4] = 0x00;
+  // acmod = 7 (3/2, 5.1), lfeon = 1 -> 0xF0
+  bytes[5] = 0xF0;
+  // bsid = 16 -> 0x80
+  bytes[6] = 0x80;
+
+  if (withJocBitstreamMarker) {
+    // EMDF sync 0x58 0x88 (ETSI TS 103 420 JOC metadata container)
+    bytes[20] = 0x58;
+    bytes[21] = 0x88;
+  }
+
+  if (extraPayloadSyncwords != null) {
+    for (final pos in extraPayloadSyncwords) {
+      if (pos >= 4 && pos + 1 < frameSize) {
+        bytes[pos] = 0x0B;
+        bytes[pos + 1] = 0x77;
+      }
+    }
+  }
+
+  return bytes;
+}
+
+/// Helper to generate synthetic fMP4 segment (.m4s) with moof and mdat boxes
+Uint8List _createSyntheticFmp4Segment({
+  required int frameCount,
+  int frameSize = 3072,
+  int falseSyncwordsCount = 0,
+  bool withJoc = false,
+}) {
+  const moofSize = 176;
+  final mdatPayloadSize = frameCount * frameSize;
+  final mdatTotalSize = 8 + mdatPayloadSize;
+  final totalSize = moofSize + mdatTotalSize;
+
+  final data = Uint8List(totalSize);
+  final bd = ByteData.sublistView(data);
+
+  // moof box
+  bd.setUint32(0, moofSize);
+  data[4] = 0x6D; // 'm'
+  data[5] = 0x6F; // 'o'
+  data[6] = 0x6F; // 'o'
+  data[7] = 0x66; // 'f'
+
+  // mdat box
+  final mdatOffset = moofSize;
+  bd.setUint32(mdatOffset, mdatTotalSize);
+  data[mdatOffset + 4] = 0x6D; // 'm'
+  data[mdatOffset + 5] = 0x64; // 'd'
+  data[mdatOffset + 6] = 0x61; // 'a'
+  data[mdatOffset + 7] = 0x74; // 't'
+
+  final payloadOffset = mdatOffset + 8;
+  int insertedFalseSyncwords = 0;
+
+  for (int i = 0; i < frameCount; i++) {
+    final frameOffset = payloadOffset + (i * frameSize);
+    final hasExtra = (insertedFalseSyncwords < falseSyncwordsCount);
+    final frame = _createSyntheticEac3Frame(
+      frameSize: frameSize,
+      withJocBitstreamMarker: withJoc && i == 0,
+      extraPayloadSyncwords: hasExtra ? [100] : null,
+    );
+    if (hasExtra) insertedFalseSyncwords++;
+    data.setRange(frameOffset, frameOffset + frameSize, frame);
+  }
+
+  return data;
 }
 
 void main() {
@@ -154,7 +262,6 @@ stereo_med.m3u8
       expect(selected1?.isAtmos, isTrue);
       expect(selected1?.uri, equals('a.m3u8'));
 
-      // If no Atmos variant, fall back to 5.1
       final variantsWithoutAtmos = [
         HlsAudioVariant(uri: 's.m3u8', codec: 'mp4a.40.2', channels: '2', bandwidth: 256000, isAtmos: false, isDolby51: false, isStereo: true),
         HlsAudioVariant(uri: 'd.m3u8', codec: 'ec-3', channels: '6', bandwidth: 384000, isAtmos: false, isDolby51: true, isStereo: false),
@@ -163,7 +270,6 @@ stereo_med.m3u8
       expect(selected2?.isDolby51, isTrue);
       expect(selected2?.uri, equals('d.m3u8'));
 
-      // If no 5.1 variant either, fall back to stereo
       final variantsStereoOnly = [
         HlsAudioVariant(uri: 's.m3u8', codec: 'mp4a.40.2', channels: '2', bandwidth: 256000, isAtmos: false, isDolby51: false, isStereo: true),
       ];
@@ -300,6 +406,124 @@ video/prog_index.m3u8
     });
   });
 
+  group('AuraBeat Dolby Atmos — E-AC-3 Bitstream Frame Analysis & Discrepancy Tests', () {
+    test('14. Resolves 187-versus-195 syncframes discrepancy: strict frame walk vs naive pattern search', () {
+      // Create segment matching fileSequence1.m4s: exactly 187 valid frames of 3072 bytes (574,464 bytes mdat payload)
+      // with 8 false-positive 0x0B77 syncwords embedded inside audio payloads.
+      final segmentData = _createSyntheticFmp4Segment(
+        frameCount: 187,
+        frameSize: 3072,
+        falseSyncwordsCount: 8,
+      );
+
+      // Verify overall segment layout: moof (176) + mdat header (8) + payload (574,464) = 574,648 bytes
+      expect(segmentData.length, equals(574648));
+
+      // 1. Naive syncword search counts 195 instances (187 real syncframes + 8 incidental occurrences)
+      final naiveCount = Eac3BitstreamValidator.countNaiveSyncwords(segmentData, 184, 574464);
+      expect(naiveCount, equals(195));
+
+      // 2. Strict bitstream validation walks frames contiguous by declared size
+      final result = Eac3BitstreamValidator.validateSegment(
+        segmentData,
+        segmentDurationSeconds: 5.984,
+        manifestHasJoc: true,
+      );
+
+      expect(result.validFrameCount, equals(187));
+      expect(result.declaredFrameSize, equals(3072));
+      expect(result.mdatPayloadBytes, equals(574464));
+      expect(result.nonAudioOrPaddingBytes, equals(0));
+      expect(result.isContiguous, isTrue);
+      expect(result.anomalies, isEmpty);
+
+      // Verify measured bitrate equals exactly 768.0 kbps
+      expect(result.measuredBitrateKbps, closeTo(768.0, 0.05));
+
+      // Assert that naive search != verified frame count
+      expect(result.validFrameCount, isNot(equals(naiveCount)));
+    });
+
+    test('15. Detects invalid syncwords and stops parsing gracefully with anomaly report', () {
+      final corruptedSegment = _createSyntheticFmp4Segment(frameCount: 10, frameSize: 3072);
+      // Corrupt syncword of frame 4 (offset: 184 + 3 * 3072 = 9390)
+      corruptedSegment[184 + (3 * 3072)] = 0xAA;
+      corruptedSegment[184 + (3 * 3072) + 1] = 0xBB;
+
+      final result = Eac3BitstreamValidator.validateSegment(corruptedSegment);
+      expect(result.validFrameCount, equals(3));
+      expect(result.isContiguous, isFalse);
+      expect(result.anomalies.any((a) => a.contains('Invalid syncword')), isTrue);
+    });
+
+    test('16. Detects truncated frames when segment terminates before declared frame completes', () {
+      final normalSegment = _createSyntheticFmp4Segment(frameCount: 5, frameSize: 3072);
+      // Truncate segment mid-frame 4
+      final truncatedSegment = normalSegment.sublist(0, normalSegment.length - 1500);
+
+      final result = Eac3BitstreamValidator.validateSegment(truncatedSegment);
+      expect(result.validFrameCount, equals(4));
+      expect(result.isContiguous, isFalse);
+      expect(result.anomalies.any((a) => a.contains('Truncated frame')), isTrue);
+    });
+
+    test('17. Detects incomplete trailing frame headers when fewer than 4 bytes remain', () {
+      final rawFrame = _createSyntheticEac3Frame(frameSize: 1024);
+      // Append 2 extra trailing bytes forming an incomplete frame header
+      final rawWithIncompleteHeader = Uint8List(rawFrame.length + 2);
+      rawWithIncompleteHeader.setRange(0, rawFrame.length, rawFrame);
+      rawWithIncompleteHeader[rawFrame.length] = 0x0B;
+      rawWithIncompleteHeader[rawFrame.length + 1] = 0x77;
+
+      final result = Eac3BitstreamValidator.validateSegment(rawWithIncompleteHeader);
+      expect(result.validFrameCount, equals(1));
+      expect(result.isContiguous, isFalse);
+      expect(result.anomalies.any((a) => a.contains('Incomplete trailing frame header')), isTrue);
+    });
+
+    test('18. ETSI TS 103 420 JOC metadata verified directly from bitstream payload', () {
+      final jocSegment = _createSyntheticFmp4Segment(
+        frameCount: 4,
+        frameSize: 3072,
+        withJoc: true,
+      );
+
+      final result = Eac3BitstreamValidator.validateSegment(jocSegment);
+      expect(result.jocState, equals(JocVerificationState.bitstreamVerified));
+      expect(result.jocDetails.contains('actual E-AC-3 bitstream'), isTrue);
+    });
+
+    test('19. Manifest JOC signalling without bitstream payload yields manifestInferred state', () {
+      final cleanSegmentWithoutBitstreamJoc = _createSyntheticFmp4Segment(
+        frameCount: 4,
+        frameSize: 3072,
+        withJoc: false,
+      );
+
+      final result = Eac3BitstreamValidator.validateSegment(
+        cleanSegmentWithoutBitstreamJoc,
+        manifestHasJoc: true,
+      );
+      expect(result.jocState, equals(JocVerificationState.manifestInferred));
+      expect(result.jocDetails.contains('manifest signalling'), isTrue);
+    });
+
+    test('20. Missing JOC metadata in both bitstream and manifest yields unverified state', () {
+      final cleanSegment = _createSyntheticFmp4Segment(
+        frameCount: 4,
+        frameSize: 3072,
+        withJoc: false,
+      );
+
+      final result = Eac3BitstreamValidator.validateSegment(
+        cleanSegment,
+        manifestHasJoc: false,
+      );
+      expect(result.jocState, equals(JocVerificationState.unverified));
+      expect(result.jocDetails.contains('Unverified'), isTrue);
+    });
+  });
+
   group('AuraBeat Dolby Atmos — AtmosBadge UI Component Tests', () {
     testWidgets('10. AtmosBadge renders DOLBY ATMOS SOURCE when isAtmosSource is true', (tester) async {
       await tester.pumpWidget(
@@ -327,7 +551,7 @@ video/prog_index.m3u8
       expect(find.byType(SizedBox), findsOneWidget);
     });
 
-    testWidgets('13. AtmosDiagnosticScreen renders 3 distinct statuses and telemetry rows', (tester) async {
+    testWidgets('13. AtmosDiagnosticScreen renders 6 distinct audited statuses and technical telemetry rows', (tester) async {
       final mockPlayer = MockAtmosPlayerService();
       final manager = AtmosStreamingManager(playerService: mockPlayer);
 
@@ -338,14 +562,21 @@ video/prog_index.m3u8
       );
       await tester.pumpAndSettle();
 
-      // Verify the 3 distinct statuses are individually present
+      // Verify the 6 distinct statuses are individually present
       expect(find.text('SOURCE VERIFIED'), findsOneWidget);
       expect(find.text('PLAYER PLAYING'), findsOneWidget);
-      expect(find.text('ATMOS OUTPUT VERIFIED'), findsOneWidget);
+      expect(find.text('SPATIALIZATION ALLOWED'), findsOneWidget);
+      expect(find.text('SPATIAL ROUTE ENABLED'), findsOneWidget);
+      expect(find.text('ATMOS PLAYBACK ELIGIBLE'), findsOneWidget);
+      expect(find.text('OUTPUT NOT CONFIRMED'), findsOneWidget);
+
+      // Verify distinct status tag pills
+      expect(find.text('HARDWARE LIMIT'), findsOneWidget);
 
       // Verify technical telemetry labels
       expect(find.text('Source Codec'), findsOneWidget);
       expect(find.text('JOC Metadata Detection'), findsOneWidget);
+      expect(find.text('JOC Verification Mode'), findsOneWidget);
       expect(find.text('Source Bitrate'), findsOneWidget);
       expect(find.text('Sample Rate'), findsOneWidget);
       expect(find.text('Selected Audio Rendition'), findsOneWidget);
@@ -353,6 +584,105 @@ video/prog_index.m3u8
       expect(find.text('Spatialization Permission'), findsOneWidget);
       expect(find.text('Current Audio Route'), findsOneWidget);
       expect(find.text('Output Verification Status'), findsOneWidget);
+    });
+
+    testWidgets('21. Spatialization permission disabled reflects RESTRICTED and marks playback ineligible', (tester) async {
+      final mockPlayer = MockAtmosPlayerService();
+      mockPlayer.customStatus = {
+        'sourceVerified': true,
+        'playerPlaying': true,
+        'playing': true,
+        'spatializationAllowed': false,
+        'spatialRouteEnabled': true,
+        'atmosPlaybackEligible': false,
+        'outputNotConfirmed': true,
+        'spatializationPermission': 'RESTRICTED (.none)',
+        'currentRoute': 'Built-in Speaker (builtInSpeaker)',
+      };
+      final manager = AtmosStreamingManager(playerService: mockPlayer);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtmosDiagnosticScreen(streamingManager: manager),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Spatialization permission card should show RESTRICTED
+      expect(find.text('RESTRICTED'), findsOneWidget);
+      expect(find.text('INELIGIBLE'), findsOneWidget);
+      expect(find.text('STEREO DOWNMIX FALLBACK'), findsOneWidget);
+    });
+
+    testWidgets('22. Spatial route enabled vs disabled reflects system capability accurately', (tester) async {
+      final mockPlayer = MockAtmosPlayerService();
+      mockPlayer.customStatus = {
+        'sourceVerified': true,
+        'playerPlaying': true,
+        'playing': true,
+        'spatializationAllowed': true,
+        'spatialRouteEnabled': false,
+        'atmosPlaybackEligible': false,
+        'outputNotConfirmed': true,
+        'currentRoute': 'Standard Bluetooth Headphones (bluetoothA2DP)',
+      };
+      final manager = AtmosStreamingManager(playerService: mockPlayer);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtmosDiagnosticScreen(streamingManager: manager),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DISABLED'), findsOneWidget);
+      expect(find.text('INELIGIBLE'), findsOneWidget);
+    });
+
+    testWidgets('23. Output route change updates current audio route telemetry', (tester) async {
+      final mockPlayer = MockAtmosPlayerService();
+      mockPlayer.customStatus = {
+        'sourceVerified': true,
+        'playerPlaying': true,
+        'playing': true,
+        'spatializationAllowed': true,
+        'spatialRouteEnabled': true,
+        'atmosPlaybackEligible': true,
+        'outputNotConfirmed': true,
+        'currentRoute': 'AirPods Pro (bluetoothA2DP)',
+      };
+      final manager = AtmosStreamingManager(playerService: mockPlayer);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtmosDiagnosticScreen(streamingManager: manager),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('AirPods Pro (bluetoothA2DP)'), findsOneWidget);
+      expect(find.text('ENABLED'), findsOneWidget);
+      expect(find.text('ELIGIBLE'), findsOneWidget);
+      expect(find.text('ATMOS PLAYBACK ELIGIBLE'), findsWidgets);
+    });
+
+    testWidgets('24. Handles missing or unknown capability information gracefully', (tester) async {
+      final mockPlayer = MockAtmosPlayerService();
+      mockPlayer.customStatus = <String, dynamic>{}; // completely empty status
+      final manager = AtmosStreamingManager(playerService: mockPlayer);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtmosDiagnosticScreen(streamingManager: manager),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify screen rendered without crashing
+      expect(find.text('Dolby Atmos Diagnostic Lab'), findsOneWidget);
+      expect(find.text('SOURCE VERIFIED'), findsOneWidget);
+      expect(find.text('OUTPUT NOT CONFIRMED'), findsOneWidget);
+      expect(find.text('HARDWARE LIMIT'), findsOneWidget);
     });
   });
 }
