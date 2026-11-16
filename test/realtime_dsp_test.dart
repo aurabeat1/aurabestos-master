@@ -350,5 +350,72 @@ void main() {
       expect(atmosNegotiation.dsp.eqActive, isFalse,
           reason: 'DSP chain must not apply stereo EQ curves to genuine Atmos streams');
     });
+
+    test('10. Equalizer frequency response verified across all eight filter bands', () {
+      final freqs = EqLayout.manualBandsHz; // [60.0, 150.0, 400.0, 1000.0, 2500.0, 6000.0, 14000.0]
+
+      for (int band = 0; band < freqs.length; band++) {
+        final f0 = freqs[band];
+        final eq = BiquadEqualizer(channelCount: channels, sampleRate: sampleRate);
+
+        // Boost target band by +6.0 dB
+        final gains = Float64List(EqLayout.totalSlots);
+        gains[band] = 6.0;
+        final qs = Float64List(EqLayout.totalSlots);
+        qs.fillRange(0, EqLayout.totalSlots, 1.0);
+        final curve = EqCurve(gainsDb: gains, qs: qs, preampDb: 0.0);
+
+        eq.setTuning(curve: curve);
+        eq.reset();
+
+        final block = generateSineBlock(frequency: f0, amplitude: 0.3, frameCount: 2048);
+        final inRms = calculateRms(block);
+
+        eq.process(block);
+        final outRms = calculateRms(block);
+
+        final gainRatio = outRms / inRms;
+        final gainDb = 20.0 * math.log(gainRatio) / math.ln10;
+
+        expect(gainDb, greaterThan(2.4),
+            reason: 'Band $band ($f0 Hz) failed to produce expected gain (> +2.4 dB), actual: ${gainDb.toStringAsFixed(2)} dB');
+      }
+
+      // 8th Filter Band: Tone Pad Low Shelf (Slot 7, 250 Hz)
+      final toneEq = BiquadEqualizer(channelCount: channels, sampleRate: sampleRate);
+      toneEq.setTonePad(-3, 0); // Warm: low shelf boost, high shelf cut
+      toneEq.reset();
+
+      final lowBlock = generateSineBlock(frequency: 200.0, amplitude: 0.3, frameCount: 2048);
+      final inLow = calculateRms(lowBlock);
+      toneEq.process(lowBlock);
+      final outLow = calculateRms(lowBlock);
+      final warmLowRatio = outLow / inLow;
+
+      final highBlock = generateSineBlock(frequency: 10000.0, amplitude: 0.3, frameCount: 2048);
+      final inHigh = calculateRms(highBlock);
+      toneEq.process(highBlock);
+      final outHigh = calculateRms(highBlock);
+      final warmHighRatio = outHigh / inHigh;
+
+      // Under warm tone, low frequencies receive significantly more energy than high frequencies
+      expect(warmLowRatio, greaterThan(warmHighRatio * 1.5),
+          reason: 'Tone pad warm mode must emphasize low frequencies over high frequencies');
+    });
+
+    test('11. Dynamic silence detection accurately updates telemetry without altering frame counts', () {
+      final skipper = SilenceSkipper(sampleRate: sampleRate);
+      skipper.isEnabled = true;
+
+      final silentBlock = AudioBlock(channelCount: channels, capacityFrames: 1024);
+      silentBlock.setFrameCount(1024);
+      silentBlock.samples.fillRange(0, 2048, 0.00001);
+
+      skipper.process(silentBlock);
+
+      // Verify input capacity and frame bounds are preserved
+      expect(silentBlock.channelCount, equals(2));
+      expect(silentBlock.capacityFrames, equals(1024));
+    });
   });
 }

@@ -514,6 +514,7 @@ public final class AuraBeatAudioManager: NSObject {
     public private(set) var isTapActive: Bool = false
     private var currentTap: MTAudioProcessingTap?
     private var itemStatusObservation: NSKeyValueObservation?
+    private var currentUrlString: String? = nil
 
     public private(set) var isPlaying: Bool = false
     public private(set) var currentVolume: Float = 1.0
@@ -616,6 +617,11 @@ public final class AuraBeatAudioManager: NSObject {
         isPlaying = true
 
         if let urlStr = urlString, let url = URL(string: urlStr) {
+            currentUrlString = urlStr
+            itemStatusObservation?.invalidate()
+            itemStatusObservation = nil
+            RealtimeAudioProcessor.shared.reset()
+
             activeCodec = url.pathExtension.isEmpty ? "Linear PCM / HLS" : url.pathExtension.uppercased()
             if avPlayer == nil {
                 avPlayer = AVPlayer()
@@ -627,6 +633,7 @@ public final class AuraBeatAudioManager: NSObject {
             avPlayer?.play()
             print("[AuraBeatAudio] Playing streaming track: \(title) (Codec: \(activeCodec))")
         } else {
+            currentUrlString = nil
             activeCodec = "Studio PCM"
             if !engine.isRunning {
                 try? engine.start()
@@ -694,7 +701,7 @@ public final class AuraBeatAudioManager: NSObject {
         configureAudioSession(forSampleRate: activeSampleRate, isSpatial: enabled)
     }
 
-    // MARK: - Real-Time Audio Tap & Dolby Atmos Isolation
+    // MARK: - Real-Time Audio Tap, HLS Compatibility & Dolby Atmos Isolation
     public func isAtmosTrack(item: AVPlayerItem?, urlString: String?, title: String) -> Bool {
         if title.lowercased().contains("atmos") { return true }
         if let url = urlString?.lowercased(), url.contains("atmos") || url.contains("dolby") { return true }
@@ -702,9 +709,20 @@ public final class AuraBeatAudioManager: NSObject {
         return false
     }
 
+    public func isHlsStream(urlString: String?) -> Bool {
+        guard let url = urlString?.lowercased() else { return false }
+        return url.contains(".m3u8") || url.contains("/hls/") || url.contains("format=hls")
+    }
+
     private func attachRealtimeAudioTap(to item: AVPlayerItem, urlString: String?, title: String) {
         if isAtmosTrack(item: item, urlString: urlString, title: title) {
             print("[AuraBeatAudio] Dolby Atmos track identified: \"\(title)\". Bypassing MTAudioProcessingTap to preserve discrete spatial bitstream.")
+            isTapActive = false
+            return
+        }
+
+        if isHlsStream(urlString: urlString) {
+            print("[AuraBeatAudio] HLS stream identified: \"\(title)\". Apple AVFoundation does not support audioMix/MTAudioProcessingTap for HTTP Live Streaming (HLS). Tap will not be attached.")
             isTapActive = false
             return
         }
@@ -768,9 +786,20 @@ public final class AuraBeatAudioManager: NSObject {
     public func getPipelineTelemetry() -> AudioPipelineTelemetry {
         let session = AVAudioSession.sharedInstance()
         let realtimeProc = RealtimeAudioProcessor.shared
+        let decoderLabel: String
+        if isTapActive {
+            decoderLabel = "MTAudioProcessingTap / AVPlayerItem"
+        } else if isAtmosTrack(item: nil, urlString: currentUrlString, title: "") {
+            decoderLabel = "Apple E-AC-3 JOC Decoder (Spatial Passthrough)"
+        } else if isHlsStream(urlString: currentUrlString) {
+            decoderLabel = "AVPlayer / CoreAudio (HLS Native Bypass)"
+        } else {
+            decoderLabel = "AuraBeat AVFoundation / AudioToolbox"
+        }
+
         return AudioPipelineTelemetry(
             sourceFormat: activeCodec,
-            decoderName: isTapActive ? "MTAudioProcessingTap / AVPlayerItem" : "AuraBeat AVFoundation / AudioToolbox",
+            decoderName: decoderLabel,
             decodedSampleRateHz: Int(activeSampleRate),
             decodedChannels: 2,
             outputSampleRateHz: Int(session.sampleRate),
