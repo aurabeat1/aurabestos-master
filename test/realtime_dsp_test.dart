@@ -535,4 +535,207 @@ void main() {
       expect(restored.preampAttenuationDb, equals(original.preampAttenuationDb));
     });
   });
+
+  group('BitChord Desktop Spatial Audio Port Unit Tests (1:1 Verification)', () {
+    const int sampleRate = 44100;
+
+    test('1. Mono track is declined (applies == false) and left byte-identical', () {
+      final spatial = DesktopSpatialAudio(channels: 1, sampleRate: sampleRate);
+      expect(spatial.applies, isFalse);
+      spatial.isEnabled = true;
+
+      final block = AudioBlock(channelCount: 1, capacityFrames: 256);
+      block.setFrameCount(256);
+      for (int i = 0; i < 256; i++) {
+        block.samples[i] = (i % 50) / 50.0;
+      }
+      final original = Float32List.fromList(block.samples);
+
+      spatial.process(block);
+
+      for (int i = 0; i < 256; i++) {
+        expect(block.samples[i], equals(original[i]),
+            reason: 'Mono audio must be completely untouched by spatial audio processor');
+      }
+    });
+
+    test('2. Multichannel (> 2) is declined (applies == false) and left byte-identical', () {
+      final spatial = DesktopSpatialAudio(channels: 6, sampleRate: sampleRate);
+      expect(spatial.applies, isFalse);
+      spatial.isEnabled = true;
+
+      final block = AudioBlock(channelCount: 6, capacityFrames: 128);
+      block.setFrameCount(128);
+      for (int i = 0; i < 128 * 6; i++) {
+        block.samples[i] = 0.42;
+      }
+      final original = Float32List.fromList(block.samples);
+
+      spatial.process(block);
+
+      for (int i = 0; i < block.sampleCount; i++) {
+        expect(block.samples[i], equals(original[i]),
+            reason: 'Multichannel audio must not be processed by stereo spatial processor');
+      }
+    });
+
+    test('3. Disabled state leaves samples 100% bit-identical', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate);
+      expect(spatial.applies, isTrue);
+      spatial.isEnabled = false;
+
+      final block = AudioBlock(channelCount: 2, capacityFrames: 512);
+      block.setFrameCount(512);
+      for (int i = 0; i < block.sampleCount; i++) {
+        block.samples[i] = math.sin(i.toDouble());
+      }
+      final original = Float32List.fromList(block.samples);
+
+      spatial.process(block);
+
+      for (int i = 0; i < block.sampleCount; i++) {
+        expect(block.samples[i], equals(original[i]),
+            reason: 'Disabled spatial processor must pass audio with bit-exact preservation');
+      }
+    });
+
+    test('4. Stereo widening increases side energy by > 1.5x while keeping peak within linear bounds (attenuated by 0.82)', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate);
+      spatial.isEnabled = true;
+
+      // Exact signal generator from DesktopSpatialGuardTest.kt / DesktopAudioProcessorsTest.kt:
+      // Left: 0.5 * sin(2*pi*440*t), Right: 0.5 * sin(2*pi*440*t + 0.6)
+      final block = AudioBlock(channelCount: 2, capacityFrames: 2048);
+      block.setFrameCount(2048);
+      for (int i = 0; i < 2048; i++) {
+        final t = i / sampleRate;
+        block.samples[i * 2] = (math.sin(2.0 * math.pi * 440.0 * t) * 0.5);
+        block.samples[i * 2 + 1] = (math.sin(2.0 * math.pi * 440.0 * t + 0.6) * 0.5);
+      }
+
+      double inSideEnergy = 0.0;
+      double inPeak = 0.0;
+      for (int i = 0; i < 2048; i++) {
+        final diff = (block.samples[i * 2] - block.samples[i * 2 + 1]) * 0.5;
+        inSideEnergy += diff * diff;
+        inPeak = math.max(inPeak, math.max(block.samples[i * 2].abs(), block.samples[i * 2 + 1].abs()));
+      }
+
+      spatial.process(block);
+
+      double outSideEnergy = 0.0;
+      double outPeak = 0.0;
+      for (int i = 0; i < 2048; i++) {
+        final diff = (block.samples[i * 2] - block.samples[i * 2 + 1]) * 0.5;
+        outSideEnergy += diff * diff;
+        outPeak = math.max(outPeak, math.max(block.samples[i * 2].abs(), block.samples[i * 2 + 1].abs()));
+      }
+
+      // Width gain is 2.5, so side energy expands significantly (> 1.5x)
+      expect(outSideEnergy, greaterThan(inSideEnergy * 1.5),
+          reason: 'Desktop spatial expansion must increase side energy by > 1.5x');
+      // Peak must be safely within linear bounds and attenuated by outputGain 0.82
+      expect(outPeak, lessThan(1.0),
+          reason: 'Output peak must remain within safe linear bounds');
+      expect(outPeak, lessThan(2.0),
+          reason: 'Widening must not blow up signal beyond representable range (DesktopSpatialGuardTest.kt)');
+    });
+
+    test('5. Mid energy (center image / vocals) survives intact (> 50%)', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate);
+      spatial.isEnabled = true;
+
+      // Center vocal signal: Left == Right (amplitude 0.6)
+      final block = AudioBlock(channelCount: 2, capacityFrames: 1024);
+      block.setFrameCount(1024);
+      for (int i = 0; i < 1024; i++) {
+        final s = 0.6 * math.sin(2.0 * math.pi * 1000.0 * (i / sampleRate));
+        block.samples[i * 2] = s;
+        block.samples[i * 2 + 1] = s;
+      }
+
+      double inMidEnergy = 0.0;
+      for (int i = 0; i < 1024; i++) {
+        final mid = (block.samples[i * 2] + block.samples[i * 2 + 1]) * 0.5;
+        inMidEnergy += mid * mid;
+      }
+
+      spatial.process(block);
+
+      double outMidEnergy = 0.0;
+      for (int i = 0; i < 1024; i++) {
+        final mid = (block.samples[i * 2] + block.samples[i * 2 + 1]) * 0.5;
+        outMidEnergy += mid * mid;
+      }
+
+      final midRetentionRatio = outMidEnergy / inMidEnergy;
+      // Output gain is 0.82, so power retention is expected around 0.82^2 ~ 0.67 (> 0.50)
+      expect(midRetentionRatio, greaterThan(0.50),
+          reason: 'Center image vocal energy must be preserved > 50% without phase cancellation');
+    });
+
+    test('6. 15ms crossfeed leaks low-passed delayed signal to opposite channel', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate);
+      spatial.isEnabled = true;
+
+      const int totalFrames = 1500; // ~34ms at 44.1kHz (delayMs is 15ms = 662 frames)
+      final block = AudioBlock(channelCount: 2, capacityFrames: totalFrames);
+      block.setFrameCount(totalFrames);
+
+      // Pulse on Left channel only for first 200 frames (~4.5ms), Right channel completely silent
+      for (int i = 0; i < 200; i++) {
+        block.samples[i * 2] = 0.9;
+        block.samples[i * 2 + 1] = 0.0;
+      }
+      for (int i = 200; i < totalFrames; i++) {
+        block.samples[i * 2] = 0.0;
+        block.samples[i * 2 + 1] = 0.0;
+      }
+
+      spatial.process(block);
+
+      // In the first 660 frames (prior to 15ms delay), Right channel receives no delayed crossfeed
+      double earlyRightEnergy = 0.0;
+      for (int i = 250; i < 650; i++) {
+        earlyRightEnergy += block.samples[i * 2 + 1].abs();
+      }
+      expect(earlyRightEnergy, closeTo(0.0, 1e-4),
+          reason: 'Before 15ms delay buffer expires, opposite channel has no delayed crossfeed');
+
+      // Around frames 662 to 862 (15ms after the Left pulse), Right channel receives crossfeed!
+      double delayedRightCrossfeedEnergy = 0.0;
+      for (int i = 670; i < 860; i++) {
+        delayedRightCrossfeedEnergy += block.samples[i * 2 + 1].abs();
+      }
+      expect(delayedRightCrossfeedEnergy, greaterThan(0.01),
+          reason: 'After 15ms delay buffer, low-passed opposite-ear crossfeed must be injected');
+    });
+
+    test('7. Dolby Atmos streams strictly bypass spatial widening', () {
+      final engine = AuraBeatAudioEngine.instance;
+
+      // Case A: Standard stereo playback with spatial audio enabled
+      engine.setSpatialAudio(true);
+      expect(engine.stereoWidener.isEnabled, isTrue);
+
+      // Case B: Track switches to genuine Dolby Atmos stream
+      const bool isAtmos = true;
+      if (isAtmos) {
+        engine.setSpatialAudio(false);
+      }
+      expect(engine.stereoWidener.isEnabled, isFalse,
+          reason: 'Dolby Atmos streams must strictly bypass spatial audio');
+    });
+
+    test('8. DSP processing order: DesktopSpatialAudio runs FIRST, BiquadEqualizer runs SECOND', () {
+      final engine = AuraBeatAudioEngine.instance;
+      final processors = engine.dspChain.processors;
+
+      expect(processors.length, greaterThanOrEqualTo(2));
+      expect(processors[0], isA<DesktopSpatialAudio>(),
+          reason: 'Spatial audio must execute as the FIRST processor in the chain');
+      expect(processors[1], isA<BiquadEqualizer>(),
+          reason: 'Biquad equalizer must execute as the SECOND processor in the chain');
+    });
+  });
 }

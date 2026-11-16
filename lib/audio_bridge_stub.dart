@@ -25,15 +25,16 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
-  static void setSpatial(bool enabled, double width, double depth, double intensity) {
+  /// Sets Desktop Spatial Audio state (matching BitChord Desktop: playbackEngine.setSpatialAudio).
+  static void setSpatialAudio(bool enabled) {
     try {
-      _channel.invokeMethod('setSpatial', {
-        'enabled': enabled,
-        'width': width,
-        'depth': depth,
-        'intensity': intensity,
-      }).catchError((_) {});
+      _channel.invokeMethod('setSpatialAudio', enabled).catchError((_) {});
     } catch (_) {}
+  }
+
+  /// Backward-compatible alias for setSpatialAudio.
+  static void setSpatial(bool enabled, [double width = 2.5, double depth = 0.0, double intensity = 0.0]) {
+    setSpatialAudio(enabled);
   }
 
   static void setVolume(double volume) {

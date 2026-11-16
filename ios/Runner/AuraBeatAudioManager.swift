@@ -392,13 +392,13 @@ public final class AudioSessionManager {
         )
     }
 
-    public func configureSession(sampleRate: Double, isSpatial: Bool = true) {
+    public func configureSession(sampleRate: Double, isSpatial: Bool = false) {
         let session = AVAudioSession.sharedInstance()
         do {
             if #available(iOS 13.0, *) {
-                try session.setCategory(.playback, mode: isSpatial ? .moviePlayback : .default, options: [.allowBluetooth, .allowAirPlay, .allowBluetoothA2DP])
+                try session.setCategory(.playback, mode: .default, options: [.allowBluetooth, .allowAirPlay, .allowBluetoothA2DP])
             } else {
-                try session.setCategory(.playback, mode: .moviePlayback, options: [.allowBluetooth, .allowAirPlay])
+                try session.setCategory(.playback, mode: .default, options: [.allowBluetooth, .allowAirPlay])
             }
             try session.setPreferredSampleRate(sampleRate)
             try session.setPreferredIOBufferDuration(0.005) // 5ms low latency
@@ -540,7 +540,7 @@ public final class AuraBeatAudioManager: NSObject {
     public private(set) var currentVolume: Float = 1.0
     public private(set) var playbackSpeed: Float = 1.0
     public private(set) var silenceSkippingEnabled: Bool = false
-    public private(set) var spatialEnabled: Bool = true
+    public private(set) var spatialEnabled: Bool = false
 
     private var activeSampleRate: Double = 192000.0
     private var activeCodec: String = "Linear PCM"
@@ -716,10 +716,14 @@ public final class AuraBeatAudioManager: NSObject {
         RealtimeAudioProcessor.shared.setManualBands(bands)
     }
 
-    public func setSpatial(enabled: Bool, width: Float, depth: Float, intensity: Float) {
+    public func setSpatialAudio(enabled: Bool) {
         spatialEnabled = enabled
-        RealtimeAudioProcessor.shared.setSpatial(enabled: enabled, width: width)
-        configureAudioSession(forSampleRate: activeSampleRate, isSpatial: enabled)
+        RealtimeAudioProcessor.shared.setSpatialAudio(enabled: enabled)
+        print("[AuraBeatAudio] Desktop spatial audio set to: \(enabled)")
+    }
+
+    public func setSpatial(enabled: Bool, width: Float = 2.5, depth: Float = 0.0, intensity: Float = 0.0) {
+        setSpatialAudio(enabled: enabled)
     }
 
     // MARK: - Real-Time Audio Tap, HLS Compatibility & Dolby Atmos Isolation
@@ -993,10 +997,23 @@ public final class RealtimeAudioProcessor {
     public private(set) var subBassGainDb: Float = 12.0
     public private(set) var manualGains: [Float] = Array(repeating: 0.0, count: 7)
 
-    // Spatial & Silence configuration
-    public private(set) var spatialEnabled: Bool = true
-    public private(set) var spatialWidth: Float = 2.4
+    // Spatial & Silence configuration (BitChord Desktop 1.8 DesktopSpatialAudio)
+    public private(set) var spatialEnabled: Bool = false
     public private(set) var silenceSkippingEnabled: Bool = false
+
+    // Desktop Spatial Audio parameters (DesktopAudioProcessors.kt: DesktopSpatialAudio)
+    private let spatialWidthGain: Float = 2.5
+    private let spatialOutputGain: Float = 0.82
+    private let spatialCrossfeedGain: Float = 0.2
+    private let spatialLowpassCoeff: Float = 0.3
+    private let spatialDelayMs: Float = 15.0
+
+    private var spatialDelayFrames: Int = 662
+    private var spatialDelayLeft: [Float] = []
+    private var spatialDelayRight: [Float] = []
+    private var spatialDelayIndex: Int = 0
+    private var spatialLowpassLeft: Float = 0.0
+    private var spatialLowpassRight: Float = 0.0
 
     // Anti-clipping preamp attenuation (dB and linear)
     public private(set) var preampAttenuationDb: Float = 0.0
@@ -1137,14 +1154,28 @@ public final class RealtimeAudioProcessor {
     public func prepare(sampleRate: Double, channels: Int) {
         self.sampleRate = sampleRate > 0 ? sampleRate : 44100.0
         self.channels = channels > 0 ? channels : 2
+        let frames = max(1, Int((self.sampleRate * Double(spatialDelayMs) / 1000.0).rounded()))
+        self.spatialDelayFrames = frames
+        self.spatialDelayLeft = Array(repeating: 0.0, count: frames)
+        self.spatialDelayRight = Array(repeating: 0.0, count: frames)
+        self.spatialDelayIndex = 0
+        self.spatialLowpassLeft = 0.0
+        self.spatialLowpassRight = 0.0
         reset()
         recalculateAllCoefficients()
-        print("[RealtimeAudioProcessor] Prepared for \(sampleRate) Hz, \(channels) channels")
+        print("[RealtimeAudioProcessor] Prepared for \(sampleRate) Hz, \(channels) channels (Desktop Spatial delay=\(frames) frames)")
     }
 
     public func reset() {
         for i in 0..<filterBands.count {
             filterBands[i].resetStates()
+        }
+        if spatialDelayFrames > 0 {
+            spatialDelayLeft = Array(repeating: 0.0, count: spatialDelayFrames)
+            spatialDelayRight = Array(repeating: 0.0, count: spatialDelayFrames)
+            spatialDelayIndex = 0
+            spatialLowpassLeft = 0.0
+            spatialLowpassRight = 0.0
         }
         consecutiveSilenceFrames = 0
         isCurrentlySilent = false
@@ -1166,9 +1197,12 @@ public final class RealtimeAudioProcessor {
         recalculateAllCoefficients()
     }
 
-    public func setSpatial(enabled: Bool, width: Float) {
+    public func setSpatialAudio(enabled: Bool) {
         spatialEnabled = enabled
-        spatialWidth = width
+    }
+
+    public func setSpatial(enabled: Bool, width: Float = 2.5) {
+        setSpatialAudio(enabled: enabled)
     }
 
     public func setSilenceSkipping(enabled: Bool) {
@@ -1248,8 +1282,6 @@ public final class RealtimeAudioProcessor {
 
     private func processInterleavedStereo(_ ptr: UnsafeMutablePointer<Float>, frames: Int) {
         var sumEnergy: Float = 0.0
-        var diffEnergy: Float = 0.0
-        let width = min(2.5, max(1.0, spatialWidth))
 
         for i in 0..<frames {
             let idxL = i * 2
@@ -1258,28 +1290,43 @@ public final class RealtimeAudioProcessor {
             var r = ptr[idxR]
 
             sumEnergy += (l * l + r * r) * 0.5
-            diffEnergy += abs(l - r)
 
             // Zipper-free preamp glide
             currentPreampGain += (targetPreampGain - currentPreampGain) * 0.005
             l *= currentPreampGain
             r *= currentPreampGain
 
-            // Cascaded Biquad EQ
+            // Stage 1: Desktop Spatial Audio (Widened FIRST, matching BitChord Desktop 1.8: DesktopAudioEngine.kt: blend)
+            // Exactly preserves DesktopAudioProcessors.kt: DesktopSpatialAudio (15ms delay line, 0.3 lowpass, 0.2 crossfeed, 0.82 gain)
+            if spatialEnabled && channels == 2 && spatialDelayFrames > 0 {
+                let mid = (l + r) * 0.5
+                let side = (l - r) * 0.5 * spatialWidthGain
+                var widenedLeft = mid + side
+                var widenedRight = mid - side
+
+                let dR = spatialDelayRight.isEmpty ? 0.0 : spatialDelayRight[spatialDelayIndex]
+                let dL = spatialDelayLeft.isEmpty ? 0.0 : spatialDelayLeft[spatialDelayIndex]
+
+                spatialLowpassLeft += spatialLowpassCoeff * (dR - spatialLowpassLeft)
+                spatialLowpassRight += spatialLowpassCoeff * (dL - spatialLowpassRight)
+
+                widenedLeft += spatialLowpassLeft * spatialCrossfeedGain
+                widenedRight += spatialLowpassRight * spatialCrossfeedGain
+
+                if !spatialDelayLeft.isEmpty {
+                    spatialDelayLeft[spatialDelayIndex] = l
+                    spatialDelayRight[spatialDelayIndex] = r
+                    spatialDelayIndex = (spatialDelayIndex + 1) % spatialDelayFrames
+                }
+
+                l = widenedLeft * spatialOutputGain
+                r = widenedRight * spatialOutputGain
+            }
+
+            // Stage 2: Cascaded 8-Band Equalizer (Equalised SECOND, matching DesktopAudioEngine)
             for bandIdx in 0..<8 {
                 l = filterBands[bandIdx].processSample(input: l, isLeft: true)
                 r = filterBands[bandIdx].processSample(input: r, isLeft: false)
-            }
-
-            // Mid/Side stereo widening (automatic mono bypass)
-            if spatialEnabled && (diffEnergy > 1e-4) {
-                let mid = (l + r) * 0.5
-                let side = (l - r) * 0.5 * width
-                l = max(-1.0, min(1.0, mid + side))
-                r = max(-1.0, min(1.0, mid - side))
-            } else {
-                l = max(-1.0, min(1.0, l))
-                r = max(-1.0, min(1.0, r))
             }
 
             ptr[idxL] = l
@@ -1292,33 +1339,47 @@ public final class RealtimeAudioProcessor {
 
     private func processPlanarStereo(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int) {
         var sumEnergy: Float = 0.0
-        var diffEnergy: Float = 0.0
-        let width = min(2.5, max(1.0, spatialWidth))
 
         for i in 0..<frames {
             var l = left[i]
             var r = right[i]
 
             sumEnergy += (l * l + r * r) * 0.5
-            diffEnergy += abs(l - r)
 
             currentPreampGain += (targetPreampGain - currentPreampGain) * 0.005
             l *= currentPreampGain
             r *= currentPreampGain
 
+            // Stage 1: Desktop Spatial Audio (Widened FIRST, matching BitChord Desktop 1.8)
+            if spatialEnabled && channels == 2 && spatialDelayFrames > 0 {
+                let mid = (l + r) * 0.5
+                let side = (l - r) * 0.5 * spatialWidthGain
+                var widenedLeft = mid + side
+                var widenedRight = mid - side
+
+                let dR = spatialDelayRight.isEmpty ? 0.0 : spatialDelayRight[spatialDelayIndex]
+                let dL = spatialDelayLeft.isEmpty ? 0.0 : spatialDelayLeft[spatialDelayIndex]
+
+                spatialLowpassLeft += spatialLowpassCoeff * (dR - spatialLowpassLeft)
+                spatialLowpassRight += spatialLowpassCoeff * (dL - spatialLowpassRight)
+
+                widenedLeft += spatialLowpassLeft * spatialCrossfeedGain
+                widenedRight += spatialLowpassRight * spatialCrossfeedGain
+
+                if !spatialDelayLeft.isEmpty {
+                    spatialDelayLeft[spatialDelayIndex] = l
+                    spatialDelayRight[spatialDelayIndex] = r
+                    spatialDelayIndex = (spatialDelayIndex + 1) % spatialDelayFrames
+                }
+
+                l = widenedLeft * spatialOutputGain
+                r = widenedRight * spatialOutputGain
+            }
+
+            // Stage 2: Cascaded 8-Band Equalizer (Equalised SECOND, matching DesktopAudioEngine)
             for bandIdx in 0..<8 {
                 l = filterBands[bandIdx].processSample(input: l, isLeft: true)
                 r = filterBands[bandIdx].processSample(input: r, isLeft: false)
-            }
-
-            if spatialEnabled && (diffEnergy > 1e-4) {
-                let mid = (l + r) * 0.5
-                let side = (l - r) * 0.5 * width
-                l = max(-1.0, min(1.0, mid + side))
-                r = max(-1.0, min(1.0, mid - side))
-            } else {
-                l = max(-1.0, min(1.0, l))
-                r = max(-1.0, min(1.0, r))
             }
 
             left[i] = l

@@ -323,12 +323,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   bool _showLyrics = false;
   Timer? _playbackTimer;
 
-  // Spatial Audio & Dolby Atmos State
-  bool _isSpatialAudio = true;
-  String _spatialPreset = 'Dolby Atmos 7.1.4';
-  double _spatialWidth = 2.4;
-  double _spatialDepth = 0.75;
-  double _spatialIntensity = 1.0;
+  // Desktop Spatial Audio & Dolby Atmos State
+  bool _isSpatialAudio = false;
   final AtmosStreamingManager _atmosStreamingManager = AtmosStreamingManager();
 
   // Settings Category & Search State ("All Categories Way")
@@ -1781,13 +1777,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       );
     });
 
-    final effectiveSpatial = _isSpatialAudio || isAtmos;
-    WebAudioBridge.setSpatial(
-      effectiveSpatial,
-      isAtmos ? 2.4 : _spatialWidth,
-      isAtmos ? 0.75 : _spatialDepth,
-      isAtmos ? 1.0 : _spatialIntensity,
-    );
+    final effectiveSpatial = _isSpatialAudio && !isAtmos;
+    WebAudioBridge.setSpatialAudio(effectiveSpatial);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
 
@@ -1800,19 +1791,19 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       bitrateKbps: bitrate,
     );
     final routeDesc = RouteDescriptor(
-      kind: effectiveSpatial ? AudioRouteKind.headphones : AudioRouteKind.builtInSpeaker,
-      deviceName: effectiveSpatial ? 'AirPods Pro (Spatial Audio)' : 'iOS Device Output',
+      kind: (isAtmos || effectiveSpatial) ? AudioRouteKind.headphones : AudioRouteKind.builtInSpeaker,
+      deviceName: (isAtmos || effectiveSpatial) ? 'AirPods Pro (Spatial Audio)' : 'iOS Device Output',
       isDirectCapable: true,
       advertisedSampleRates: const [44100, 48000, 96000, 192000],
       advertisedBitDepths: const [16, 24],
-      isSpatialAudioEnabled: effectiveSpatial,
+      isSpatialAudioEnabled: isAtmos || effectiveSpatial,
     );
     AuraBeatAudioEngine.instance.negotiate(
       source: sourceDesc,
       route: routeDesc,
       decoderName: isAtmos ? 'AtmosPlayer E-AC-3 JOC' : 'AuraBeat CoreAudio Lossless',
     );
-    AuraBeatAudioEngine.instance.setStereoWidening(!isAtmos && _isSpatialAudio);
+    AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
   }
 
   void _togglePlayPause() {
@@ -1825,13 +1816,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
       WebAudioBridge.setEqualizer(_equalizerBands);
-      final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
-      WebAudioBridge.setSpatial(
-        effectiveSpatial,
-        _currentAudioMetadata.isDolbyAtmos ? 2.4 : _spatialWidth,
-        _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
-        _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
-      );
+      final effectiveSpatial = _isSpatialAudio && !_currentAudioMetadata.isDolbyAtmos;
+      WebAudioBridge.setSpatialAudio(effectiveSpatial);
+      AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
       if ((_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) && _currentSong.streamUrl != null) {
         _atmosStreamingManager.player.load(
           _currentSong.streamUrl!,
@@ -1901,13 +1888,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
       WebAudioBridge.setEqualizer(_equalizerBands);
-      final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
-      WebAudioBridge.setSpatial(
-        effectiveSpatial,
-        _currentAudioMetadata.isDolbyAtmos ? 2.4 : _spatialWidth,
-        _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
-        _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
-      );
+      final effectiveSpatial = _isSpatialAudio && !_currentAudioMetadata.isDolbyAtmos;
+      WebAudioBridge.setSpatialAudio(effectiveSpatial);
+      AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
       if ((_currentAudioMetadata.isDolbyAtmos || targetSong.isDolbyAtmos) && _currentSong.streamUrl != null) {
         _atmosStreamingManager.player.load(
           _currentSong.streamUrl!,
@@ -2016,13 +1999,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     WebAudioBridge.setSilenceSkipping(_skipSilence);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
-    final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
-    WebAudioBridge.setSpatial(
-      effectiveSpatial,
-      _currentAudioMetadata.isDolbyAtmos ? 2.4 : _spatialWidth,
-      _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
-      _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
-    );
+    final effectiveSpatial = _isSpatialAudio && !_currentAudioMetadata.isDolbyAtmos;
+    WebAudioBridge.setSpatialAudio(effectiveSpatial);
+    AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
   }
 
   void _selectSong(SongItem song) {
@@ -2048,13 +2027,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     WebAudioBridge.setSilenceSkipping(_skipSilence);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
-    final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
-    WebAudioBridge.setSpatial(
-      effectiveSpatial,
-      _currentAudioMetadata.isDolbyAtmos ? 2.4 : _spatialWidth,
-      _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
-      _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
-    );
+    final effectiveSpatial = _isSpatialAudio && !_currentAudioMetadata.isDolbyAtmos;
+    WebAudioBridge.setSpatialAudio(effectiveSpatial);
+    AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
     if ((_currentAudioMetadata.isDolbyAtmos || songToPlay.isDolbyAtmos) && songToPlay.streamUrl != null) {
       _atmosStreamingManager.player.load(
         songToPlay.streamUrl!,
@@ -2737,14 +2712,14 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               backgroundColor: dialogBg,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
+                constraints: const BoxConstraints(maxWidth: 440),
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Header
+                      // Header matching BitChord Desktop (DesktopStrings["spatial_audio", "Spatial audio"])
                       Row(
                         children: [
                           Container(
@@ -2765,7 +2740,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Spatial Audio DSP',
+                                  'Spatial audio',
                                   style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
@@ -2773,7 +2748,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                   ),
                                 ),
                                 Text(
-                                  _isSpatialAudio ? 'Binaural Stereo Image Active' : 'Bypassed (Original Stereo)',
+                                  'Widens stereo tracks for a more immersive feel',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: _isSpatialAudio ? const Color(0xFFD47A46) : Colors.grey,
@@ -2789,14 +2764,63 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             onChanged: (val) {
                               setState(() {
                                 _isSpatialAudio = val;
-                                _updateMetadataForSong(_currentSong);
+                                final eff = val && !_currentAudioMetadata.isDolbyAtmos;
+                                WebAudioBridge.setSpatialAudio(eff);
+                                AuraBeatAudioEngine.instance.setSpatialAudio(eff);
                               });
                               setDialogState(() => _isSpatialAudio = val);
                             },
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
+
+                      // Engine Specification Card
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.black26 : Colors.black.withOpacity(0.04),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: _isSpatialAudio ? const Color(0xFFD47A46).withOpacity(0.3) : Colors.transparent,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 16,
+                                  color: _isSpatialAudio ? const Color(0xFFD47A46) : Colors.grey,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'BitChord Desktop Audio Engine',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: fg,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _isSpatialAudio
+                                  ? (_currentAudioMetadata.isDolbyAtmos
+                                      ? 'Bypassed: Dolby Atmos spatial stream active (discrete multi-channel passthrough preserved).'
+                                      : 'Active: Mid/Side expansion (2.5x) with 15ms acoustic delay and crossfeed.')
+                                  : 'Bypassed: Pure bit-perfect stereo pass-through.',
+                              style: const TextStyle(fontSize: 11, color: Colors.grey, height: 1.4),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Dolby Atmos Passthrough State
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
@@ -2823,7 +2847,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Dolby Atmos Surround Passthrough',
+                                    'Dolby Atmos Passthrough',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
@@ -2834,7 +2858,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                     _dolbyAtmosEnabled
                                         ? '7.1.4 Multi-Channel Spatial Bed Active'
                                         : 'Disabled (Standard Stereo Downmix)',
-                                    style: TextStyle(fontSize: 10, color: Colors.grey),
+                                    style: const TextStyle(fontSize: 10, color: Colors.grey),
                                   ),
                                 ],
                               ),
@@ -2856,146 +2880,12 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 14),
-
-                      // Soundstage Visualizer Canvas
-                      Container(
-                        height: 120,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.black38 : const Color(0xFFF6E8D7),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: CustomPaint(
-                          painter: _SoundstagePainter(
-                            isEnabled: _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos,
-                            intensity: _spatialIntensity,
-                            width: _spatialWidth,
-                            depth: _spatialDepth,
-                            accentColor: isDark ? peach : Colors.black,
-                          ),
-                        ),
-                      ),
                       const SizedBox(height: 18),
 
-                      if (_isSpatialAudio || _currentAudioMetadata.isDolbyAtmos) ...[
-                        // Preset Selector
-                        Text('Acoustic Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: fg)),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            _buildPresetChip('Natural', 1.8, 0.40, 0.90, setDialogState),
-                            _buildPresetChip('Wide', 2.2, 0.55, 1.0, setDialogState),
-                            _buildPresetChip('Concert', 2.5, 0.75, 1.0, setDialogState),
-                            _buildPresetChip('Studio', 1.4, 0.20, 0.75, setDialogState),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Intensity Slider
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Spatial Intensity: ${(_spatialIntensity * 100).toInt()}%', style: TextStyle(fontSize: 12, color: fg)),
-                            Text('Master DSP Mix', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                          ],
-                        ),
-                        Slider(
-                          value: _spatialIntensity,
-                          min: 0.0,
-                          max: 1.0,
-                          activeColor: isDark ? peach : Colors.black,
-                          onChanged: (val) {
-                            setState(() {
-                              _spatialIntensity = val;
-                              _spatialPreset = 'Custom';
-                            });
-                            setDialogState(() {
-                              _spatialIntensity = val;
-                              _spatialPreset = 'Custom';
-                            });
-                            WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, val);
-                          },
-                        ),
-
-                        // Width Slider
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Soundstage Width: ${(_spatialWidth * 100).toInt()}%', style: TextStyle(fontSize: 12, color: fg)),
-                            Text('Headroom Protected', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                          ],
-                        ),
-                        Slider(
-                          value: _spatialWidth,
-                          min: 1.0,
-                          max: 2.5,
-                          activeColor: isDark ? peach : Colors.black,
-                          onChanged: (val) {
-                            setState(() {
-                              _spatialWidth = val;
-                              _spatialPreset = 'Custom';
-                            });
-                            setDialogState(() {
-                              _spatialWidth = val;
-                              _spatialPreset = 'Custom';
-                            });
-                            WebAudioBridge.setSpatial(_isSpatialAudio, val, _spatialDepth, _spatialIntensity);
-                          },
-                        ),
-
-                        // Depth Slider
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Acoustic Depth: ${(_spatialDepth * 100).toInt()}%', style: TextStyle(fontSize: 12, color: fg)),
-                            Text('ITD Crossfeed', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                          ],
-                        ),
-                        Slider(
-                          value: _spatialDepth,
-                          min: 0.0,
-                          max: 1.0,
-                          activeColor: isDark ? peach : Colors.black,
-                          onChanged: (val) {
-                            setState(() {
-                              _spatialDepth = val;
-                              _spatialPreset = 'Custom';
-                            });
-                            setDialogState(() {
-                              _spatialDepth = val;
-                              _spatialPreset = 'Custom';
-                            });
-                            WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, val, _spatialIntensity);
-                          },
-                        ),
-                      ],
-
-                      const SizedBox(height: 12),
+                      // Footer Actions
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          if (_isSpatialAudio)
-                            TextButton(
-                              onPressed: () {
-                                setState(() {
-                                  _spatialPreset = 'Natural';
-                                  _spatialWidth = 1.3;
-                                  _spatialDepth = 0.25;
-                                  _spatialIntensity = 0.75;
-                                });
-                                setDialogState(() {
-                                  _spatialPreset = 'Natural';
-                                  _spatialWidth = 1.3;
-                                  _spatialDepth = 0.25;
-                                  _spatialIntensity = 0.75;
-                                });
-                              },
-                              child: const Text('Reset', style: TextStyle(color: Colors.grey)),
-                            ),
-                          const SizedBox(width: 8),
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.black,
@@ -5796,8 +5686,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   // ==========================================
 
   Widget _buildPlaybackSpatialSettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
-    final peach = const Color(0xFFFEDBB3);
-
     return _buildSettingSectionContainer(
       'Playback & Spatial Audio DSP',
       'Binaural ITD crossfeed, dynamic soundstage matrixing, 7-band graphic EQ',
@@ -5805,150 +5693,24 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       Colors.orangeAccent,
       [
         // Master Spatial Audio Switch
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                _isSpatialAudio ? Icons.spatial_audio_rounded : Icons.spatial_audio_off_rounded,
-                color: peach,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'AuraBeat Spatial Audio Engine',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _isSpatialAudio ? 'Active · 96kHz Binaural HRTF Crossfeed' : 'Bypassed (Original Stereo)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: _isSpatialAudio ? const Color(0xFFD47A46) : textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Switch(
-              value: _isSpatialAudio,
-              activeColor: Colors.black,
-              activeTrackColor: peach,
-              onChanged: (val) {
-                setState(() => _isSpatialAudio = val);
-                WebAudioBridge.setSpatial(val, _spatialWidth, _spatialDepth, _spatialIntensity);
-              },
-            ),
-          ],
+        _buildSettingSwitchRow(
+          'Spatial audio',
+          'Widens stereo tracks for a more immersive feel',
+          _isSpatialAudio,
+          (val) {
+            setState(() {
+              _isSpatialAudio = val;
+              final eff = val && !_currentAudioMetadata.isDolbyAtmos;
+              WebAudioBridge.setSpatialAudio(eff);
+              AuraBeatAudioEngine.instance.setSpatialAudio(eff);
+            });
+          },
+          isDark,
+          textPrimary,
+          textMuted,
+          badge: _isSpatialAudio ? 'ACTIVE' : null,
         ),
-        const SizedBox(height: 16),
-
-        // Live 3D Soundstage Visualizer Canvas
-        Container(
-          height: 130,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: isDark ? Colors.black38 : const Color(0xFFF6E8D7),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: CustomPaint(
-            painter: _SoundstagePainter(
-              isEnabled: _isSpatialAudio,
-              intensity: _spatialIntensity,
-              width: _spatialWidth,
-              depth: _spatialDepth,
-              accentColor: isDark ? peach : Colors.black,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        if (_isSpatialAudio) ...[
-          // Acoustic Presets
-          Text('Acoustic Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              _buildSettingsPresetChip('Natural', 1.8, 0.40, 0.90, isDark),
-              _buildSettingsPresetChip('Wide', 2.2, 0.55, 1.0, isDark),
-              _buildSettingsPresetChip('Concert', 2.5, 0.75, 1.0, isDark),
-              _buildSettingsPresetChip('Studio', 1.4, 0.20, 0.75, isDark),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Spatial Intensity Slider
-          _buildSettingSliderRow(
-            'Spatial Intensity',
-            'Master binaural wet/dry blending ratio',
-            _spatialIntensity,
-            0.0,
-            1.0,
-            '${(_spatialIntensity * 100).toInt()}%',
-            (val) {
-              setState(() {
-                _spatialIntensity = val;
-                _spatialPreset = 'Custom';
-              });
-              WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, _spatialDepth, val);
-            },
-            isDark,
-            textPrimary,
-            textMuted,
-          ),
-
-          // Soundstage Width Slider
-          _buildSettingSliderRow(
-            'Soundstage Width',
-            'Interaural channel separation and stereo widening',
-            _spatialWidth,
-            1.0,
-            2.5,
-            '${(_spatialWidth * 100).toInt()}%',
-            (val) {
-              setState(() {
-                _spatialWidth = val;
-                _spatialPreset = 'Custom';
-              });
-              WebAudioBridge.setSpatial(_isSpatialAudio, val, _spatialDepth, _spatialIntensity);
-            },
-            isDark,
-            textPrimary,
-            textMuted,
-          ),
-
-          // Acoustic Depth Slider
-          _buildSettingSliderRow(
-            'Acoustic Depth & Ambience',
-            'Subtle ITD delay modeling and room response',
-            _spatialDepth,
-            0.0,
-            1.0,
-            '${(_spatialDepth * 100).toInt()}%',
-            (val) {
-              setState(() {
-                _spatialDepth = val;
-                _spatialPreset = 'Custom';
-              });
-              WebAudioBridge.setSpatial(_isSpatialAudio, _spatialWidth, val, _spatialIntensity);
-            },
-            isDark,
-            textPrimary,
-            textMuted,
-          ),
-          _buildDivider(isDark),
-        ],
+        _buildDivider(isDark),
 
         // Deep Bass Boost & 808 Sub-Bass
         _buildSettingSwitchRow(
@@ -6133,31 +5895,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       cardBorder,
       textPrimary,
       textMuted,
-    );
-  }
-
-  Widget _buildSettingsPresetChip(String name, double width, double depth, double intensity, bool isDark) {
-    final isSelected = _spatialPreset == name;
-    return ChoiceChip(
-      label: Text(name),
-      selected: isSelected,
-      selectedColor: const Color(0xFFFEDBB3),
-      labelStyle: TextStyle(
-        fontSize: 11,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        color: isSelected ? Colors.black : (isDark ? Colors.white70 : Colors.black87),
-      ),
-      onSelected: (val) {
-        if (val) {
-          setState(() {
-            _spatialPreset = name;
-            _spatialWidth = width;
-            _spatialDepth = depth;
-            _spatialIntensity = intensity;
-          });
-          WebAudioBridge.setSpatial(_isSpatialAudio, width, depth, intensity);
-        }
-      },
     );
   }
 
@@ -8171,37 +7908,6 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
   }
 
-  Widget _buildPresetChip(String name, double width, double depth, double intensity, StateSetter setDialogState) {
-    final isSelected = _spatialPreset == name;
-    return ChoiceChip(
-      label: Text(name),
-      selected: isSelected,
-      selectedColor: const Color(0xFFFEDBB3),
-      labelStyle: TextStyle(
-        fontSize: 11,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        color: isSelected ? Colors.black : Colors.grey,
-      ),
-      onSelected: (val) {
-        if (val) {
-          setState(() {
-            _spatialPreset = name;
-            _spatialWidth = width;
-            _spatialDepth = depth;
-            _spatialIntensity = intensity;
-          });
-          setDialogState(() {
-            _spatialPreset = name;
-            _spatialWidth = width;
-            _spatialDepth = depth;
-            _spatialIntensity = intensity;
-          });
-          WebAudioBridge.setSpatial(_isSpatialAudio, width, depth, intensity);
-        }
-      },
-    );
-  }
-
   Widget _buildBottomPlayer(bool isDark) {
     return Container(
       height: 104,
@@ -8437,9 +8143,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
               color: (_isSpatialAudio || _currentAudioMetadata.isDolbyAtmos) ? const Color(0xFFFEDBB3) : Colors.white54,
               size: 20,
             ),
-            tooltip: (_isSpatialAudio || _currentAudioMetadata.isDolbyAtmos)
-                ? (_currentAudioMetadata.isDolbyAtmos ? 'Dolby Atmos Spatial Audio Active' : 'Spatial Audio: $_spatialPreset')
-                : 'Spatial Audio / Dolby Atmos (Off)',
+            tooltip: _currentAudioMetadata.isDolbyAtmos
+                ? 'Dolby Atmos Spatial Audio Active'
+                : (_isSpatialAudio ? 'Spatial Audio Active' : 'Spatial Audio (Off)'),
             onPressed: () => _openSpatialAudioDialog(context, isDark),
           ),
           IconButton(
@@ -9148,78 +8854,4 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 }
 
 
-class _SoundstagePainter extends CustomPainter {
-  final bool isEnabled;
-  final double intensity;
-  final double width;
-  final double depth;
-  final Color accentColor;
 
-  _SoundstagePainter({
-    required this.isEnabled,
-    required this.intensity,
-    required this.width,
-    required this.depth,
-    required this.accentColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height * 0.72);
-
-    // Ambient Depth Waves
-    if (isEnabled) {
-      for (int i = 1; i <= 3; i++) {
-        final radius = (20.0 + i * 16.0) * (0.8 + depth * 0.4);
-        final wavePaint = Paint()
-          ..color = accentColor.withOpacity((0.15 + 0.2 * intensity) / i)
-          ..strokeWidth = 1.5
-          ..style = PaintingStyle.stroke;
-        canvas.drawOval(
-          Rect.fromCenter(center: center, width: radius * 2.2, height: radius * 1.3),
-          wavePaint,
-        );
-      }
-    }
-
-    // Listener Head (Center)
-    final headPaint = Paint()
-      ..color = isEnabled ? accentColor : Colors.grey
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, 9, headPaint);
-
-    // Left and Right Virtual Speakers
-    final spread = 35.0 + (width - 1.0) * 55.0;
-    final speakerY = center.dy - 35.0 - depth * 15.0;
-    final leftSpeaker = Offset(center.dx - spread, speakerY);
-    final rightSpeaker = Offset(center.dx + spread, speakerY);
-
-    final speakerPaint = Paint()
-      ..color = isEnabled ? accentColor : Colors.grey.withOpacity(0.5)
-      ..style = PaintingStyle.fill;
-
-    canvas.drawCircle(leftSpeaker, 7, speakerPaint);
-    canvas.drawCircle(rightSpeaker, 7, speakerPaint);
-
-    // Soundstage arc
-    final path = Path()
-      ..moveTo(leftSpeaker.dx, leftSpeaker.dy)
-      ..quadraticBezierTo(center.dx, center.dy - 55.0 - depth * 20.0, rightSpeaker.dx, rightSpeaker.dy);
-
-    final arcPaint = Paint()
-      ..color = (isEnabled ? accentColor : Colors.grey).withOpacity(isEnabled ? (0.3 + 0.4 * intensity) : 0.2)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-
-    canvas.drawPath(path, arcPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _SoundstagePainter oldDelegate) {
-    return oldDelegate.isEnabled != isEnabled ||
-        oldDelegate.intensity != intensity ||
-        oldDelegate.width != width ||
-        oldDelegate.depth != depth ||
-        oldDelegate.accentColor != accentColor;
-  }
-}

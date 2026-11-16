@@ -41,10 +41,14 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
-  static void setSpatial(bool enabled, double width, double depth, double intensity) {
+  static void setSpatialAudio(bool enabled) {
     try {
-      _auraBeatAudio?.setSpatial(enabled, width, depth, intensity);
+      _auraBeatAudio?.setSpatial(enabled, 2.5, 0.0, 0.0);
     } catch (_) {}
+  }
+
+  static void setSpatial(bool enabled, [double width = 2.5, double depth = 0.0, double intensity = 0.0]) {
+    setSpatialAudio(enabled);
   }
 
   static void setVolume(double volume) {

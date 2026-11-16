@@ -47,13 +47,15 @@ class AuraBeatAudioEngine {
     _activeEqCurve = EqCurve.flat;
     _activePreset = EqualizerPreset.flat;
 
+    stereoWidener = DesktopSpatialAudio();
     biquadEqualizer = BiquadEqualizer();
-    stereoWidener = StereoWidener();
     silenceSkipper = SilenceSkipper();
     solaTimeStretch = SolaTimeStretch();
 
-    dspChain.add(biquadEqualizer);
+    // In BitChord Desktop 1.8 (DesktopAudioEngine.kt:blend), spatial widening runs FIRST,
+    // followed by the equalizer, ensuring linear mid/side imaging before frequency shaping.
     dspChain.add(stereoWidener);
+    dspChain.add(biquadEqualizer);
     dspChain.add(silenceSkipper);
   }
 
@@ -91,9 +93,15 @@ class AuraBeatAudioEngine {
     biquadEqualizer.setBalance(balance);
   }
 
-  /// Sets stereo widener state.
-  void setStereoWidening(bool enabled) {
+  /// Sets Desktop Spatial Audio state (matching BitChord Desktop: playbackEngine.setSpatialAudio).
+  void setSpatialAudio(bool enabled) {
     stereoWidener.isEnabled = enabled;
+    WebAudioBridge.setSpatialAudio(enabled);
+  }
+
+  /// Backward-compatible alias for setSpatialAudio.
+  void setStereoWidening(bool enabled) {
+    setSpatialAudio(enabled);
   }
 
   /// Sets playback speed using pitch-preserving SOLA time stretching (0.25x - 3.0x).

@@ -50,16 +50,19 @@ import UIKit
         audioManager.setVolume(Float(volume))
         result(true)
 
+      case "setSpatialAudio":
+        let enabled = (call.arguments as? Bool) ?? false
+        audioManager.setSpatialAudio(enabled: enabled)
+        result(true)
+
       case "setSpatial":
-        guard let args = call.arguments as? [String: Any] else {
-          result(false)
-          return
+        if let args = call.arguments as? [String: Any], let enabled = args["enabled"] as? Bool {
+          audioManager.setSpatialAudio(enabled: enabled)
+        } else if let enabled = call.arguments as? Bool {
+          audioManager.setSpatialAudio(enabled: enabled)
+        } else {
+          audioManager.setSpatialAudio(enabled: false)
         }
-        let enabled = args["enabled"] as? Bool ?? true
-        let width = Float(args["width"] as? Double ?? 2.4)
-        let depth = Float(args["depth"] as? Double ?? 0.75)
-        let intensity = Float(args["intensity"] as? Double ?? 1.0)
-        audioManager.setSpatial(enabled: enabled, width: width, depth: depth, intensity: intensity)
         result(true)
 
       case "setBassBoost":

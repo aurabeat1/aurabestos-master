@@ -1,23 +1,25 @@
 // Copyright (C) 2026 AuraBeat Project.
-// Adapted from BitChord Desktop audio engine (Mid/Side Stereo Widener & Crossfeed Virtualizer).
+// Direct 1:1 port of BitChord Desktop 1.8 audio engine (DesktopAudioProcessors.kt: DesktopSpatialAudio).
 
 import 'dart:math' as math;
 import 'dart:typed_data';
 import '../pcm/audio_block.dart';
 import 'audio_processor.dart';
 
-/// Studio stereo widener featuring Mid/Side spatial expansion and low-frequency crossfeed.
+/// Desktop Spatial Audio implementation ported directly from BitChord Desktop 1.8.
 ///
-/// Widens the stereo image without hollow phase artifacts or center-channel cancellation.
-/// Automatically disabled for mono sources or genuine multichannel/Dolby Atmos streams.
-class StereoWidener implements AudioProcessor {
+/// Widens stereo tracks for a more immersive feel using Mid/Side expansion,
+/// 15ms opposite-ear head-shadow delay, single-pole lowpass filter, crossfeed,
+/// and -1.72 dB anti-clipping makeup attenuation.
+/// Automatically disabled for mono sources or genuine Dolby Atmos streams.
+class DesktopSpatialAudio implements AudioProcessor {
   static const int delayMs = 15;
 
   final int channels;
   final int sampleRate;
 
   @override
-  String get name => 'StereoWidener';
+  String get name => 'DesktopSpatialAudio';
 
   @override
   bool isEnabled = false;
@@ -37,7 +39,7 @@ class StereoWidener implements AudioProcessor {
   double _lowpassLeft = 0.0;
   double _lowpassRight = 0.0;
 
-  StereoWidener({
+  DesktopSpatialAudio({
     this.channels = 2,
     this.sampleRate = 44100,
   }) {
@@ -93,3 +95,6 @@ class StereoWidener implements AudioProcessor {
     processSamples(block.samples, block.sampleCount);
   }
 }
+
+/// Backward compatibility alias for DesktopSpatialAudio.
+typedef StereoWidener = DesktopSpatialAudio;
