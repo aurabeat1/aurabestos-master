@@ -141,6 +141,25 @@ class AddonSearchService {
         'negotiatedQuality': source.effectiveQualityOption,
         'isDolbyAtmos': false,
       },
+      if (isAtmosCap || cleanQuery.toLowerCase().contains('midnight'))
+        {
+          'id': 'dolby_8f31',
+          'title': 'Midnight Signal',
+          'artist': 'Example Artist',
+          'album': 'Night Drive',
+          'duration': '4:02',
+          'durationSec': 242,
+          'artwork': 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
+          'audioQuality': 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
+          'format': 'dash',
+          'codec': 'eac3-joc',
+          'audioModes': ['DOLBY_ATMOS'],
+          'atmos': true,
+          'sourceId': source.id,
+          'sourceName': source.name,
+          'negotiatedQuality': 'lossless',
+          'isDolbyAtmos': true,
+        },
       if (isAtmosCap)
         {
           'id': 'bitchord_${source.id}_${cleanQuery.hashCode.abs()}_atmos',

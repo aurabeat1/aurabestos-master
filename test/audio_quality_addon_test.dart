@@ -238,5 +238,87 @@ void main() {
 
       expect(standardSong.isDolbyAtmos, isFalse);
     });
+
+    test('10. BitChord sends atmos=auto only when Dolby is enabled and supported, and parses distinct Dolby mixes', () async {
+      final atmosSource = AddonSourceConfig(
+        id: 'test.atmos.source',
+        name: 'Atmos Test Source',
+        url: 'https://atmos.example.com',
+        manifestUrl: 'https://atmos.example.com/manifest.json',
+        version: '1.0.0',
+        qualityTiers: ['Ultra Hi-Res', 'Dolby Atmos (7.1.4)', 'Lossless (16-bit)'],
+        resources: ['search', 'stream', 'atmos'],
+      );
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/search') {
+          expect(request.url.queryParameters['q'], 'midnight');
+          expect(request.url.queryParameters['quality'], 'lossless');
+          expect(request.url.queryParameters['atmos'], 'auto');
+          return http.Response(
+            jsonEncode({
+              'tracks': [
+                {
+                  'id': 'dolby_8f31',
+                  'title': 'Midnight Signal',
+                  'artist': 'Example Artist',
+                  'album': 'Night Drive',
+                  'duration': 242,
+                  'format': 'dash',
+                  'audioModes': ['DOLBY_ATMOS'],
+                  'atmos': true,
+                }
+              ]
+            }),
+            200,
+          );
+        } else if (request.url.path == '/stream/dolby_8f31') {
+          expect(request.url.queryParameters['quality'], 'lossless');
+          expect(request.url.queryParameters['atmos'], 'auto');
+          return http.Response(
+            jsonEncode({
+              'url': 'https://audio.example/media/dolby_8f31',
+              'format': 'dash',
+              'quality': 'Dolby Atmos',
+              'codec': 'eac3-joc',
+              'container': 'mp4',
+              'manifest': 'dash',
+              'sampleRate': 48000,
+              'audioMode': 'DOLBY_ATMOS',
+              'encrypted': false,
+            }),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final adapter = BitChordProtocolAdapter(atmosSource, client: mockClient);
+
+      // Verify search returns distinct Dolby mix
+      final searchResults = await adapter.search(query: 'midnight', quality: 'lossless', atmos: 'auto');
+      expect(searchResults.length, 1);
+      final track = searchResults.first;
+      expect(track['id'], 'dolby_8f31');
+      expect(track['title'], 'Midnight Signal');
+      expect(track['artist'], 'Example Artist');
+      expect(track['album'], 'Night Drive');
+      expect(track['duration'], 242);
+      expect(track['format'], 'dash');
+      expect(track['audioModes'], contains('DOLBY_ATMOS'));
+      expect(track['atmos'], isTrue);
+      expect(track['isDolbyAtmos'], isTrue);
+
+      // Verify resolveStream returns Dolby Atmos metadata
+      final streamResult = await adapter.resolveStream(trackId: 'dolby_8f31', quality: 'lossless', atmos: 'auto');
+      expect(streamResult, isNotNull);
+      expect(streamResult!.url, 'https://audio.example/media/dolby_8f31');
+      expect(streamResult.metadata.isDolbyAtmos, isTrue);
+      expect(streamResult.metadata.codec, 'E-AC-3 JOC');
+      expect(streamResult.metadata.container, 'mp4');
+      expect(streamResult.metadata.sampleRateHz, 48000);
+      expect(streamResult.metadata.channels, 8);
+      expect(streamResult.isDASH, isTrue);
+    });
   });
 }

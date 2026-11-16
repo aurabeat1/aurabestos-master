@@ -105,9 +105,13 @@ class AddonQualityManager {
   }
 
   /// Negotiate Atmos parameter based on preferences and declared settings.
-  String negotiateAtmos({required bool atmosSupported}) {
-    if (!atmosSupported) return 'stereo';
-    return preferences.dolbyAtmosPreference == 'auto' ? 'auto' : 'stereo';
+  /// BitChord sends this only when Dolby is enabled and supported:
+  /// e.g. atmos=auto
+  String? negotiateAtmos({required bool atmosSupported}) {
+    if (!atmosSupported) return null;
+    final pref = preferences.dolbyAtmosPreference.toLowerCase();
+    if (pref == 'off' || pref == 'stereo') return null;
+    return 'auto';
   }
 
   /// Extracts and validates verified technical audio metadata from provider stream response.
@@ -222,13 +226,16 @@ class AddonQualityManager {
         : <String>[];
     final atmosFlag = streamJson['atmos'] == true || streamJson['atmos'] == 1;
 
-    if (audioMode == 'DOLBY_ATMOS' || audioModes.contains('DOLBY_ATMOS') || atmosFlag || codec == 'E-AC-3 JOC') {
+    if (audioMode == 'DOLBY_ATMOS' || audioModes.contains('DOLBY_ATMOS') || atmosFlag || codec == 'E-AC-3 JOC' || rawCodec.contains('eac3') || rawCodec.contains('joc')) {
       isDolbyAtmos = true;
+      codec = 'E-AC-3 JOC';
     }
 
     int channels = 2;
     if (isDolbyAtmos) {
       channels = 8; // 7.1.4 object spatial rendering bed
+      bitrateKbps ??= 768;
+      sampleRateHz ??= 48000;
     }
 
     String streamType = 'Direct HTTP';

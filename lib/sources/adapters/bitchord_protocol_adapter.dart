@@ -128,6 +128,7 @@ class BitChordProtocolAdapter extends AddonProtocolAdapter {
               .take(limit)
               .map((t) {
             final isTrackAtmos = t['atmos'] == true ||
+                t['audioMode'] == 'DOLBY_ATMOS' ||
                 (t['audioModes'] is List && (t['audioModes'] as List).contains('DOLBY_ATMOS'));
             return {
               ...t,

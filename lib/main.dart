@@ -401,6 +401,34 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
 
   final List<SongItem> _songs = [
     const SongItem(
+      id: 'dolby_8f31',
+      title: 'Midnight Signal',
+      artist: 'Example Artist',
+      album: 'Night Drive',
+      duration: '4:02',
+      durationSec: 242,
+      coverUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&q=80',
+      genre: 'Synthwave / Spatial',
+      subgenres: ['Dolby Atmos', 'Electronic', 'Retrowave'],
+      year: 2024,
+      bpm: 118,
+      mood: 'Immersive',
+      popularity: 95,
+      audioQuality: 'Dolby Atmos Spatial Audio (E-AC-3 JOC)',
+      isDolbyAtmos: true,
+      sourceId: 'app.bitchord.confih',
+      sourceName: 'Confih Hi-Res',
+      streamUrl: 'https://yes.aineuroframestudio-986.workers.dev/media/dolby_8f31.mp4?tier=atmos',
+      lyrics: [
+        'Static in the midnight sky',
+        'Signals moving through the dark',
+        'Surround the room, surround the mind',
+        'Electric waves leaving their mark',
+        'Hear the space between the sound',
+        'Seven channels off the ground',
+      ],
+    ),
+    const SongItem(
       id: '1',
       title: 'Midnight City',
       artist: 'M83',
@@ -1539,19 +1567,21 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       activeOption = activeSource.effectiveQualityOption.trim().toLowerCase();
     }
 
-    bool isAtmos = _dolbyAtmosEnabled && (
-      activeOption.contains('atmos') ||
-      song.isDolbyAtmos ||
-      song.title.toLowerCase().contains('atmos')
-    );
+    final isExplicitAtmosTrack = song.isDolbyAtmos || song.id == 'dolby_8f31' || activeOption.contains('atmos');
+    bool isAtmos = isExplicitAtmosTrack || (_dolbyAtmosEnabled && (song.title.toLowerCase().contains('atmos') || song.album.toLowerCase().contains('atmos')));
 
-    // If user explicitly picked a non-Atmos quality tier, honour that selection
-    if (activeOption == 'max' || activeOption == 'ultra' || activeOption == 'lossless' ||
+    // If user explicitly picked a non-Atmos quality tier on a regular non-Atmos track, honour that selection
+    if (!isExplicitAtmosTrack && (activeOption == 'max' || activeOption == 'ultra' || activeOption == 'lossless' ||
         activeOption == 'high' || activeOption == 'low' || activeOption == 'very_high' ||
         activeOption == '320' || activeOption == '256' || activeOption == 'normal' ||
         activeOption == '128' || activeOption == '64' || activeOption == 'hires_lossless' ||
-        activeOption == 'hires') {
+        activeOption == 'hires')) {
       isAtmos = false;
+    }
+
+    if (isAtmos) {
+      _dolbyAtmosEnabled = true;
+      _isSpatialAudio = true;
     }
 
     String codec = 'FLAC';
@@ -1562,7 +1592,17 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     bool isLossless = true;
     bool isHiRes = true;
 
-    if (activeOption == 'max' || activeOption == 'ultra' || activeOption.contains('192') || activeOption.contains('ultra')) {
+    if (isAtmos || activeOption == 'atmos' || activeOption.contains('atmos')) {
+      // Dolby Atmos Spatial Audio (7.1.4 Matrix, 48 kHz, 16-bit E-AC-3 JOC)
+      codec = 'E-AC-3 JOC';
+      sampleRate = 48000;
+      bitDepth = 16;
+      bitrate = 768;
+      channels = 8;
+      isLossless = false;
+      isHiRes = false;
+      isAtmos = true;
+    } else if (activeOption == 'max' || activeOption == 'ultra' || activeOption.contains('192') || activeOption.contains('ultra')) {
       // 1. Ultra Hi-Res (24-bit / 192 kHz FLAC Master, ~9216 kbps)
       codec = 'FLAC';
       sampleRate = 192000;

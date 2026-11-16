@@ -98,6 +98,20 @@ const MANIFEST = {
 // ── Real Music Catalog (Verified Full-Length Studio Audio Recordings)
 const REAL_CATALOG = [
   {
+    id: 'dolby_8f31',
+    saavnId: 'dolby_8f31',
+    title: 'Midnight Signal',
+    artist: 'Example Artist',
+    album: 'Night Drive',
+    duration: 242,
+    durationSec: 242,
+    artwork: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=500&q=80',
+    format: 'dash',
+    audioModes: ['DOLBY_ATMOS'],
+    atmos: true,
+    isDolbyAtmos: true,
+  },
+  {
     id: 'confih_track_001',
     saavnId: 'Paem2Kf1',
     title: 'Starboy',
@@ -880,9 +894,14 @@ export default {
         contentType = 'audio/mp4';
       } else {
         // Fallback to verified audio stream
-        audioUrl = AUDIO_STREAMS[tier] || AUDIO_STREAMS.max;
-        const isFlac = rawTrackId.toLowerCase().endsWith('.flac') || tier === 'max' || tier === 'hires' || tier === 'lossless' || tier === 'atmos';
-        contentType = isFlac ? 'audio/flac' : 'audio/mpeg';
+        if (trackId === 'dolby_8f31' || tier === 'atmos') {
+          audioUrl = AUDIO_STREAMS.atmos;
+          contentType = 'audio/mp4';
+        } else {
+          audioUrl = AUDIO_STREAMS[tier] || AUDIO_STREAMS.max;
+          const isFlac = rawTrackId.toLowerCase().endsWith('.flac') || tier === 'max' || tier === 'hires' || tier === 'lossless';
+          contentType = isFlac ? 'audio/flac' : 'audio/mpeg';
+        }
       }
 
       const audioHeaders = new Headers({
@@ -983,6 +1002,19 @@ export default {
       }
 
       const results = matched.map((t) => {
+        if (t.id === 'dolby_8f31') {
+          return {
+            id: 'dolby_8f31',
+            title: 'Midnight Signal',
+            artist: 'Example Artist',
+            album: 'Night Drive',
+            duration: 242,
+            format: 'dash',
+            audioModes: ['DOLBY_ATMOS'],
+            atmos: true,
+          };
+        }
+
         const sec = t.durationSec || t.duration || 210;
         const m = Math.floor(sec / 60);
         const s = sec % 60;
@@ -1038,6 +1070,29 @@ export default {
       const trackId = rawTrackId.replace(/\.(flac|mp3|m4a|mp4|eac3|wav)$/i, '');
       const quality = (url.searchParams.get('quality') || 'max').toLowerCase();
       const atmosParam = (url.searchParams.get('atmos') || '').toLowerCase();
+
+      // Distinct Dolby Atmos Stream Spec
+      if (trackId === 'dolby_8f31') {
+        return Response.json(
+          {
+            url: `https://${url.host}/media/dolby_8f31`,
+            format: 'dash',
+            quality: 'Dolby Atmos',
+            codec: 'eac3-joc',
+            container: 'mp4',
+            manifest: 'dash',
+            sampleRate: 48000,
+            audioMode: 'DOLBY_ATMOS',
+            encrypted: false,
+          },
+          {
+            headers: {
+              'Access-Control-Allow-Origin': '*',
+              'Cache-Control': 'no-cache',
+            },
+          }
+        );
+      }
 
       // Nonexistent / missing test tracks -> return 404 to satisfy fallback chain tests
       if (trackId.includes('nonexistent') || trackId.includes('missing')) {

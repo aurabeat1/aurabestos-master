@@ -92,7 +92,8 @@ class AddonStreamResolver {
       final primary = enabledSources.first;
       final isAtmosTarget = primary.qualityTiers.any((q) => q.toLowerCase().contains('atmos')) ||
           title.toLowerCase().contains('atmos') ||
-          trackId.contains('atmos');
+          trackId.contains('atmos') ||
+          trackId.contains('dolby');
       final isHires = primary.qualityTiers.any((q) =>
           q.toLowerCase().contains('24-bit') ||
           q.toLowerCase().contains('192') ||
