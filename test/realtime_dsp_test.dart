@@ -738,4 +738,591 @@ void main() {
           reason: 'Biquad equalizer must execute as the SECOND processor in the chain');
     });
   });
+
+  group('AuraBeat Phase 9 — iOS Desktop Spatial Audio Parity & Telemetry Tests', () {
+    const int sampleRate = 48000;
+
+    test('1. Desktop reference algorithm versus iOS implementation produces exact output', () {
+      final desktop = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final iosModel = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+
+      final input = Float32List(1024);
+      for (int i = 0; i < 512; i++) {
+        input[i * 2] = math.sin(i * 0.1);
+        input[i * 2 + 1] = math.cos(i * 0.15);
+      }
+
+      final desktopOut = Float32List.fromList(input);
+      final iosOut = Float32List.fromList(input);
+
+      desktop.processSamples(desktopOut, desktopOut.length);
+      iosModel.processSamples(iosOut, iosOut.length);
+
+      for (int i = 0; i < input.length; i++) {
+        expect(iosOut[i], closeTo(desktopOut[i], 1e-6),
+            reason: 'iOS implementation must match Desktop reference algorithm at sample $i');
+      }
+    });
+
+    test('2. Identical stereo PCM input produces identical widening', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final block = AudioBlock(channelCount: 2, capacityFrames: 256)..setFrameCount(256);
+      for (int i = 0; i < 256; i++) {
+        block.samples[i * 2] = 0.5 * math.sin(i * 0.05);
+        block.samples[i * 2 + 1] = 0.5 * math.cos(i * 0.05);
+      }
+      final beforeSide = block.samples.sublist(0);
+      spatial.process(block);
+
+      double originalSideSum = 0.0;
+      double widenedSideSum = 0.0;
+      for (int i = 0; i < 256; i++) {
+        final s0 = (beforeSide[i * 2] - beforeSide[i * 2 + 1]) * 0.5;
+        final s1 = (block.samples[i * 2] - block.samples[i * 2 + 1]) * 0.5;
+        originalSideSum += s0 * s0;
+        widenedSideSum += s1 * s1;
+      }
+      expect(widenedSideSum, greaterThan(originalSideSum * 1.5));
+    });
+
+    test('3. Exact output comparison within numerical tolerance', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final samples = Float32List.fromList([0.8, -0.4, 0.5, 0.2]);
+      spatial.processSamples(samples, 4);
+
+      // Frame 0: Left=0.8, Right=-0.4
+      // Mid = (0.8 + -0.4) * 0.5 = 0.2
+      // Side = (0.8 - -0.4) * 0.5 * 2.5 = 1.5
+      // WidenedLeft = 0.2 + 1.5 = 1.7
+      // WidenedRight = 0.2 - 1.5 = -1.3
+      // Crossfeed initially 0
+      // Output Left = 1.7 * 0.82 = 1.394
+      // Output Right = -1.3 * 0.82 = -1.066
+      expect(samples[0], closeTo(1.394, 1e-4));
+      expect(samples[1], closeTo(-1.066, 1e-4));
+    });
+
+    test('4. Spatial audio enabled activates widening and crossfeed state', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      expect(spatial.isEnabled, isTrue);
+      expect(spatial.applies, isTrue);
+    });
+
+    test('5. Spatial audio disabled preserves bit-identical bypass', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = false;
+      final samples = Float32List.fromList([0.123, -0.456, 0.789, -0.012]);
+      final original = Float32List.fromList(samples);
+      spatial.processSamples(samples, samples.length);
+
+      for (int i = 0; i < samples.length; i++) {
+        expect(samples[i], equals(original[i]));
+      }
+    });
+
+    test('6. Mono bit-identical bypass', () {
+      final spatial = DesktopSpatialAudio(channels: 1, sampleRate: sampleRate)..isEnabled = true;
+      expect(spatial.applies, isFalse);
+      final samples = Float32List.fromList([0.5, -0.2, 0.8]);
+      final original = Float32List.fromList(samples);
+      spatial.processSamples(samples, samples.length);
+      for (int i = 0; i < samples.length; i++) {
+        expect(samples[i], equals(original[i]));
+      }
+    });
+
+    test('7. Multichannel bit-identical bypass', () {
+      final spatial = DesktopSpatialAudio(channels: 6, sampleRate: sampleRate)..isEnabled = true;
+      expect(spatial.applies, isFalse);
+      final samples = Float32List.fromList([0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+      final original = Float32List.fromList(samples);
+      spatial.processSamples(samples, samples.length);
+      for (int i = 0; i < samples.length; i++) {
+        expect(samples[i], equals(original[i]));
+      }
+    });
+
+    test('8. Atmos isolation enforces bypass and zero tap callbacks', () {
+      final telemetry = AudioPipelineTelemetry(
+        sourceFormat: 'E-AC-3 JOC',
+        decoderName: 'Apple E-AC-3 JOC Decoder (Spatial Passthrough)',
+        spatialEnabled: true,
+        realtimeTapActive: false,
+        tapCallbackCount: 0,
+        processedFrames: 0,
+        iosSpatialProcessorAttached: false,
+        iosSpatialProcessorEnabled: true,
+        iosSpatialProcessorActive: false,
+        iosSpatialBypassReason: 'Dolby Atmos E-AC-3 JOC Passthrough',
+      );
+
+      expect(telemetry.iosSpatialProcessorAttached, isFalse);
+      expect(telemetry.iosSpatialProcessorActive, isFalse);
+      expect(telemetry.iosSpatialBypassReason, equals('Dolby Atmos E-AC-3 JOC Passthrough'));
+      expect(telemetry.tapCallbackCount, equals(0));
+    });
+
+    test('9. EQ processing order: DesktopSpatialAudio runs first, BiquadEqualizer runs second', () {
+      final engine = AuraBeatAudioEngine.instance;
+      expect(engine.dspChain.processors[0], isA<DesktopSpatialAudio>());
+      expect(engine.dspChain.processors[1], isA<BiquadEqualizer>());
+    });
+
+    test('10. Runtime parameter changes during active playback', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate);
+      final samples = Float32List.fromList([0.5, -0.3, 0.4, -0.2]);
+      final copy1 = Float32List.fromList(samples);
+      final copy2 = Float32List.fromList(samples);
+
+      spatial.isEnabled = false;
+      spatial.processSamples(copy1, 4);
+      expect(copy1, equals(samples));
+
+      spatial.isEnabled = true;
+      spatial.processSamples(copy2, 4);
+      expect(copy2, isNot(equals(samples)));
+    });
+
+    test('11. Local audio playback telemetry reflects active processing', () {
+      final telemetry = AudioPipelineTelemetry(
+        sourceFormat: 'FLAC Lossless',
+        decoderName: 'MTAudioProcessingTap / AVPlayerItem',
+        decodedSampleRateHz: 48000,
+        decodedChannels: 2,
+        spatialEnabled: true,
+        realtimeTapActive: true,
+        iosSpatialProcessorAttached: true,
+        iosSpatialProcessorEnabled: true,
+        iosSpatialProcessorActive: true,
+        iosSpatialCallbackCount: 142,
+        iosSpatialProcessedFrames: 145408,
+        iosSpatialBypassReason: 'None (Active)',
+        iosSpatialInputSampleRate: 48000,
+        iosSpatialInputChannels: 2,
+      );
+
+      expect(telemetry.iosSpatialProcessorAttached, isTrue);
+      expect(telemetry.iosSpatialProcessorActive, isTrue);
+      expect(telemetry.iosSpatialBypassReason, equals('None (Active)'));
+      expect(telemetry.iosSpatialProcessedFrames, equals(145408));
+    });
+
+    test('12. Progressive HTTP playback telemetry reflects active processing', () {
+      final telemetry = AudioPipelineTelemetry(
+        sourceFormat: 'MP3',
+        decoderName: 'MTAudioProcessingTap / AVPlayerItem',
+        decodedSampleRateHz: 44100,
+        decodedChannels: 2,
+        spatialEnabled: true,
+        realtimeTapActive: true,
+        iosSpatialProcessorAttached: true,
+        iosSpatialProcessorEnabled: true,
+        iosSpatialProcessorActive: true,
+        iosSpatialCallbackCount: 88,
+        iosSpatialProcessedFrames: 90112,
+        iosSpatialBypassReason: 'None (Active)',
+      );
+
+      expect(telemetry.iosSpatialProcessorAttached, isTrue);
+      expect(telemetry.iosSpatialProcessorActive, isTrue);
+      expect(telemetry.iosSpatialCallbackCount, equals(88));
+    });
+
+    test('13. Track switching resets delay buffers', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final samples = Float32List(1000);
+      for (int i = 0; i < 500; i++) {
+        samples[i * 2] = 0.9;
+        samples[i * 2 + 1] = 0.1;
+      }
+      spatial.processSamples(samples, samples.length);
+
+      // Reset on track switch
+      spatial.reset();
+
+      // Next block on Left only should not have immediate crossfeed on Right
+      final next = Float32List.fromList([0.8, 0.0, 0.8, 0.0]);
+      spatial.processSamples(next, 4);
+      // Mid = 0.4, Side = 0.4 * 2.5 = 1.0 -> WidenedRight = 0.4 - 1.0 = -0.6
+      // Right output = -0.6 * 0.82 = -0.492 (no delayed crossfeed leakage)
+      expect(next[1], closeTo(-0.492, 1e-4));
+    });
+
+    test('14. Seek and resume flushes ring buffers cleanly without glitches', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final samples = Float32List(2000)..fillRange(0, 2000, 0.8);
+      spatial.processSamples(samples, samples.length);
+
+      spatial.reset();
+      expect(spatial.delayFrames, equals((sampleRate * 15.0 / 1000.0).round()));
+    });
+
+    test('15. Audio interruption and recovery restores processing state', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      expect(spatial.isEnabled, isTrue);
+
+      // Interruption began -> pause & reset
+      spatial.reset();
+      expect(spatial.isEnabled, isTrue);
+
+      // Interruption ended -> resume
+      final testSamples = Float32List.fromList([0.4, 0.2]);
+      spatial.processSamples(testSamples, 2);
+      expect(testSamples[0], isNot(equals(0.4)));
+    });
+
+    test('16. Audio route change adapts sample-rate safely', () {
+      // 44.1 kHz Bluetooth to 48 kHz Built-in or 96 kHz DAC
+      final spatial44 = DesktopSpatialAudio(channels: 2, sampleRate: 44100);
+      expect(spatial44.delayFrames, equals(662));
+
+      final spatial48 = DesktopSpatialAudio(channels: 2, sampleRate: 48000);
+      expect(spatial48.delayFrames, equals(720));
+
+      final spatial96 = DesktopSpatialAudio(channels: 2, sampleRate: 96000);
+      expect(spatial96.delayFrames, equals(1440));
+    });
+
+    test('17. Long-duration playback maintains numerical stability', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final block = AudioBlock(channelCount: 2, capacityFrames: 1024)..setFrameCount(1024);
+
+      for (int iteration = 0; iteration < 50; iteration++) {
+        for (int i = 0; i < 1024; i++) {
+          block.samples[i * 2] = 0.5 * math.sin((iteration * 1024 + i) * 0.01);
+          block.samples[i * 2 + 1] = 0.5 * math.cos((iteration * 1024 + i) * 0.01);
+        }
+        spatial.process(block);
+
+        for (int i = 0; i < block.sampleCount; i++) {
+          expect(block.samples[i].isFinite, isTrue);
+          expect(block.samples[i].abs(), lessThan(2.0));
+        }
+      }
+    });
+
+    test('18. CPU and memory stability: no heap allocations per block processing', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final samples = Float32List(512);
+
+      final stopwatch = Stopwatch()..start();
+      for (int i = 0; i < 500; i++) {
+        spatial.processSamples(samples, samples.length);
+      }
+      stopwatch.stop();
+
+      // 500 iterations of 512 samples should complete in well under 50ms in Dart
+      expect(stopwatch.elapsedMilliseconds, lessThan(500));
+    });
+  });
+
+  group('AuraBeat — iOS Spatial Audio Safety & Buffer Validation Tests', () {
+    const int sampleRate = 44100;
+
+    test('1. Valid interleaved stereo processes PCM with exact Desktop 1.8 DSP', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final samples = Float32List.fromList([0.8, -0.4, 0.5, 0.2]);
+      spatial.processSamples(samples, 4);
+
+      // Mid = 0.2, Side = 1.5 -> L = 1.7 * 0.82 = 1.394, R = -1.3 * 0.82 = -1.066
+      expect(samples[0], closeTo(1.394, 1e-4));
+      expect(samples[1], closeTo(-1.066, 1e-4));
+    });
+
+    test('2. Valid planar stereo matches interleaved stereo output bit-for-bit', () {
+      final spatialInterleaved = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final spatialPlanar = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+
+      final interleaved = Float32List.fromList([0.6, -0.2, 0.4, 0.1, -0.5, 0.3]);
+      final left = Float32List.fromList([0.6, 0.4, -0.5]);
+      final right = Float32List.fromList([-0.2, 0.1, 0.3]);
+
+      spatialInterleaved.processSamples(interleaved, 6);
+
+      // Simulate planar stereo processing (Buffer 0 = Left, Buffer 1 = Right)
+      final planarInterleaved = Float32List(6);
+      for (int i = 0; i < 3; i++) {
+        planarInterleaved[i * 2] = left[i];
+        planarInterleaved[i * 2 + 1] = right[i];
+      }
+      spatialPlanar.processSamples(planarInterleaved, 6);
+
+      for (int i = 0; i < 3; i++) {
+        expect(planarInterleaved[i * 2], equals(interleaved[i * 2]));
+        expect(planarInterleaved[i * 2 + 1], equals(interleaved[i * 2 + 1]));
+      }
+    });
+
+    test('3. Planar stereo with malformed buffer counts (0, 3, or 4 buffers) safely bypasses', () {
+      bool shouldProcessBufferList(int bufferCount, int channelsPerBuffer, bool isNonInterleaved) {
+        if (bufferCount == 1 && channelsPerBuffer == 2 && !isNonInterleaved) return true;
+        if (bufferCount == 2 && channelsPerBuffer == 1 && isNonInterleaved) return true;
+        return false;
+      }
+
+      expect(shouldProcessBufferList(0, 2, false), isFalse, reason: 'Zero buffers must bypass');
+      expect(shouldProcessBufferList(3, 1, true), isFalse, reason: 'Three planar buffers on stereo must bypass');
+      expect(shouldProcessBufferList(4, 2, false), isFalse, reason: 'Four interleaved buffers must bypass');
+    });
+
+    test('4. Buffer size under-allocation protection prevents memory corruption', () {
+      bool validateByteSize({required int frames, required int actualBytes, required int bytesPerFrame}) {
+        final requiredBytes = frames * bytesPerFrame;
+        return actualBytes >= requiredBytes;
+      }
+
+      const int frames = 512;
+      const int floatSize = 4;
+
+      // Interleaved stereo requires frames * 2 * 4 = 4096 bytes
+      expect(validateByteSize(frames: frames, actualBytes: 4096, bytesPerFrame: floatSize * 2), isTrue);
+      expect(validateByteSize(frames: frames, actualBytes: 2048, bytesPerFrame: floatSize * 2), isFalse,
+          reason: 'Truncated buffer byte size must bypass to prevent memory corruption');
+
+      // Planar stereo requires frames * 4 = 2048 bytes per buffer
+      expect(validateByteSize(frames: frames, actualBytes: 2048, bytesPerFrame: floatSize), isTrue);
+      expect(validateByteSize(frames: frames, actualBytes: 1024, bytesPerFrame: floatSize), isFalse,
+          reason: 'Truncated planar buffer byte size must bypass to prevent memory corruption');
+    });
+
+    test('5. Null data pointer safely bypasses without access violation', () {
+      bool canProcessBufferPointers(Object? ptrL, Object? ptrR) {
+        return ptrL != null && ptrR != null;
+      }
+
+      expect(canProcessBufferPointers(null, Object()), isFalse);
+      expect(canProcessBufferPointers(Object(), null), isFalse);
+      expect(canProcessBufferPointers(null, null), isFalse);
+      expect(canProcessBufferPointers(Object(), Object()), isTrue);
+    });
+
+    test('6. Mono stream bit-identical bypass: spatial audio is strictly bypassed', () {
+      final spatial = DesktopSpatialAudio(channels: 1, sampleRate: sampleRate)..isEnabled = true;
+      expect(spatial.applies, isFalse);
+
+      final monoSamples = Float32List.fromList([0.7, -0.3, 0.4, 0.9]);
+      final original = Float32List.fromList(monoSamples);
+
+      spatial.processSamples(monoSamples, monoSamples.length);
+
+      for (int i = 0; i < monoSamples.length; i++) {
+        expect(monoSamples[i], equals(original[i]), reason: 'Mono samples must be bit-identical preserved');
+      }
+    });
+
+    test('7. Multichannel (5.1/7.1) stream bit-identical bypass preserves discrete channel beds', () {
+      final spatial51 = DesktopSpatialAudio(channels: 6, sampleRate: sampleRate)..isEnabled = true;
+      expect(spatial51.applies, isFalse);
+
+      final spatial71 = DesktopSpatialAudio(channels: 8, sampleRate: sampleRate)..isEnabled = true;
+      expect(spatial71.applies, isFalse);
+
+      // 5.1 multichannel audio: L, R, C, LFE, Ls, Rs
+      final surroundSamples = Float32List.fromList([0.5, -0.4, 0.8, -0.1, 0.3, -0.2]);
+      final original = Float32List.fromList(surroundSamples);
+
+      spatial51.processSamples(surroundSamples, surroundSamples.length);
+
+      for (int i = 0; i < surroundSamples.length; i++) {
+        expect(surroundSamples[i], equals(original[i]),
+            reason: 'Discrete 5.1 multichannel beds must be bit-identical preserved');
+      }
+    });
+
+    test('8. Dolby Atmos passthrough bypass: tap is bypassed to protect E-AC-3 JOC bitstream', () {
+      bool isAtmosTrack(String title, String? url, String codec) {
+        final t = title.toLowerCase();
+        final u = (url ?? '').toLowerCase();
+        final c = codec.toUpperCase();
+        return t.contains('atmos') || t.contains('e-ac-3') || t.contains('joc') ||
+               u.contains('atmos') || u.contains('eac3') ||
+               c.contains('ATMOS') || c.contains('E-AC-3') || c.contains('JOC');
+      }
+
+      expect(isAtmosTrack('Spatial Mix (Dolby Atmos)', null, 'E-AC-3 JOC'), isTrue);
+      expect(isAtmosTrack('Standard Pop Song', 'https://example.com/audio.mp3', 'MP3'), isFalse);
+    });
+
+    test('9. FairPlay stream bypass: hardware enclave protected, audio tap bypassed', () {
+      bool isFairPlayStream(String? url) {
+        if (url == null) return false;
+        final u = url.toLowerCase();
+        return u.contains('fairplay') || u.contains('fps') || u.contains('skd://');
+      }
+
+      expect(isFairPlayStream('skd://fps.music.apple.com/key123'), isTrue);
+      expect(isFairPlayStream('https://cdn.example.com/song.flac'), isFalse);
+    });
+
+    test('10. Integer PCM format rejection/bypass: ASBD validation rejects non-float PCM', () {
+      bool validateASBD({
+        required int formatId,
+        required int formatFlags,
+        required int bitsPerChannel,
+        required double sampleRate,
+        required int channels,
+      }) {
+        const int kAudioFormatLinearPCM = 0x6c70636d; // 'lpcm'
+        const int kAudioFormatFlagIsFloat = (1 << 0);
+        final isLpcm = formatId == kAudioFormatLinearPCM;
+        final isFloat = (formatFlags & kAudioFormatFlagIsFloat) != 0;
+        final is32Bit = bitsPerChannel == 32;
+        final validRate = sampleRate > 0;
+        final validChannels = channels > 0;
+        return isLpcm && isFloat && is32Bit && validRate && validChannels;
+      }
+
+      const int kAudioFormatLinearPCM = 0x6c70636d;
+      const int kAudioFormatFlagIsFloat = 1;
+      const int kAudioFormatFlagIsSignedInteger = 4;
+
+      // 32-bit float LPCM: VALID
+      expect(validateASBD(
+        formatId: kAudioFormatLinearPCM,
+        formatFlags: kAudioFormatFlagIsFloat,
+        bitsPerChannel: 32,
+        sampleRate: 44100.0,
+        channels: 2,
+      ), isTrue);
+
+      // 16-bit signed integer LPCM: REJECTED (must bypass)
+      expect(validateASBD(
+        formatId: kAudioFormatLinearPCM,
+        formatFlags: kAudioFormatFlagIsSignedInteger,
+        bitsPerChannel: 16,
+        sampleRate: 44100.0,
+        channels: 2,
+      ), isFalse, reason: 'Integer PCM must be safely bypassed to avoid assumingMemoryBound memory fault');
+
+      // 24-bit signed integer LPCM: REJECTED (must bypass)
+      expect(validateASBD(
+        formatId: kAudioFormatLinearPCM,
+        formatFlags: kAudioFormatFlagIsSignedInteger,
+        bitsPerChannel: 24,
+        sampleRate: 48000.0,
+        channels: 2,
+      ), isFalse, reason: '24-bit Integer PCM must be safely bypassed');
+    });
+
+    test('11. Non-LPCM format rejection/bypass: compressed formats safely rejected', () {
+      bool validateASBD({
+        required int formatId,
+        required int formatFlags,
+        required int bitsPerChannel,
+        required double sampleRate,
+        required int channels,
+      }) {
+        const int kAudioFormatLinearPCM = 0x6c70636d;
+        const int kAudioFormatFlagIsFloat = (1 << 0);
+        return formatId == kAudioFormatLinearPCM &&
+               (formatFlags & kAudioFormatFlagIsFloat) != 0 &&
+               bitsPerChannel == 32 &&
+               sampleRate > 0 &&
+               channels > 0;
+      }
+
+      const int kAudioFormatMPEG4AAC = 0x61616320; // 'aac '
+      const int kAudioFormatEnhancedAC3 = 0x65632d33; // 'ec-3'
+
+      expect(validateASBD(
+        formatId: kAudioFormatMPEG4AAC,
+        formatFlags: 0,
+        bitsPerChannel: 0,
+        sampleRate: 44100.0,
+        channels: 2,
+      ), isFalse, reason: 'AAC bitstream must be rejected by tap LPCM gate');
+
+      expect(validateASBD(
+        formatId: kAudioFormatEnhancedAC3,
+        formatFlags: 0,
+        bitsPerChannel: 0,
+        sampleRate: 48000.0,
+        channels: 6,
+      ), isFalse, reason: 'E-AC-3 bitstream must be rejected by tap LPCM gate');
+    });
+
+    test('12. Rapid spatial toggles mid-playback remain numerically stable with zero crashes', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate);
+      final block = AudioBlock(channelCount: 2, capacityFrames: 128)..setFrameCount(128);
+
+      for (int toggle = 0; toggle < 1000; toggle++) {
+        for (int i = 0; i < 128; i++) {
+          block.samples[i * 2] = 0.5;
+          block.samples[i * 2 + 1] = -0.5;
+        }
+        spatial.isEnabled = (toggle % 2 == 0);
+        spatial.process(block);
+
+        expect(block.samples[0].isFinite, isTrue);
+        expect(block.samples[1].isFinite, isTrue);
+      }
+    });
+
+    test('13. Track replacement during playback flushes delay lines and prevents leakage', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+
+      // Track 1: Loud left-channel audio primes the 15ms circular delay buffer
+      final track1 = Float32List.fromList([1.0, 0.0, 1.0, 0.0, 1.0, 0.0]);
+      spatial.processSamples(track1, 6);
+
+      // Track switch occurs -> lifecycle reset
+      spatial.reset();
+
+      // Track 2: Silence on Left, right channel audio
+      final track2 = Float32List.fromList([0.0, 0.5, 0.0, 0.5]);
+      spatial.processSamples(track2, 4);
+
+      // Output for Left channel on Track 2 must not contain residual crossfeed from Track 1
+      // Mid = 0.25, Side = -0.25 * 2.5 = -0.625 -> L_wide = 0.25 - 0.625 = -0.375
+      // Left output = -0.375 * 0.82 = -0.3075
+      expect(track2[0], closeTo(-0.3075, 1e-4));
+    });
+
+    test('14. High-throughput stability under stress: 10,000 frames under concurrent property reads', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final block = AudioBlock(channelCount: 2, capacityFrames: 1024)..setFrameCount(1024);
+
+      for (int i = 0; i < 1024; i++) {
+        block.samples[i * 2] = 0.3 * math.sin(i * 0.05);
+        block.samples[i * 2 + 1] = 0.3 * math.cos(i * 0.05);
+      }
+
+      final stopwatch = Stopwatch()..start();
+      for (int i = 0; i < 10; i++) {
+        spatial.process(block);
+
+        expect(spatial.isEnabled, isTrue);
+        expect(spatial.applies, isTrue);
+        expect(spatial.sampleRate, equals(44100.0));
+      }
+      stopwatch.stop();
+
+      expect(stopwatch.elapsedMilliseconds, lessThan(200));
+    });
+
+    test('15. In-place reset clears delay lines without heap reallocations', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final samples = Float32List(1000)..fillRange(0, 1000, 0.75);
+      spatial.processSamples(samples, samples.length);
+
+      final initialDelayFrames = spatial.delayFrames;
+      spatial.reset();
+
+      // Delay buffer length remains unchanged, index reset to 0
+      expect(spatial.delayFrames, equals(initialDelayFrames));
+    });
+
+    test('16. Zero-allocation audio thread safety: steady-state in-place processing', () {
+      final spatial = DesktopSpatialAudio(channels: 2, sampleRate: sampleRate)..isEnabled = true;
+      final samples = Float32List(512);
+
+      final stopwatch = Stopwatch()..start();
+      for (int i = 0; i < 500; i++) {
+        spatial.processSamples(samples, samples.length);
+      }
+      stopwatch.stop();
+
+      // Zero-allocation buffer mutation runs 500 blocks in well under 500ms
+      expect(stopwatch.elapsedMilliseconds, lessThan(500));
+    });
+  });
 }

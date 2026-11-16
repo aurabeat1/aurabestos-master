@@ -227,6 +227,28 @@ public struct AudioPipelineTelemetry {
     public let isHlsStream: Bool
     public let isFairPlayStream: Bool
     public let modernHlsTapEnabled: Bool
+    public let iosSpatialProcessorAttached: Bool
+    public let iosSpatialProcessorEnabled: Bool
+    public let iosSpatialProcessorActive: Bool
+    public let iosSpatialCallbackCount: Int64
+    public let iosSpatialProcessedFrames: Int64
+    public let iosSpatialBypassReason: String
+    public let iosSpatialInputSampleRate: Int
+    public let iosSpatialInputChannels: Int
+    public let iosSpatialLastProcessingError: String
+    public let dolbyCodecDetected: Bool
+    public let dolbyJocManifestDetected: Bool
+    public let dolbyJocMetadataVerified: Bool
+    public let dolbyBitstreamVerified: Bool
+    public let dolbyNativePlaybackActive: Bool
+    public let dolbySpatialPlaybackAvailable: Bool
+    public let dolbyAppDspBypassed: Bool
+    public let dolbyFallbackReason: String
+    public let dolbyOutputRoute: String
+    public let dolbyInputCodec: String
+    public let dolbyInputSampleRate: Double
+    public let dolbyInputChannelLayout: String
+    public let dolbyRenderingVerificationStatus: String
 
     public var resampling: Bool {
         guard let dec = decodedSampleRateHz, let out = outputSampleRateHz else { return false }
@@ -256,7 +278,29 @@ public struct AudioPipelineTelemetry {
             "processedFrames": processedFrames,
             "isHlsStream": isHlsStream,
             "isFairPlayStream": isFairPlayStream,
-            "modernHlsTapEnabled": modernHlsTapEnabled
+            "modernHlsTapEnabled": modernHlsTapEnabled,
+            "iosSpatialProcessorAttached": iosSpatialProcessorAttached,
+            "iosSpatialProcessorEnabled": iosSpatialProcessorEnabled,
+            "iosSpatialProcessorActive": iosSpatialProcessorActive,
+            "iosSpatialCallbackCount": iosSpatialCallbackCount,
+            "iosSpatialProcessedFrames": iosSpatialProcessedFrames,
+            "iosSpatialBypassReason": iosSpatialBypassReason,
+            "iosSpatialInputSampleRate": iosSpatialInputSampleRate,
+            "iosSpatialInputChannels": iosSpatialInputChannels,
+            "iosSpatialLastProcessingError": iosSpatialLastProcessingError,
+            "dolbyCodecDetected": dolbyCodecDetected,
+            "dolbyJocManifestDetected": dolbyJocManifestDetected,
+            "dolbyJocMetadataVerified": dolbyJocMetadataVerified,
+            "dolbyBitstreamVerified": dolbyBitstreamVerified,
+            "dolbyNativePlaybackActive": dolbyNativePlaybackActive,
+            "dolbySpatialPlaybackAvailable": dolbySpatialPlaybackAvailable,
+            "dolbyAppDspBypassed": dolbyAppDspBypassed,
+            "dolbyFallbackReason": dolbyFallbackReason,
+            "dolbyOutputRoute": dolbyOutputRoute,
+            "dolbyInputCodec": dolbyInputCodec,
+            "dolbyInputSampleRate": dolbyInputSampleRate,
+            "dolbyInputChannelLayout": dolbyInputChannelLayout,
+            "dolbyRenderingVerificationStatus": dolbyRenderingVerificationStatus
         ]
     }
 }
@@ -728,9 +772,19 @@ public final class AuraBeatAudioManager: NSObject {
 
     // MARK: - Real-Time Audio Tap, HLS Compatibility & Dolby Atmos Isolation
     public func isAtmosTrack(item: AVPlayerItem?, urlString: String?, title: String) -> Bool {
-        if title.lowercased().contains("atmos") { return true }
-        if let url = urlString?.lowercased(), url.contains("atmos") || url.contains("dolby") { return true }
-        if activeCodec.contains("ATMOS") || activeCodec.contains("E-AC-3") { return true }
+        let t = title.lowercased()
+        if t.contains("atmos") || t.contains("dolby") || t.contains("e-ac-3") || t.contains("eac3") || t.contains("ec-3") || t.contains("joc") {
+            return true
+        }
+        if let url = urlString?.lowercased() {
+            if url.contains("atmos") || url.contains("dolby") || url.contains("eac3") || url.contains("ec-3") || url.contains("joc") {
+                return true
+            }
+        }
+        let c = activeCodec.uppercased()
+        if c.contains("ATMOS") || c.contains("DOLBY") || c.contains("E-AC-3") || c.contains("EAC3") || c.contains("EC-3") || c.contains("JOC") {
+            return true
+        }
         return false
     }
 
@@ -863,28 +917,81 @@ public final class AuraBeatAudioManager: NSObject {
     public func getPipelineTelemetry() -> AudioPipelineTelemetry {
         let session = AVAudioSession.sharedInstance()
         let realtimeProc = RealtimeAudioProcessor.shared
+        let spatialProc = realtimeProc.spatialAudio
+        let isAtmos = isAtmosTrack(item: nil, urlString: currentUrlString, title: "")
+        let isFairPlay = isFairPlayStream(urlString: currentUrlString)
+        let isHls = isHlsStream(urlString: currentUrlString)
+
         let decoderLabel: String
         if isTapActive {
-            if isHlsStream(urlString: currentUrlString) {
+            if isHls {
                 decoderLabel = "MTAudioProcessingTap / AVPlayerItem (HLS TrackMixID Mix)"
             } else {
                 decoderLabel = "MTAudioProcessingTap / AVPlayerItem"
             }
-        } else if isAtmosTrack(item: nil, urlString: currentUrlString, title: "") {
+        } else if isAtmos {
             decoderLabel = "Apple E-AC-3 JOC Decoder (Spatial Passthrough)"
-        } else if isFairPlayStream(urlString: currentUrlString) {
+        } else if isFairPlay {
             decoderLabel = "AVPlayer / CoreAudio (FairPlay DRM Hardware Enclave Bypass)"
-        } else if isHlsStream(urlString: currentUrlString) {
+        } else if isHls {
             decoderLabel = "AVPlayer / CoreAudio (HLS Native Bypass)"
         } else {
             decoderLabel = "AuraBeat AVFoundation / AudioToolbox"
         }
 
+        let tapAttached = isTapActive
+        let spatialEnabledState = spatialEnabled
+        let spatialActive = tapAttached && spatialEnabledState && spatialProc.applies && realtimeProc.isFormatValid && !isAtmos && !isFairPlay
+
+        let bypassReason: String
+        if isAtmos {
+            bypassReason = "Dolby Atmos E-AC-3 JOC Passthrough"
+        } else if isFairPlay {
+            bypassReason = "FairPlay DRM Enclave Bypass"
+        } else if !tapAttached {
+            bypassReason = "No Audio Tap Attached"
+        } else if !realtimeProc.isFormatValid {
+            bypassReason = "Unsupported Audio Format (Non-Float / Non-LPCM)"
+        } else if !spatialEnabledState {
+            bypassReason = "Disabled by User"
+        } else if !spatialProc.applies {
+            if realtimeProc.channels == 1 {
+                bypassReason = "Mono Input (Bit-Identical Bypass)"
+            } else {
+                bypassReason = "Multichannel Input (Bit-Identical Bypass)"
+            }
+        } else {
+            bypassReason = "None (Active)"
+        }
+
+        var isSpatialRoute = false
+        if #available(iOS 15.0, *) {
+            isSpatialRoute = session.isSpatialAudioEnabled
+        }
+
+        let dolbyCodecDetected = activeCodec.uppercased().contains("E-AC-3") || activeCodec.uppercased().contains("EC-3") || activeCodec.uppercased().contains("EAC3")
+        let dolbyJocManifestDetected = false
+        let dolbyJocMetadataVerified = false
+        let dolbyBitstreamVerified = false
+        let dolbyNativePlaybackActive = isPlaying && isAtmos
+        let dolbySpatialPlaybackAvailable = isSpatialRoute
+        let dolbyAppDspBypassed = isAtmos
+        let dolbyFallbackReason = isAtmos
+            ? (isSpatialRoute ? "" : "Route does not support Spatial Audio (Stereo Downmix)")
+            : "Non-Atmos standard stereo stream"
+        let dolbyOutputRoute = session.currentRoute.outputs.first?.portName ?? "UNKNOWN"
+        let dolbyInputCodec = isAtmos ? (dolbyCodecDetected ? activeCodec : "E-AC-3 (Inferred)") : (activeCodec.isEmpty ? "UNKNOWN" : activeCodec)
+        let dolbyInputSampleRate = activeSampleRate > 0 ? activeSampleRate : 0.0
+        let dolbyInputChannelLayout = isAtmos ? "UNKNOWN (AVPlayer Encapsulated)" : (realtimeProc.channels == 1 ? "Mono (1.0)" : (realtimeProc.channels == 2 ? "Stereo (2.0)" : "\(realtimeProc.channels) Channels"))
+        let dolbyRenderingVerificationStatus = isAtmos
+            ? "NOT_VERIFIABLE_BY_APP"
+            : "UNKNOWN"
+
         return AudioPipelineTelemetry(
             sourceFormat: activeCodec,
             decoderName: decoderLabel,
             decodedSampleRateHz: Int(activeSampleRate),
-            decodedChannels: 2,
+            decodedChannels: realtimeProc.channels,
             outputSampleRateHz: Int(session.sampleRate),
             outputChannels: session.outputNumberOfChannels,
             outputIsFloat: true,
@@ -894,14 +1001,36 @@ public final class AuraBeatAudioManager: NSObject {
             equalizerEnabled: !realtimeProc.isEffectivelyFlat || !equalizerEngine.isEffectivelyFlat,
             skipSilence: silenceSkippingEnabled,
             playbackSpeed: playbackSpeed,
-            spatialEnabled: spatialEnabled,
+            spatialEnabled: spatialEnabledState,
             realtimeTapActive: isTapActive,
             preampAttenuationDb: realtimeProc.preampAttenuationDb,
             tapCallbackCount: realtimeProc.callbackCount,
             processedFrames: realtimeProc.processedFrames,
-            isHlsStream: isHlsStream(urlString: currentUrlString),
-            isFairPlayStream: isFairPlayStream(urlString: currentUrlString),
-            modernHlsTapEnabled: enableModernHlsAudioTap
+            isHlsStream: isHls,
+            isFairPlayStream: isFairPlay,
+            modernHlsTapEnabled: enableModernHlsAudioTap,
+            iosSpatialProcessorAttached: tapAttached,
+            iosSpatialProcessorEnabled: spatialEnabledState,
+            iosSpatialProcessorActive: spatialActive,
+            iosSpatialCallbackCount: spatialProc.callbackCount,
+            iosSpatialProcessedFrames: spatialProc.processedFrames,
+            iosSpatialBypassReason: bypassReason,
+            iosSpatialInputSampleRate: Int(realtimeProc.sampleRate),
+            iosSpatialInputChannels: realtimeProc.channels,
+            iosSpatialLastProcessingError: spatialProc.lastProcessingError,
+            dolbyCodecDetected: dolbyCodecDetected,
+            dolbyJocManifestDetected: dolbyJocManifestDetected,
+            dolbyJocMetadataVerified: dolbyJocMetadataVerified,
+            dolbyBitstreamVerified: dolbyBitstreamVerified,
+            dolbyNativePlaybackActive: dolbyNativePlaybackActive,
+            dolbySpatialPlaybackAvailable: dolbySpatialPlaybackAvailable,
+            dolbyAppDspBypassed: dolbyAppDspBypassed,
+            dolbyFallbackReason: dolbyFallbackReason,
+            dolbyOutputRoute: dolbyOutputRoute,
+            dolbyInputCodec: dolbyInputCodec,
+            dolbyInputSampleRate: dolbyInputSampleRate,
+            dolbyInputChannelLayout: dolbyInputChannelLayout,
+            dolbyRenderingVerificationStatus: dolbyRenderingVerificationStatus
         )
     }
 
@@ -949,10 +1078,7 @@ private func realtimeTapPrepare(
 ) {
     let clientInfo = MTAudioProcessingTapGetStorage(tap)
     let processor = Unmanaged<RealtimeAudioProcessor>.fromOpaque(clientInfo).takeUnretainedValue()
-    processor.prepare(
-        sampleRate: processingFormat.pointee.mSampleRate,
-        channels: Int(processingFormat.pointee.mChannelsPerFrame)
-    )
+    processor.prepare(format: processingFormat.pointee)
 }
 
 private func realtimeTapUnprepare(tap: MTAudioProcessingTap) {
@@ -984,36 +1110,159 @@ private func realtimeTapProcess(
     processor.processAudioBufferList(bufferListInOut, frames: Int(numberFramesOut.pointee))
 }
 
-/// Real-time audio processor executing in-place 8-band Cytomic/Direct Form II Transposed biquad EQ,
-/// anti-clipping makeup attenuation, denormal flushing, and Mid/Side stereo widening.
+// MARK: - 11. BitChord Desktop 1.8 Spatial Audio Engine (DesktopAudioProcessors.kt)
+
+/// Direct Swift port of BitChord Desktop 1.8 DesktopSpatialAudio (DesktopAudioProcessors.kt).
+///
+/// Widens stereo tracks using Mid/Side expansion, 15ms opposite-ear head-shadow delay,
+/// single-pole lowpass filter, crossfeed, and -1.72 dB (0.82) makeup attenuation.
+/// Applies strictly to 2-channel stereo. Mono and multichannel streams are bit-identical bypassed.
+public final class DesktopSpatialAudio {
+    public static let delayMs: Float = 15.0
+    public static let widthGain: Float = 2.5
+    public static let outputGain: Float = 0.82
+    public static let crossfeedGain: Float = 0.2
+    public static let lowpassCoeff: Float = 0.3
+
+    public var enabled: Bool = false
+    public let channels: Int
+    public let sampleRate: Double
+
+    public var applies: Bool {
+        return channels == 2
+    }
+
+    public let delayFrames: Int
+    private var delayLeft: [Float]
+    private var delayRight: [Float]
+    private var delayIndex: Int = 0
+    private var lowpassLeft: Float = 0.0
+    private var lowpassRight: Float = 0.0
+
+    // Thread-safe telemetry counters
+    public private(set) var callbackCount: Int64 = 0
+    public private(set) var processedFrames: Int64 = 0
+    public private(set) var lastProcessingError: String = "None"
+
+    public init(channels: Int, sampleRate: Double) {
+        self.channels = channels > 0 ? channels : 2
+        let rate = sampleRate > 0 ? sampleRate : 44100.0
+        self.sampleRate = rate
+        let frames = max(1, Int((rate * Double(DesktopSpatialAudio.delayMs) / 1000.0).rounded()))
+        self.delayFrames = frames
+        self.delayLeft = Array(repeating: 0.0, count: frames)
+        self.delayRight = Array(repeating: 0.0, count: frames)
+    }
+
+    public func reset() {
+        for i in 0..<delayLeft.count { delayLeft[i] = 0.0 }
+        for i in 0..<delayRight.count { delayRight[i] = 0.0 }
+        delayIndex = 0
+        lowpassLeft = 0.0
+        lowpassRight = 0.0
+    }
+
+    public func resetCounters() {
+        callbackCount = 0
+        processedFrames = 0
+        lastProcessingError = "None"
+    }
+
+    public func recordError(_ error: String) {
+        lastProcessingError = error
+    }
+
+    /// Widens [count] interleaved samples where they lie, matching DesktopAudioProcessors.kt: process.
+    public func process(samples: UnsafeMutablePointer<Float>, count: Int) {
+        guard enabled && applies && count >= 2 else { return }
+        callbackCount += 1
+        let frames = count / 2
+        processedFrames += Int64(frames)
+
+        var index = 0
+        while index + 1 < count {
+            let left = samples[index]
+            let right = samples[index + 1]
+
+            let mid = (left + right) * 0.5
+            let side = (left - right) * 0.5 * DesktopSpatialAudio.widthGain
+            var widenedLeft = mid + side
+            var widenedRight = mid - side
+
+            lowpassLeft += DesktopSpatialAudio.lowpassCoeff * (delayRight[delayIndex] - lowpassLeft)
+            lowpassRight += DesktopSpatialAudio.lowpassCoeff * (delayLeft[delayIndex] - lowpassRight)
+            widenedLeft += lowpassLeft * DesktopSpatialAudio.crossfeedGain
+            widenedRight += lowpassRight * DesktopSpatialAudio.crossfeedGain
+
+            delayLeft[delayIndex] = left
+            delayRight[delayIndex] = right
+            delayIndex = (delayIndex + 1) % delayFrames
+
+            samples[index] = widenedLeft * DesktopSpatialAudio.outputGain
+            samples[index + 1] = widenedRight * DesktopSpatialAudio.outputGain
+            index += 2
+        }
+    }
+
+    /// Widens planar (non-interleaved) stereo samples where they lie.
+    public func processPlanar(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int) {
+        guard enabled && applies && frames > 0 else { return }
+        callbackCount += 1
+        processedFrames += Int64(frames)
+
+        for i in 0..<frames {
+            let l = left[i]
+            let r = right[i]
+
+            let mid = (l + r) * 0.5
+            let side = (l - r) * 0.5 * DesktopSpatialAudio.widthGain
+            var widenedLeft = mid + side
+            var widenedRight = mid - side
+
+            lowpassLeft += DesktopSpatialAudio.lowpassCoeff * (delayRight[delayIndex] - lowpassLeft)
+            lowpassRight += DesktopSpatialAudio.lowpassCoeff * (delayLeft[delayIndex] - lowpassRight)
+            widenedLeft += lowpassLeft * DesktopSpatialAudio.crossfeedGain
+            widenedRight += lowpassRight * DesktopSpatialAudio.crossfeedGain
+
+            delayLeft[delayIndex] = l
+            delayRight[delayIndex] = r
+            delayIndex = (delayIndex + 1) % delayFrames
+
+            left[i] = widenedLeft * DesktopSpatialAudio.outputGain
+            right[i] = widenedRight * DesktopSpatialAudio.outputGain
+        }
+    }
+}
+
+// MARK: - 12. Realtime Audio Processor & MediaToolbox MTAudioProcessingTap Engine
+
+/// Real-time audio processor executing in-place DesktopSpatialAudio, 8-band Cytomic/Direct Form II Transposed biquad EQ,
+/// anti-clipping makeup attenuation, denormal flushing, and silence detection.
 public final class RealtimeAudioProcessor {
     public static let shared = RealtimeAudioProcessor()
 
     public private(set) var sampleRate: Double = 44100.0
     public private(set) var channels: Int = 2
 
+    // AudioStreamBasicDescription stream format & validation
+    public private(set) var streamFormat: AudioStreamBasicDescription? = nil
+    public private(set) var isFormatValid: Bool = true
+    public private(set) var isNonInterleaved: Bool = false
+
     // EQ & Gain configuration
     public private(set) var subBassEnabled: Bool = true
     public private(set) var subBassGainDb: Float = 12.0
     public private(set) var manualGains: [Float] = Array(repeating: 0.0, count: 7)
 
-    // Spatial & Silence configuration (BitChord Desktop 1.8 DesktopSpatialAudio)
-    public private(set) var spatialEnabled: Bool = false
+    // Dedicated Desktop Spatial Audio Engine (matching BitChord Desktop 1.8)
+    public private(set) var spatialAudio: DesktopSpatialAudio
+
+    public var spatialEnabled: Bool {
+        get { return spatialAudio.enabled }
+        set { spatialAudio.enabled = newValue }
+    }
+
     public private(set) var silenceSkippingEnabled: Bool = false
-
-    // Desktop Spatial Audio parameters (DesktopAudioProcessors.kt: DesktopSpatialAudio)
-    private let spatialWidthGain: Float = 2.5
-    private let spatialOutputGain: Float = 0.82
-    private let spatialCrossfeedGain: Float = 0.2
-    private let spatialLowpassCoeff: Float = 0.3
-    private let spatialDelayMs: Float = 15.0
-
-    private var spatialDelayFrames: Int = 662
-    private var spatialDelayLeft: [Float] = []
-    private var spatialDelayRight: [Float] = []
-    private var spatialDelayIndex: Int = 0
-    private var spatialLowpassLeft: Float = 0.0
-    private var spatialLowpassRight: Float = 0.0
 
     // Anti-clipping preamp attenuation (dB and linear)
     public private(set) var preampAttenuationDb: Float = 0.0
@@ -1027,6 +1276,7 @@ public final class RealtimeAudioProcessor {
     public func resetTapCounters() {
         callbackCount = 0
         processedFrames = 0
+        spatialAudio.resetCounters()
     }
 
     // Silence detection state
@@ -1148,35 +1398,53 @@ public final class RealtimeAudioProcessor {
     ]
 
     private init() {
+        self.spatialAudio = DesktopSpatialAudio(channels: 2, sampleRate: 44100.0)
         updateGainsAndPreamp()
     }
 
-    public func prepare(sampleRate: Double, channels: Int) {
-        self.sampleRate = sampleRate > 0 ? sampleRate : 44100.0
-        self.channels = channels > 0 ? channels : 2
-        let frames = max(1, Int((self.sampleRate * Double(spatialDelayMs) / 1000.0).rounded()))
-        self.spatialDelayFrames = frames
-        self.spatialDelayLeft = Array(repeating: 0.0, count: frames)
-        self.spatialDelayRight = Array(repeating: 0.0, count: frames)
-        self.spatialDelayIndex = 0
-        self.spatialLowpassLeft = 0.0
-        self.spatialLowpassRight = 0.0
+    public func prepare(format: AudioStreamBasicDescription) {
+        self.streamFormat = format
+        self.sampleRate = format.mSampleRate > 0 ? format.mSampleRate : 44100.0
+        self.channels = Int(format.mChannelsPerFrame > 0 ? format.mChannelsPerFrame : 2)
+
+        // Strict ASBD Validation (Requirement 1):
+        // 1. Format must be Linear PCM
+        let isLpcm = format.mFormatID == kAudioFormatLinearPCM
+        // 2. Format flags must declare 32-bit floating point PCM
+        let isFloat = (format.mFormatFlags & kAudioFormatFlagIsFloat) != 0
+        let is32Bit = format.mBitsPerChannel == 32
+        // 3. Positive sample rate and positive channel count
+        let hasValidRateAndChannels = format.mSampleRate > 0 && format.mChannelsPerFrame > 0
+
+        self.isNonInterleaved = (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0
+        self.isFormatValid = isLpcm && isFloat && is32Bit && hasValidRateAndChannels
+
+        let currentEnabled = self.spatialAudio.enabled
+        self.spatialAudio = DesktopSpatialAudio(channels: self.channels, sampleRate: self.sampleRate)
+        self.spatialAudio.enabled = currentEnabled
         reset()
         recalculateAllCoefficients()
-        print("[RealtimeAudioProcessor] Prepared for \(sampleRate) Hz, \(channels) channels (Desktop Spatial delay=\(frames) frames)")
+        print("[RealtimeAudioProcessor] Prepared format: \(self.sampleRate) Hz, \(self.channels) ch, isNonInterleaved=\(self.isNonInterleaved), valid=\(self.isFormatValid)")
+    }
+
+    public func prepare(sampleRate: Double, channels: Int) {
+        var desc = AudioStreamBasicDescription()
+        desc.mFormatID = kAudioFormatLinearPCM
+        desc.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked
+        desc.mSampleRate = sampleRate > 0 ? sampleRate : 44100.0
+        desc.mChannelsPerFrame = UInt32(channels > 0 ? channels : 2)
+        desc.mBitsPerChannel = 32
+        desc.mBytesPerFrame = desc.mChannelsPerFrame * 4
+        desc.mFramesPerPacket = 1
+        desc.mBytesPerPacket = desc.mBytesPerFrame
+        prepare(format: desc)
     }
 
     public func reset() {
         for i in 0..<filterBands.count {
             filterBands[i].resetStates()
         }
-        if spatialDelayFrames > 0 {
-            spatialDelayLeft = Array(repeating: 0.0, count: spatialDelayFrames)
-            spatialDelayRight = Array(repeating: 0.0, count: spatialDelayFrames)
-            spatialDelayIndex = 0
-            spatialLowpassLeft = 0.0
-            spatialLowpassRight = 0.0
-        }
+        spatialAudio.reset()
         consecutiveSilenceFrames = 0
         isCurrentlySilent = false
         silenceSkippedSeconds = 0.0
@@ -1198,7 +1466,7 @@ public final class RealtimeAudioProcessor {
     }
 
     public func setSpatialAudio(enabled: Bool) {
-        spatialEnabled = enabled
+        spatialAudio.enabled = enabled
     }
 
     public func setSpatial(enabled: Bool, width: Float = 2.5) {
@@ -1252,37 +1520,94 @@ public final class RealtimeAudioProcessor {
     }
 
     public var isWidenerActive: Bool {
-        return spatialEnabled && channels == 2
+        return spatialAudio.enabled && spatialAudio.applies
     }
 
     public func processAudioBufferList(_ bufferListInOut: UnsafeMutablePointer<AudioBufferList>, frames: Int) {
         guard frames > 0 else { return }
         callbackCount += 1
-        processedFrames += Int64(frames)
-        let bufferListPtr = UnsafeMutableAudioBufferListPointer(bufferListInOut)
-        guard bufferListPtr.count > 0 else { return }
 
-        if bufferListPtr.count == 1 {
+        // Strict ASBD Validation Gate: Must be valid 32-bit float linear PCM
+        guard isFormatValid else {
+            spatialAudio.recordError("Invalid ASBD: non-Float or non-LPCM")
+            return
+        }
+
+        let bufferListPtr = UnsafeMutableAudioBufferListPointer(bufferListInOut)
+        let bufferCount = bufferListPtr.count
+        guard bufferCount > 0 else {
+            spatialAudio.recordError("Malformed AudioBufferList: buffer count is zero")
+            return
+        }
+
+        let floatSize = MemoryLayout<Float>.size
+
+        // Case 1: Interleaved Stereo (Single buffer, exactly 2 channels, non-interleaved flag NOT set)
+        if bufferCount == 1 && bufferListPtr[0].mNumberChannels == 2 && !isNonInterleaved {
             let buffer = bufferListPtr[0]
-            guard let rawData = buffer.mData else { return }
-            let floatPtr = rawData.assumingMemoryBound(to: Float.self)
-            if buffer.mNumberChannels == 2 {
-                processInterleavedStereo(floatPtr, frames: frames)
-            } else if buffer.mNumberChannels == 1 {
-                processMono(floatPtr, frames: frames)
+            guard let rawData = buffer.mData else {
+                spatialAudio.recordError("Null buffer mData pointer in interleaved stereo")
+                return
             }
-        } else if bufferListPtr.count >= 2 {
+            let requiredBytes = frames * 2 * floatSize
+            guard buffer.mDataByteSize >= UInt32(requiredBytes) else {
+                spatialAudio.recordError("Truncated buffer capacity in interleaved stereo")
+                return
+            }
+
+            let floatPtr = rawData.assumingMemoryBound(to: Float.self)
+            processInterleavedStereo(floatPtr, frames: frames)
+            processedFrames += Int64(frames)
+            return
+        }
+
+        // Case 2: Planar Stereo (Exactly 2 buffers, exactly 1 channel per buffer)
+        if bufferCount == 2 && bufferListPtr[0].mNumberChannels == 1 && bufferListPtr[1].mNumberChannels == 1 {
             guard let leftData = bufferListPtr[0].mData,
-                  let rightData = bufferListPtr[1].mData else { return }
+                  let rightData = bufferListPtr[1].mData else {
+                spatialAudio.recordError("Null buffer mData pointer in planar stereo")
+                return
+            }
+            let requiredBytes = frames * floatSize
+            guard bufferListPtr[0].mDataByteSize >= UInt32(requiredBytes),
+                  bufferListPtr[1].mDataByteSize >= UInt32(requiredBytes) else {
+                spatialAudio.recordError("Truncated buffer capacity in planar stereo")
+                return
+            }
+
             let leftPtr = leftData.assumingMemoryBound(to: Float.self)
             let rightPtr = rightData.assumingMemoryBound(to: Float.self)
             processPlanarStereo(left: leftPtr, right: rightPtr, frames: frames)
+            processedFrames += Int64(frames)
+            return
         }
+
+        // Case 3: Mono (Single buffer, exactly 1 channel)
+        // Bit-identical full-pipeline bypass: spatial widening, crossfeed, biquad EQ,
+        // and preamp attenuation are completely skipped to preserve mono signal 100% untouched.
+        if bufferCount == 1 && bufferListPtr[0].mNumberChannels == 1 {
+            return
+        }
+
+        // Case 4: Multichannel (bufferCount > 2 or mNumberChannels > 2)
+        // Bit-identical full-pipeline bypass: spatial widening, crossfeed, biquad EQ,
+        // and preamp attenuation are completely skipped to preserve discrete channel beds.
+        if bufferCount > 2 || bufferListPtr[0].mNumberChannels > 2 {
+            return
+        }
+
+        // Case 5: Unrecognized or corrupted buffer layout (safety fallback: zero memory access)
+        spatialAudio.recordError("Unrecognized or corrupted buffer layout (buffers=\(bufferCount))")
     }
 
     private func processInterleavedStereo(_ ptr: UnsafeMutablePointer<Float>, frames: Int) {
-        var sumEnergy: Float = 0.0
+        // Stage 1: Desktop Spatial Audio (Widened FIRST, matching BitChord Desktop 1.8: DesktopAudioEngine.kt: blend)
+        if spatialAudio.enabled && spatialAudio.applies {
+            spatialAudio.process(samples: ptr, count: frames * 2)
+        }
 
+        // Stage 2: Cascaded 8-Band Equalizer & Preamp (Equalised SECOND, matching DesktopAudioEngine)
+        var sumEnergy: Float = 0.0
         for i in 0..<frames {
             let idxL = i * 2
             let idxR = i * 2 + 1
@@ -1296,34 +1621,6 @@ public final class RealtimeAudioProcessor {
             l *= currentPreampGain
             r *= currentPreampGain
 
-            // Stage 1: Desktop Spatial Audio (Widened FIRST, matching BitChord Desktop 1.8: DesktopAudioEngine.kt: blend)
-            // Exactly preserves DesktopAudioProcessors.kt: DesktopSpatialAudio (15ms delay line, 0.3 lowpass, 0.2 crossfeed, 0.82 gain)
-            if spatialEnabled && channels == 2 && spatialDelayFrames > 0 {
-                let mid = (l + r) * 0.5
-                let side = (l - r) * 0.5 * spatialWidthGain
-                var widenedLeft = mid + side
-                var widenedRight = mid - side
-
-                let dR = spatialDelayRight.isEmpty ? 0.0 : spatialDelayRight[spatialDelayIndex]
-                let dL = spatialDelayLeft.isEmpty ? 0.0 : spatialDelayLeft[spatialDelayIndex]
-
-                spatialLowpassLeft += spatialLowpassCoeff * (dR - spatialLowpassLeft)
-                spatialLowpassRight += spatialLowpassCoeff * (dL - spatialLowpassRight)
-
-                widenedLeft += spatialLowpassLeft * spatialCrossfeedGain
-                widenedRight += spatialLowpassRight * spatialCrossfeedGain
-
-                if !spatialDelayLeft.isEmpty {
-                    spatialDelayLeft[spatialDelayIndex] = l
-                    spatialDelayRight[spatialDelayIndex] = r
-                    spatialDelayIndex = (spatialDelayIndex + 1) % spatialDelayFrames
-                }
-
-                l = widenedLeft * spatialOutputGain
-                r = widenedRight * spatialOutputGain
-            }
-
-            // Stage 2: Cascaded 8-Band Equalizer (Equalised SECOND, matching DesktopAudioEngine)
             for bandIdx in 0..<8 {
                 l = filterBands[bandIdx].processSample(input: l, isLeft: true)
                 r = filterBands[bandIdx].processSample(input: r, isLeft: false)
@@ -1338,8 +1635,13 @@ public final class RealtimeAudioProcessor {
     }
 
     private func processPlanarStereo(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int) {
-        var sumEnergy: Float = 0.0
+        // Stage 1: Desktop Spatial Audio (Widened FIRST, matching BitChord Desktop 1.8)
+        if spatialAudio.enabled && spatialAudio.applies {
+            spatialAudio.processPlanar(left: left, right: right, frames: frames)
+        }
 
+        // Stage 2: Cascaded 8-Band Equalizer & Preamp (Equalised SECOND, matching DesktopAudioEngine)
+        var sumEnergy: Float = 0.0
         for i in 0..<frames {
             var l = left[i]
             var r = right[i]
@@ -1350,33 +1652,6 @@ public final class RealtimeAudioProcessor {
             l *= currentPreampGain
             r *= currentPreampGain
 
-            // Stage 1: Desktop Spatial Audio (Widened FIRST, matching BitChord Desktop 1.8)
-            if spatialEnabled && channels == 2 && spatialDelayFrames > 0 {
-                let mid = (l + r) * 0.5
-                let side = (l - r) * 0.5 * spatialWidthGain
-                var widenedLeft = mid + side
-                var widenedRight = mid - side
-
-                let dR = spatialDelayRight.isEmpty ? 0.0 : spatialDelayRight[spatialDelayIndex]
-                let dL = spatialDelayLeft.isEmpty ? 0.0 : spatialDelayLeft[spatialDelayIndex]
-
-                spatialLowpassLeft += spatialLowpassCoeff * (dR - spatialLowpassLeft)
-                spatialLowpassRight += spatialLowpassCoeff * (dL - spatialLowpassRight)
-
-                widenedLeft += spatialLowpassLeft * spatialCrossfeedGain
-                widenedRight += spatialLowpassRight * spatialCrossfeedGain
-
-                if !spatialDelayLeft.isEmpty {
-                    spatialDelayLeft[spatialDelayIndex] = l
-                    spatialDelayRight[spatialDelayIndex] = r
-                    spatialDelayIndex = (spatialDelayIndex + 1) % spatialDelayFrames
-                }
-
-                l = widenedLeft * spatialOutputGain
-                r = widenedRight * spatialOutputGain
-            }
-
-            // Stage 2: Cascaded 8-Band Equalizer (Equalised SECOND, matching DesktopAudioEngine)
             for bandIdx in 0..<8 {
                 l = filterBands[bandIdx].processSample(input: l, isLeft: true)
                 r = filterBands[bandIdx].processSample(input: r, isLeft: false)

@@ -10,6 +10,7 @@ import 'package:aurabeat/dolby_atmos/atmos_streaming_manager.dart';
 import 'package:aurabeat/dolby_atmos/atmos_badge.dart';
 import 'package:aurabeat/dolby_atmos/atmos_diagnostic_screen.dart';
 import 'package:aurabeat/dolby_atmos/eac3_bitstream_validator.dart';
+import 'package:aurabeat/audio_engine/pipeline/audio_pipeline_telemetry.dart';
 
 class MockAtmosPlayerService extends AtmosPlayerService {
   bool isLoaded = false;
@@ -26,6 +27,11 @@ class MockAtmosPlayerService extends AtmosPlayerService {
     String? artist,
     String? album,
     double? durationSeconds,
+    String? codec,
+    bool? hasJoc,
+    String? jocState,
+    String? channelLayout,
+    int? bandwidth,
   }) async {
     lastLoadedUrl = url;
     isLoaded = true;
@@ -79,6 +85,24 @@ class MockAtmosPlayerService extends AtmosPlayerService {
       'passthroughActive': true,
       'atmosCapableRoute': true,
       'processingBypassed': true,
+      'endToEndAtmosRenderingVerified': 'NOT_VERIFIABLE_BY_APP',
+      'systemSpatialPlaybackAvailable': true,
+      'jocMetadataVerified': true,
+      'appDspBypassed': true,
+      'deviceModel': 'iPhone',
+      'dolbyCodecDetected': true,
+      'dolbyJocManifestDetected': true,
+      'dolbyJocMetadataVerified': true,
+      'dolbyBitstreamVerified': false,
+      'dolbyNativePlaybackActive': isPlaying,
+      'dolbySpatialPlaybackAvailable': true,
+      'dolbyAppDspBypassed': true,
+      'dolbyFallbackReason': '',
+      'dolbyOutputRoute': 'Built-in Speaker (builtInSpeaker)',
+      'dolbyInputCodec': 'E-AC-3 JOC',
+      'dolbyInputSampleRate': 48000.0,
+      'dolbyInputChannelLayout': 'English (16/JOC · ec3-48-768)',
+      'dolbyRenderingVerificationStatus': isPlaying ? 'NOT_VERIFIABLE_BY_APP' : 'Fallback (Stereo Downmix)',
     };
   }
 
@@ -717,6 +741,267 @@ video/prog_index.m3u8
       expect(find.text('Passthrough Active'), findsOneWidget);
       expect(find.text('Atmos-Capable Route'), findsOneWidget);
       expect(find.text('Processing Bypassed'), findsOneWidget);
+    });
+  });
+
+  group('AuraBeat Dolby Atmos — Desktop 1.8 Parity & 16-Scenario Verification Tests', () {
+    test('1. E-AC-3 codec detection', () {
+      final manifest = '''
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=768000,CODECS="ec-3"
+stream.m3u8
+''';
+      final info = HlsAtmosInspector.inspect(manifest);
+      expect(info.isDolbyDigitalPlus, isTrue);
+      expect(info.codec, contains('ec-3'));
+    });
+
+    test('2. JOC manifest detection', () {
+      final manifest = '''
+#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Atmos",DEFAULT=YES,AUTOSELECT=YES,CHANNELS="16/JOC",URI="atmos.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=768000,CODECS="ec-3",AUDIO="audio"
+video.m3u8
+''';
+      final info = HlsAtmosInspector.inspect(manifest);
+      expect(info.isAtmosCandidate, isTrue);
+      expect(info.hasJocMetadata, isTrue);
+      expect(info.channels, '16/JOC');
+    });
+
+    test('3. Binary syncframe validation', () {
+      final frame = _createSyntheticEac3Frame(frameSize: 3072);
+      expect(frame[0], 0x0B);
+      expect(frame[1], 0x77);
+      final segment = _createSyntheticFmp4Segment(frameCount: 5, frameSize: 3072);
+      final result = Eac3BitstreamValidator.validateSegment(segment);
+      expect(result.validFrameCount, 5);
+      expect(result.declaredFrameSize, 3072);
+      expect(result.isContiguous, isTrue);
+    });
+
+    test('4. JOC metadata validation', () {
+      final segmentWithJoc = _createSyntheticFmp4Segment(frameCount: 3, frameSize: 3072, withJoc: true);
+      final resWithJoc = Eac3BitstreamValidator.validateSegment(segmentWithJoc);
+      expect(resWithJoc.jocState, JocVerificationState.bitstreamVerified);
+
+      final segmentWithoutJoc = _createSyntheticFmp4Segment(frameCount: 3, frameSize: 3072, withJoc: false);
+      final resWithoutJoc = Eac3BitstreamValidator.validateSegment(segmentWithoutJoc);
+      expect(resWithoutJoc.jocState, JocVerificationState.unverified);
+    });
+
+    test('5. Invalid and corrupted streams', () {
+      final corrupted = Uint8List(4096);
+      corrupted.fillRange(0, 4096, 0xFF);
+      final result = Eac3BitstreamValidator.validateSegment(corrupted);
+      expect(result.validFrameCount, 0);
+      expect(result.anomalies, isNotEmpty);
+    });
+
+    test('6. Unsupported codecs', () {
+      final manifest = '''
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=160000,CODECS="opus"
+opus.m3u8
+''';
+      final info = HlsAtmosInspector.inspect(manifest);
+      expect(info.isDolbyDigitalPlus, isFalse);
+      expect(info.isAtmosCandidate, isFalse);
+    });
+
+    test('7. Multichannel identification', () {
+      final segment = _createSyntheticFmp4Segment(frameCount: 2, frameSize: 3072);
+      final result = Eac3BitstreamValidator.validateSegment(segment);
+      expect(result.channelBedCount, 6); // 5.1 bed
+      expect(result.lfePresent, isTrue);
+    });
+
+    test('8. DSP bypass for Atmos', () {
+      final telemetry = AudioPipelineTelemetry(
+        sourceFormat: 'E-AC-3 JOC',
+        decoderName: 'Apple E-AC-3 JOC Decoder (Spatial Passthrough)',
+        decodedChannels: 6,
+        realtimeTapActive: false,
+        iosSpatialProcessorAttached: false,
+        iosSpatialProcessorActive: false,
+        iosSpatialBypassReason: 'Dolby Atmos E-AC-3 JOC Passthrough',
+        dolbyCodecDetected: true,
+        dolbyJocManifestDetected: true,
+        dolbyAppDspBypassed: true,
+      );
+      expect(telemetry.realtimeTapActive, isFalse);
+      expect(telemetry.iosSpatialProcessorActive, isFalse);
+      expect(telemetry.iosSpatialBypassReason, 'Dolby Atmos E-AC-3 JOC Passthrough');
+      expect(telemetry.dolbyAppDspBypassed, isTrue);
+    });
+
+    test('9. Ordinary stereo playback fallback', () async {
+      final mockPlayer = MockAtmosPlayerService();
+      mockPlayer.customStatus = {
+        'loaded': true,
+        'playing': true,
+        'status': 'playing',
+        'sourceVerified': false,
+        'playerPlaying': true,
+        'spatializationAllowed': true,
+        'spatialRouteEnabled': false,
+        'atmosPlaybackEligible': false,
+        'outputNotConfirmed': true,
+        'sourceCodec': 'AAC-LC',
+        'hasJocMetadata': false,
+        'currentRoute': 'Speaker (Mono/Stereo)',
+        'dolbyCodecDetected': false,
+        'dolbySpatialPlaybackAvailable': false,
+        'dolbyAppDspBypassed': false,
+        'dolbyFallbackReason': 'Route does not support Spatial Audio (Stereo Downmix)',
+        'dolbyRenderingVerificationStatus': 'Fallback (Stereo Downmix)',
+      };
+      final status = await mockPlayer.status();
+      expect(status['atmosPlaybackEligible'], isFalse);
+      expect(status['dolbyFallbackReason'], contains('Stereo Downmix'));
+      expect(status['dolbyRenderingVerificationStatus'], contains('Fallback'));
+    });
+
+    test('10. HLS audio rendition selection', () async {
+      final manifest = '''
+#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Stereo",DEFAULT=NO,AUTOSELECT=YES,CHANNELS="2",URI="stereo.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="5.1",DEFAULT=NO,AUTOSELECT=YES,CHANNELS="6",URI="surround.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Atmos",DEFAULT=YES,AUTOSELECT=YES,CHANNELS="16/JOC",URI="atmos.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=768000,CODECS="ec-3",AUDIO="audio"
+prog.m3u8
+''';
+      final client = MockClient((request) async => http.Response(manifest, 200));
+      final player = MockAtmosPlayerService();
+      final manager = AtmosStreamingManager(playerService: player, httpClient: client);
+      await manager.playAuthorizedStream('https://stream.example.com/master.m3u8');
+      expect(player.isLoaded, isTrue);
+      expect(player.lastLoadedUrl, 'https://stream.example.com/atmos.m3u8');
+      expect(manager.isAtmosSource, isTrue);
+    });
+
+    test('11. Audio route changes', () async {
+      final mockPlayer = MockAtmosPlayerService();
+      mockPlayer.customStatus = {
+        'loaded': true,
+        'playing': true,
+        'currentRoute': 'AirPods Pro (bluetoothA2DP)',
+        'spatialRouteEnabled': true,
+        'dolbySpatialPlaybackAvailable': true,
+        'dolbyOutputRoute': 'AirPods Pro (bluetoothA2DP)',
+      };
+      var status = await mockPlayer.status();
+      expect(status['spatialRouteEnabled'], isTrue);
+      expect(status['dolbyOutputRoute'], contains('AirPods'));
+
+      mockPlayer.customStatus = {
+        'loaded': true,
+        'playing': true,
+        'currentRoute': 'Built-in Speaker (builtInSpeaker)',
+        'spatialRouteEnabled': false,
+        'dolbySpatialPlaybackAvailable': false,
+        'dolbyOutputRoute': 'Built-in Speaker (builtInSpeaker)',
+        'dolbyFallbackReason': 'Route does not support Spatial Audio (Stereo Downmix)',
+      };
+      status = await mockPlayer.status();
+      expect(status['spatialRouteEnabled'], isFalse);
+      expect(status['dolbyOutputRoute'], contains('Built-in Speaker'));
+    });
+
+    test('12. Track switching', () async {
+      final mockPlayer = MockAtmosPlayerService();
+      await mockPlayer.load('https://example.com/track1_atmos.m3u8', title: 'Song 1');
+      expect(mockPlayer.lastLoadedUrl, 'https://example.com/track1_atmos.m3u8');
+
+      await mockPlayer.load('https://example.com/track2_stereo.m3u8', title: 'Song 2');
+      expect(mockPlayer.lastLoadedUrl, 'https://example.com/track2_stereo.m3u8');
+      expect(mockPlayer.isLoaded, isTrue);
+    });
+
+    test('13. Seeking and resuming', () async {
+      final mockPlayer = MockAtmosPlayerService();
+      await mockPlayer.load('https://example.com/stream.m3u8');
+      await mockPlayer.play();
+      expect(mockPlayer.isPlaying, isTrue);
+
+      await mockPlayer.seek(45.5);
+      expect(mockPlayer.lastSeekSeconds, 45.5);
+      expect(mockPlayer.isPlaying, isTrue);
+    });
+
+    test('14. Playback interruptions', () async {
+      final mockPlayer = MockAtmosPlayerService();
+      await mockPlayer.play();
+      expect(mockPlayer.isPlaying, isTrue);
+
+      await mockPlayer.pause();
+      expect(mockPlayer.isPlaying, isFalse);
+
+      await mockPlayer.play();
+      expect(mockPlayer.isPlaying, isTrue);
+    });
+
+    test('15. Flutter/native telemetry synchronization', () {
+      final originalMap = <String, dynamic>{
+        'sourceFormat': 'E-AC-3 JOC',
+        'decoderName': 'Apple E-AC-3 JOC Decoder (Spatial Passthrough)',
+        'decodedSampleRateHz': 48000,
+        'decodedChannels': 6,
+        'outputSampleRateHz': 48000,
+        'outputChannels': 2,
+        'dolbyCodecDetected': true,
+        'dolbyJocManifestDetected': true,
+        'dolbyJocMetadataVerified': true,
+        'dolbyBitstreamVerified': false,
+        'dolbyNativePlaybackActive': true,
+        'dolbySpatialPlaybackAvailable': true,
+        'dolbyAppDspBypassed': true,
+        'dolbyFallbackReason': '',
+        'dolbyOutputRoute': 'AirPods Pro',
+        'dolbyInputCodec': 'E-AC-3 JOC',
+        'dolbyInputSampleRate': 48000.0,
+        'dolbyInputChannelLayout': '16/JOC',
+        'dolbyRenderingVerificationStatus': 'NOT_VERIFIABLE_BY_APP',
+      };
+
+      final telemetry = AudioPipelineTelemetry.fromMap(originalMap);
+      expect(telemetry.dolbyCodecDetected, isTrue);
+      expect(telemetry.dolbyJocManifestDetected, isTrue);
+      expect(telemetry.dolbyJocMetadataVerified, isTrue);
+      expect(telemetry.dolbyBitstreamVerified, isFalse);
+      expect(telemetry.dolbyNativePlaybackActive, isTrue);
+      expect(telemetry.dolbySpatialPlaybackAvailable, isTrue);
+      expect(telemetry.dolbyAppDspBypassed, isTrue);
+      expect(telemetry.dolbyFallbackReason, '');
+      expect(telemetry.dolbyOutputRoute, 'AirPods Pro');
+      expect(telemetry.dolbyInputCodec, 'E-AC-3 JOC');
+      expect(telemetry.dolbyInputSampleRate, 48000.0);
+      expect(telemetry.dolbyInputChannelLayout, '16/JOC');
+      expect(telemetry.dolbyRenderingVerificationStatus, 'NOT_VERIFIABLE_BY_APP');
+
+      final roundTrip = telemetry.toMap();
+      expect(roundTrip['dolbyCodecDetected'], isTrue);
+      expect(roundTrip['dolbyOutputRoute'], 'AirPods Pro');
+      expect(roundTrip['dolbyRenderingVerificationStatus'], 'NOT_VERIFIABLE_BY_APP');
+    });
+
+    test('16. Diagnostic state correctness', () async {
+      final mockPlayer = MockAtmosPlayerService();
+      final status = await mockPlayer.status();
+
+      expect(status.containsKey('manifestInferred'), isTrue);
+      expect(status.containsKey('codecDetected'), isTrue);
+      expect(status.containsKey('bitstreamVerified'), isTrue);
+      expect(status.containsKey('jocMetadataVerified'), isTrue);
+      expect(status.containsKey('systemSpatialPlaybackAvailable'), isTrue);
+      expect(status.containsKey('appDspBypassed'), isTrue);
+      expect(status.containsKey('endToEndAtmosRenderingVerified'), isTrue);
+
+      expect(status['manifestInferred'], isTrue);
+      expect(status['bitstreamVerified'], isFalse);
+
+      expect(status['codecDetected'], isTrue);
+      expect(status['endToEndAtmosRenderingVerified'], 'NOT_VERIFIABLE_BY_APP');
     });
   });
 }

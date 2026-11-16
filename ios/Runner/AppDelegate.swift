@@ -51,7 +51,14 @@ import UIKit
         result(true)
 
       case "setSpatialAudio":
-        let enabled = (call.arguments as? Bool) ?? false
+        let enabled: Bool
+        if let b = call.arguments as? Bool {
+          enabled = b
+        } else if let dict = call.arguments as? [String: Any], let b = dict["enabled"] as? Bool {
+          enabled = b
+        } else {
+          enabled = false
+        }
         audioManager.setSpatialAudio(enabled: enabled)
         result(true)
 
@@ -184,6 +191,11 @@ import UIKit
         let artist = args["artist"] as? String
         let album = args["album"] as? String
         let duration = args["duration"] as? Double
+        let codec = args["codec"] as? String
+        let hasJoc = args["hasJoc"] as? Bool
+        let jocState = args["jocState"] as? String
+        let channelLayout = args["channelLayout"] as? String
+        let bandwidth = args["bandwidth"] as? Int
 
         do {
           try self.atmosPlayer.load(
@@ -191,7 +203,12 @@ import UIKit
             title: title,
             artist: artist,
             album: album,
-            duration: duration
+            duration: duration,
+            codec: codec,
+            hasJoc: hasJoc,
+            jocState: jocState,
+            channelLayout: channelLayout,
+            bandwidth: bandwidth
           )
           result(true)
         } catch {
