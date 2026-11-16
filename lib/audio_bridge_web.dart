@@ -24,7 +24,7 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
-  static void play(String title, [String? url]) {
+  static void play(String title, [String? url, double sampleRate = 192000.0]) {
     try {
       if (url != null) {
         _auraBeatAudio?.play(title, url);

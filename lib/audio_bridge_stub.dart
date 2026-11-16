@@ -9,12 +9,12 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
-  static void play(String title, [String? url]) {
+  static void play(String title, [String? url, double sampleRate = 192000.0]) {
     try {
       _channel.invokeMethod('play', {
         'title': title,
         'url': url,
-        'sampleRate': 192000.0,
+        'sampleRate': sampleRate,
       });
     } catch (_) {}
   }

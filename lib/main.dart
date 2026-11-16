@@ -1537,48 +1537,42 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     String codec = 'FLAC';
     int sampleRate = 192000;
     int bitDepth = 24;
-    int bitrate = 4608;
+    int bitrate = 9216;
     int channels = 8;
     bool isLossless = true;
     bool isHiRes = true;
 
-    if (activeOption == 'max' || (activeOption.contains('atmos') && activeOption.contains('max')) || (activeOption == 'atmos' && _dolbyAtmosEnabled)) {
+    if (activeOption == 'max' || activeOption == 'ultra' || activeOption.contains('192') || activeOption.contains('ultra')) {
+      // 1. Ultra Hi-Res (24-bit / 192 kHz FLAC Master, ~9216 kbps)
       codec = 'FLAC';
       sampleRate = 192000;
       bitDepth = 24;
-      bitrate = 4608;
+      bitrate = 9216;
       channels = _dolbyAtmosEnabled ? 8 : 2;
       isLossless = true;
       isHiRes = true;
       isAtmos = _dolbyAtmosEnabled;
-    } else if (activeOption == 'atmos') {
+    } else if (activeOption == 'hires' || activeOption.contains('96')) {
+      // 2. Hi-Res Audio (24-bit / 96 kHz FLAC Studio, ~4608 kbps)
       codec = 'FLAC';
-      sampleRate = 192000;
+      sampleRate = 96000;
       bitDepth = 24;
       bitrate = 4608;
-      channels = 8;
+      channels = isAtmos ? 8 : 2;
       isLossless = true;
       isHiRes = true;
-      isAtmos = true;
-    } else if (activeOption == 'low' || activeOption.contains('data') || activeOption.contains('128') || activeOption.contains('96')) {
-      codec = 'AAC';
-      sampleRate = 44100;
-      bitDepth = 16;
-      bitrate = 128;
+    } else if (activeOption == 'hires_lossless' || activeOption.contains('48') || activeOption.contains('studio')) {
+      // 3. Hi-Res Lossless (24-bit / 48 kHz FLAC Studio, ~2304 kbps)
+      codec = 'FLAC';
+      sampleRate = 48000;
+      bitDepth = 24;
+      bitrate = 2304;
       channels = 2;
-      isLossless = false;
-      isHiRes = false;
+      isLossless = true;
+      isHiRes = true;
       isAtmos = false;
-    } else if (activeOption == 'high' || activeOption.contains('320')) {
-      codec = 'AAC';
-      sampleRate = 44100;
-      bitDepth = 16;
-      bitrate = 320;
-      channels = 2;
-      isLossless = false;
-      isHiRes = false;
-      isAtmos = false;
-    } else if (activeOption == 'lossless' || activeOption.contains('cd') || activeOption.contains('16-bit')) {
+    } else if (activeOption == 'lossless' || activeOption.contains('cd') || activeOption.contains('16-bit') || activeOption.contains('1411')) {
+      // 4. CD Lossless (16-bit / 44.1 kHz FLAC/ALAC, ~1411 kbps)
       codec = 'FLAC';
       sampleRate = 44100;
       bitDepth = 16;
@@ -1587,20 +1581,72 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       isLossless = true;
       isHiRes = false;
       isAtmos = false;
-    } else if (activeOption == 'hires' || activeOption.contains('96')) {
-      codec = 'FLAC';
+    } else if (activeOption == 'very_high' || activeOption == '320' || activeOption.contains('very_high')) {
+      // 5. Very High (320 kbps MP3, 48 kHz, 16-bit)
+      codec = 'MP3';
+      sampleRate = 48000;
+      bitDepth = 16;
+      bitrate = 320;
+      channels = 2;
+      isLossless = false;
+      isHiRes = false;
+      isAtmos = false;
+    } else if (activeOption == 'high' || activeOption.contains('256')) {
+      // 6. High (256 kbps AAC, 48 kHz, 16-bit)
+      codec = 'AAC';
+      sampleRate = 48000;
+      bitDepth = 16;
+      bitrate = 256;
+      channels = 2;
+      isLossless = false;
+      isHiRes = false;
+      isAtmos = false;
+    } else if (activeOption == 'normal' || activeOption.contains('128') || activeOption.contains('medium')) {
+      // 7. Normal (128 kbps AAC, 44.1 kHz, 16-bit)
+      codec = 'AAC';
+      sampleRate = 44100;
+      bitDepth = 16;
+      bitrate = 128;
+      channels = 2;
+      isLossless = false;
+      isHiRes = false;
+      isAtmos = false;
+    } else if (activeOption == 'low' || activeOption.contains('64') || activeOption.contains('data')) {
+      // 8. Low Data Saver (64 kbps AAC/MP3, 44.1 kHz, 16-bit)
+      codec = 'AAC';
+      sampleRate = 44100;
+      bitDepth = 16;
+      bitrate = 64;
+      channels = 2;
+      isLossless = false;
+      isHiRes = false;
+      isAtmos = false;
+    } else if (activeOption == 'atmos' || activeOption.contains('atmos')) {
+      // 9. Dolby Atmos Spatial Audio (7.1.4 Matrix, 48 kHz, 16-bit)
+      codec = 'E-AC-3 JOC';
+      sampleRate = 48000;
+      bitDepth = 16;
+      bitrate = 768;
+      channels = 8;
+      isLossless = false;
+      isHiRes = false;
+      isAtmos = true;
+    } else if (activeOption == 'sony360' || activeOption.contains('360')) {
+      // 10. Sony 360° Reality Audio (360° Spatial Audio, 96 kHz, 24-bit)
+      codec = 'ATRAC Spatial';
       sampleRate = 96000;
       bitDepth = 24;
-      bitrate = 4608;
-      channels = isAtmos ? 8 : 2;
-      isLossless = true;
+      bitrate = 1536;
+      channels = 8;
+      isLossless = false;
       isHiRes = true;
+      isAtmos = true;
     } else {
-      // Default / Max: 24-bit / 192 kHz FLAC Hi-Res Master + Dolby Atmos
+      // Default: Ultra Hi-Res 24-bit / 192 kHz Master FLAC
       codec = 'FLAC';
       sampleRate = 192000;
       bitDepth = 24;
-      bitrate = 4608;
+      bitrate = 9216;
       channels = _dolbyAtmosEnabled ? 8 : 2;
       isLossless = true;
       isHiRes = true;
@@ -1734,16 +1780,118 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     }
   }
 
+  String? _resolveStreamUrlForQuality(String? originalUrl, String tier) {
+    if (originalUrl == null || originalUrl.isEmpty) return originalUrl;
+    final uri = Uri.tryParse(originalUrl);
+    if (uri == null) return originalUrl;
+    final queryParams = Map<String, String>.from(uri.queryParameters);
+    queryParams['tier'] = tier;
+    return uri.replace(queryParameters: queryParams).toString();
+  }
+
+  GlobalQualityProfile _mapStringToGlobalQualityProfile(String tier) {
+    final t = tier.toLowerCase();
+    if (t == 'max' || t == 'ultra' || t.contains('192') || t.contains('ultra')) {
+      return GlobalQualityProfile.ultraHiRes;
+    } else if (t == 'hires' || t.contains('96')) {
+      return GlobalQualityProfile.hiResAudio;
+    } else if (t == 'hires_lossless' || t.contains('48') || t.contains('studio')) {
+      return GlobalQualityProfile.hiResLossless;
+    } else if (t == 'lossless' || t.contains('cd') || t.contains('1411')) {
+      return GlobalQualityProfile.lossless;
+    } else if (t == 'very_high' || t == '320' || t.contains('very')) {
+      return GlobalQualityProfile.veryHigh;
+    } else if (t == 'high' || t == '256') {
+      return GlobalQualityProfile.high;
+    } else if (t == 'normal' || t == '128' || t == 'medium') {
+      return GlobalQualityProfile.normal;
+    } else if (t == 'low' || t == '64' || t.contains('data')) {
+      return GlobalQualityProfile.low;
+    } else if (t == 'atmos' || t.contains('atmos')) {
+      return GlobalQualityProfile.dolbyAtmos;
+    } else if (t == 'sony360' || t.contains('360')) {
+      return GlobalQualityProfile.sony360;
+    }
+    return GlobalQualityProfile.auto;
+  }
+
+  void _switchAudioQuality(String qualityTier, {String? sourceId}) {
+    final profile = _mapStringToGlobalQualityProfile(qualityTier);
+    _globalStreamingProfile = profile;
+    AddonQualityManager.instance.preferences.streamingQuality = profile;
+
+    final registry = AddonSourceRegistry.instance;
+    final targetSourceId = sourceId ?? _currentAudioMetadata.sourceId;
+    if (targetSourceId.isNotEmpty) {
+      registry.setQualityOption(targetSourceId, qualityTier);
+    }
+    for (final s in registry.allSources) {
+      registry.setQualityOption(s.id, qualityTier);
+    }
+
+    final qLower = qualityTier.toLowerCase();
+    final isAtmosTarget = qLower.contains('atmos') || qLower == 'max' || qLower == 'ultra' || profile == GlobalQualityProfile.dolbyAtmos;
+    if (isAtmosTarget) {
+      _dolbyAtmosEnabled = true;
+      _isSpatialAudio = true;
+    } else if (qLower == 'lossless' || qLower == 'hires' || qLower == 'hires_lossless' || qLower == 'very_high' || qLower == 'high' || qLower == 'normal' || qLower == 'low') {
+      _dolbyAtmosEnabled = false;
+    }
+
+    _updateMetadataForSong(_currentSong, sourceId: targetSourceId);
+
+    final updatedUrl = _resolveStreamUrlForQuality(_currentSong.streamUrl, qualityTier);
+    if (updatedUrl != null && updatedUrl.isNotEmpty) {
+      _currentSong = _currentSong.copyWith(streamUrl: updatedUrl);
+      if (_isPlaying) {
+        WebAudioBridge.play(_currentSong.title, updatedUrl, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
+      }
+    } else if (_currentSong.streamUrl == null) {
+      AddonStreamResolver.instance.resolveTrackStream(
+        trackId: _currentSong.id,
+        title: _currentSong.title,
+        artist: _currentSong.artist,
+        qualityProfile: profile,
+      ).then((res) {
+        if (res != null && res.url.isNotEmpty && _isPlaying) {
+          setState(() {
+            _currentSong = _currentSong.copyWith(streamUrl: res.url);
+          });
+          WebAudioBridge.play(_currentSong.title, res.url, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
+        }
+      });
+    }
+
+    WebAudioBridge.setVolume(_volume);
+    WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
+    WebAudioBridge.setEqualizer(_equalizerBands);
+    final effectiveSpatial = _isSpatialAudio || _currentAudioMetadata.isDolbyAtmos;
+    WebAudioBridge.setSpatial(
+      effectiveSpatial,
+      _currentAudioMetadata.isDolbyAtmos ? 2.4 : _spatialWidth,
+      _currentAudioMetadata.isDolbyAtmos ? 0.75 : _spatialDepth,
+      _currentAudioMetadata.isDolbyAtmos ? 1.0 : _spatialIntensity,
+    );
+  }
+
   void _selectSong(SongItem song) {
     _sessionHistory.add(song.id);
     _recEngine.recordPlay(song, 0, false);
+
+    final allSources = AddonSourceRegistry.instance.allSources;
+    final activeSource = AddonSourceRegistry.instance.getSourceById(_currentAudioMetadata.sourceId) ??
+        (allSources.isNotEmpty ? allSources.first : null);
+    final activeTier = activeSource?.effectiveQualityOption ?? _globalStreamingProfile.value;
+    final streamUrl = _resolveStreamUrlForQuality(song.streamUrl, activeTier);
+    final songToPlay = song.copyWith(streamUrl: streamUrl);
+
     setState(() {
-      _currentSong = song;
+      _currentSong = songToPlay;
       _currentPosition = 0;
       _isPlaying = true;
     });
-    _updateMetadataForSong(song);
-    WebAudioBridge.play(song.title, song.streamUrl);
+    _updateMetadataForSong(songToPlay);
+    WebAudioBridge.play(songToPlay.title, songToPlay.streamUrl, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
     WebAudioBridge.setVolume(_volume);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
@@ -1756,14 +1904,18 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     );
 
     // If track doesn't have an explicit streamUrl (e.g. from remote add-on search), resolve asynchronously
-    if (song.streamUrl == null) {
+    if (songToPlay.streamUrl == null) {
       AddonStreamResolver.instance.resolveTrackStream(
-        trackId: song.id,
-        title: song.title,
-        artist: song.artist,
+        trackId: songToPlay.id,
+        title: songToPlay.title,
+        artist: songToPlay.artist,
+        qualityProfile: _globalStreamingProfile,
       ).then((res) {
-        if (res != null && res.url.isNotEmpty && _currentSong.id == song.id && _isPlaying) {
-          WebAudioBridge.play(song.title, res.url);
+        if (res != null && res.url.isNotEmpty && _currentSong.id == songToPlay.id && _isPlaying) {
+          setState(() {
+            _currentSong = _currentSong.copyWith(streamUrl: res.url);
+          });
+          WebAudioBridge.play(songToPlay.title, res.url, (_currentAudioMetadata.sampleRateHz ?? 192000).toDouble());
         }
       });
     }
@@ -5243,8 +5395,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                         onChanged: (newVal) {
                           if (newVal != null) {
                             setState(() {
-                              registry.setQualityOption(activeSource.id, newVal);
-                              _updateMetadataForSong(_currentSong, sourceId: activeSource.id);
+                              _switchAudioQuality(newVal, sourceId: activeSource.id);
                             });
                           }
                         },
@@ -5266,35 +5417,29 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           ['MAX', 'HI-RES', 'LOSSLESS', 'HIGH', 'LOW', 'AUTO'],
           (val) {
             setState(() {
+              String tier;
               switch (val) {
                 case 'MAX':
-                  _globalStreamingProfile = GlobalQualityProfile.max;
-                  _dolbyAtmosEnabled = true;
-                  _isSpatialAudio = true;
+                  tier = 'max';
                   break;
                 case 'HI-RES':
-                  _globalStreamingProfile = GlobalQualityProfile.hires;
+                  tier = 'hires';
                   break;
                 case 'LOSSLESS':
-                  _globalStreamingProfile = GlobalQualityProfile.lossless;
+                  tier = 'lossless';
                   break;
                 case 'HIGH':
-                  _globalStreamingProfile = GlobalQualityProfile.high;
+                  tier = 'high';
                   break;
                 case 'LOW':
-                  _globalStreamingProfile = GlobalQualityProfile.low;
+                  tier = 'low';
                   break;
                 case 'AUTO':
                 default:
-                  _globalStreamingProfile = GlobalQualityProfile.auto;
+                  tier = 'auto';
                   break;
               }
-              AddonQualityManager.instance.preferences.streamingQuality = _globalStreamingProfile;
-              final qualityValue = _globalStreamingProfile.value;
-              for (final s in AddonSourceRegistry.instance.allSources) {
-                AddonSourceRegistry.instance.setQualityOption(s.id, qualityValue);
-              }
-              _updateMetadataForSong(_currentSong);
+              _switchAudioQuality(tier);
             });
           },
           isDark,
@@ -6956,8 +7101,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             onChanged: (newVal) {
                               if (newVal != null) {
                                 setState(() {
-                                  registry.setQualityOption(source.id, newVal);
-                                  _updateMetadataForSong(_currentSong, sourceId: source.id);
+                                  _switchAudioQuality(newVal, sourceId: source.id);
                                 });
                               }
                             },
@@ -8485,14 +8629,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                                 onSelected: (selected) {
                                   if (selected) {
                                     setState(() {
-                                      registry.setQualityOption(currentSource.id, opt.value);
-                                      if (opt.value.toLowerCase().contains('atmos') || opt.value == 'max') {
-                                        _dolbyAtmosEnabled = true;
-                                        _isSpatialAudio = true;
-                                      } else if (opt.value == 'lossless' || opt.value == 'high' || opt.value == 'low') {
-                                        _dolbyAtmosEnabled = false;
-                                      }
-                                      _updateMetadataForSong(_currentSong, sourceId: currentSource.id);
+                                      _switchAudioQuality(opt.value, sourceId: currentSource.id);
                                     });
                                     setModalState(() {});
                                   }
