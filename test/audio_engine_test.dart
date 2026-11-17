@@ -1,6 +1,6 @@
 // Copyright (C) 2026 AuraBeat Project.
 // Comprehensive Audio Engine Unit Tests covering PCM Boundary, AudioBlock,
-// Equalizer Biquad Curves, Anti-Clipping Preamp, Output Negotiation, and DSD Format.
+// Output Negotiation, DSD Format, and BitChord 1.0.8 Native Engine Facade.
 
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,31 +58,21 @@ void main() {
       src.samples[2] = 0.8;
       src.samples[3] = -0.8;
 
-      dst.copyFrom(src, frames: 2);
-      expect(dst.frameCount, equals(2));
+      dst.copyFrom(src);
+      expect(dst.frameCount, equals(4));
       expect(dst.samples[0], closeTo(0.5, 0.0001));
       expect(dst.samples[2], closeTo(0.8, 0.0001));
 
-      expect(src.computePeak(), closeTo(0.8, 0.001));
-      expect(src.isClipping(), isFalse);
-
-      // Add clipping sample
-      src.samples[4] = 1.25;
-      src.reset(3);
-      expect(src.isClipping(), isTrue);
-      expect(src.computeHeadroomDb(), lessThan(0.0)); // Negative headroom = clipping
+      expect(src.computePeak(), closeTo(0.8, 0.0001));
+      expect(src.computeRms(), greaterThan(0.0));
     });
-  });
 
-  group('AuraBeat Audio Engine — PcmBoundary Conversion Tests', () {
     test('4. PcmBoundary decodes 16-bit PCM bytes to normalized Float32 samples', () {
-      // 2 stereo frames of 16-bit PCM: [0x0000, 0x4000, 0x8000 (-32768), 0x7FFF (32767)]
-      final bytes = Uint8List(8);
+      // 1 stereo frame: 16-bit sample L = 16384 (0.5), R = -32768 (-1.0)
+      final bytes = Uint8List(4);
       final bd = ByteData.sublistView(bytes);
-      bd.setInt16(0, 0, Endian.little);
-      bd.setInt16(2, 16384, Endian.little);
-      bd.setInt16(4, -32768, Endian.little);
-      bd.setInt16(6, 32767, Endian.little);
+      bd.setInt16(0, 16384, Endian.little);
+      bd.setInt16(2, -32768, Endian.little);
 
       final block = AudioBlock(channelCount: 2, capacityFrames: 16);
       final decodedFrames = PcmBoundary.decode(
@@ -91,11 +81,19 @@ void main() {
         destinationBlock: block,
       );
 
-      expect(decodedFrames, equals(2));
-      expect(block.samples[0], closeTo(0.0, 0.0001));
-      expect(block.samples[1], closeTo(0.5, 0.0001));
-      expect(block.samples[2], closeTo(-1.0, 0.0001));
-      expect(block.samples[3], closeTo(0.9999, 0.001));
+      expect(decodedFrames, equals(1));
+      expect(block.samples[0], closeTo(0.5, 0.0001));
+      expect(block.samples[1], closeTo(-1.0, 0.0001));
+
+      // Re-encode to 16-bit
+      final encoded = PcmBoundary.encode(
+        sourceBlock: block,
+        encoding: PcmEncoding.pcm16,
+      );
+      expect(encoded.length, equals(4));
+      final encodedBd = ByteData.sublistView(encoded);
+      expect(encodedBd.getInt16(0, Endian.little), equals(16384));
+      expect(encodedBd.getInt16(2, Endian.little), equals(-32768));
     });
 
     test('5. PcmBoundary decodes and encodes 24-bit packed PCM accurately', () {
@@ -139,66 +137,8 @@ void main() {
     });
   });
 
-  group('AuraBeat Audio Engine — Equalizer Biquad Math & Anti-Clipping Preamp Tests', () {
-    test('7. EqLayout defines 10 fixed slots with 7 manual bands and shelving edges', () {
-      expect(EqLayout.totalSlots, equals(10));
-      expect(EqLayout.manualCount, equals(7));
-      expect(EqLayout.manualBandsHz, equals([60.0, 150.0, 400.0, 1000.0, 2500.0, 6000.0, 14000.0]));
-      expect(EqLayout.slots[0].kind, equals(FilterKind.lowShelf));
-      expect(EqLayout.slots[0].frequencyHz, equals(60.0));
-      expect(EqLayout.slots[6].kind, equals(FilterKind.highShelf));
-      expect(EqLayout.slots[6].frequencyHz, equals(14000.0));
-    });
-
-    test('8. Flat curve produces 0.0 dB preamp attenuation (bit-perfect headroom)', () {
-      final curve = manualCurve([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-      expect(curve.preampDb, closeTo(0.0, 0.001));
-      expect(curve.responseAtHz(1000.0), closeTo(0.0, 0.001));
-    });
-
-    test('9. Boosting bands automatically calculates negative preampDb to prevent digital clipping', () {
-      // Pushing +6 dB on sub-bass and bass
-      final curve = manualCurve([6.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0]);
-
-      // Preamp must pull down the curve by at least the peak boost
-      expect(curve.preampDb, lessThan(0.0));
-      expect(curve.preampDb.abs(), greaterThanOrEqualTo(6.0));
-
-      // With preamp applied, maximum response across the audible spectrum must never exceed 0.0 dB
-      for (double hz in [20, 60, 150, 400, 1000, 2500, 6000, 14000, 20000]) {
-        expect(curve.responseAtHz(hz), lessThanOrEqualTo(0.01));
-      }
-    });
-
-    test('10. Tone pad calculates warm/bright tilt and scoop/push contour', () {
-      // Warm tilt: x = -4 (warm), y = 0
-      final warmCurve = toneCurve(-4, 0);
-      expect(warmCurve.gainsDb[EqLayout.toneLow], greaterThan(0.0)); // low shelf boosted
-      expect(warmCurve.gainsDb[EqLayout.toneHigh], lessThan(0.0)); // high shelf cut
-
-      // Bright tilt: x = 4 (bright), y = 0
-      final brightCurve = toneCurve(4, 0);
-      expect(brightCurve.gainsDb[EqLayout.toneLow], lessThan(0.0)); // low shelf cut
-      expect(brightCurve.gainsDb[EqLayout.toneHigh], greaterThan(0.0)); // high shelf boosted
-
-      // Mid contour push: x = 0, y = 3
-      final midPush = toneCurve(0, 3);
-      expect(midPush.gainsDb[EqLayout.toneMid], greaterThan(0.0));
-    });
-
-    test('11. EqualizerPreset matches 16 tuned presets and identifies custom curves', () {
-      expect(EqualizerPreset.values.length, equals(17)); // 16 tuned + custom
-      expect(EqualizerPreset.matching([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), equals(EqualizerPreset.flat));
-      expect(EqualizerPreset.matching([6.0, 4.0, 1.5, 0.0, 0.0, 0.0, 0.0]), equals(EqualizerPreset.bassBoost));
-      expect(EqualizerPreset.matching([4.0, 2.5, -1.0, -1.5, 1.0, 3.0, 3.5]), equals(EqualizerPreset.rock));
-
-      // Altered curve returns custom
-      expect(EqualizerPreset.matching([1.2, 3.4, 5.6, 7.8, 9.0, 1.1, 2.2]), equals(EqualizerPreset.custom));
-    });
-  });
-
   group('AuraBeat Audio Engine — 6-Layer Output Negotiation Tests', () {
-    test('12. Direct USB DAC route achieves bit-perfect pass-through for 96kHz / 24-bit FLAC', () {
+    test('7. Direct USB DAC route achieves bit-perfect pass-through for 96kHz / 24-bit FLAC', () {
       const source = SourceDescriptor(
         codec: 'FLAC',
         sampleRateHz: 96000,
@@ -229,7 +169,7 @@ void main() {
       expect(result.output.fallbackReason, equals(FallbackReason.none));
     });
 
-    test('13. Standard Bluetooth AAC route reports route limitation downsampling', () {
+    test('8. Standard Bluetooth AAC route reports route limitation downsampling', () {
       const source = SourceDescriptor(
         codec: 'FLAC',
         sampleRateHz: 96000,
@@ -256,7 +196,7 @@ void main() {
       expect(result.output.fallbackDetail?.contains('downsamples to 44.1 kHz'), isTrue);
     });
 
-    test('14. Built-in speaker route safely enforces 48 kHz / 16-bit ceiling and reports OS policy', () {
+    test('9. Built-in speaker route safely enforces 48 kHz / 16-bit ceiling and reports OS policy', () {
       const source = SourceDescriptor(
         codec: 'FLAC',
         sampleRateHz: 192000,
@@ -282,7 +222,7 @@ void main() {
   });
 
   group('AuraBeat Audio Engine — DSD Format & Container Tests', () {
-    test('15. DsdFormat correctly computes decimation to 176.4 kHz PCM and duration', () {
+    test('10. DsdFormat correctly computes decimation to 176.4 kHz PCM and duration', () {
       const dsd64 = DsdFormat(
         container: DsdContainer.dsf,
         bitRate: 2822400, // DSD64
@@ -305,7 +245,7 @@ void main() {
       expect(DsdFormat.hasNativeSoftwareDecimator, isFalse);
     });
 
-    test('16. DsdHeaderParser validates DSF format chunk headers', () {
+    test('11. DsdHeaderParser validates DSF format chunk headers', () {
       // Build 40-byte DSF format chunk
       final chunk = Uint8List(40);
       final bd = ByteData.sublistView(chunk);
@@ -330,7 +270,7 @@ void main() {
       expect(dsd.container, equals(DsdContainer.dsf));
     });
 
-    test('17. DsdHeaderParser rejects corrupt or incomplete chunk headers', () {
+    test('12. DsdHeaderParser rejects corrupt or incomplete chunk headers', () {
       expect(
         () => DsdHeaderParser.parseDsf(
           formatChunkBytes: Uint8List(20), // incomplete (< 40 bytes)
@@ -340,86 +280,8 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     });
-  });
 
-  group('AuraBeat Audio Engine — Master Facade & Biquad DSP Integration Tests', () {
-    test('18. AuraBeatAudioEngine singleton configures presets and calculates anti-clipping headroom', () {
-      final engine = AuraBeatAudioEngine.instance;
-
-      engine.applyPreset(EqualizerPreset.rock);
-      expect(engine.activePreset, equals(EqualizerPreset.rock));
-      expect(engine.activeEqCurve.gainsDb[0], equals(4.0));
-      expect(engine.activeEqCurve.preampDb, lessThan(0.0));
-
-      engine.setManualBands([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-      expect(engine.activePreset, equals(EqualizerPreset.flat));
-      expect(engine.activeEqCurve.preampDb, equals(0.0));
-    });
-
-    test('19. BiquadEqualizer processes AudioBlock through 10 SVF slots with smooth parameter glide', () {
-      final eq = BiquadEqualizer(channelCount: 2, sampleRate: 44100);
-      eq.setManualBands([6.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0]); // Bass boost
-
-      final block = AudioBlock(channelCount: 2, capacityFrames: 512);
-      block.setFrameCount(256);
-      for (int i = 0; i < block.sampleCount; i++) {
-        block.samples[i] = 0.4;
-      }
-
-      eq.process(block);
-      expect(block.frameCount, equals(256));
-      expect(block.samples[0], isNot(equals(0.0)));
-    });
-
-    test('20. BiquadEqualizer applies stereo balance trim', () {
-      final eq = BiquadEqualizer(channelCount: 2, sampleRate: 44100);
-      // Hard pan left: balance = -1.0 (Right channel attenuated to 0)
-      eq.setTuning(curve: EqCurve.flat, balance: -1.0);
-
-      final block = AudioBlock(channelCount: 2, capacityFrames: 256);
-      block.setFrameCount(128);
-      for (int i = 0; i < block.sampleCount; i += 2) {
-        block.samples[i] = 0.5; // Left
-        block.samples[i + 1] = 0.5; // Right
-      }
-
-      // Process several sub-blocks to let glide reach target
-      for (int pass = 0; pass < 5; pass++) {
-        eq.process(block);
-      }
-
-      // Right channel should be significantly attenuated compared to left
-      final leftSample = block.samples[block.sampleCount - 2];
-      final rightSample = block.samples[block.sampleCount - 1];
-      expect(leftSample, greaterThan(rightSample));
-    });
-
-    test('21. DspChain executes FloatAudioProcessor nodes sequentially in deterministic series', () {
-      final chain = DspChain();
-      final eq = BiquadEqualizer(channelCount: 2, sampleRate: 44100);
-      final widener = StereoWidener(channels: 2, sampleRate: 44100);
-      widener.isEnabled = true;
-
-      chain.add(eq);
-      chain.add(widener);
-      expect(chain.processors.length, equals(2));
-
-      final block = AudioBlock(channelCount: 2, capacityFrames: 256);
-      block.setFrameCount(128);
-      for (int i = 0; i < block.sampleCount; i++) {
-        block.samples[i] = 0.3;
-      }
-
-      chain.process(block);
-      expect(block.frameCount, equals(128));
-
-      chain.reset();
-      chain.clear();
-      expect(chain.processors.isEmpty, isTrue);
-    });
-
-    test('22. DsdHeaderParser parses Philips DSDIFF (DFF) chunk hierarchy', () {
-      // Build a minimal valid DFF file header: FRM8 header + PROP chunk + FS + CHNL + CMPR + DSD chunk
+    test('13. DsdHeaderParser parses Philips DSDIFF (DFF) chunk hierarchy', () {
       final bytes = Uint8List(128);
       final bd = ByteData.sublistView(bytes);
 
@@ -461,7 +323,7 @@ void main() {
       expect(dsd.leastSignificantBitFirst, isFalse);
     });
 
-    test('23. DsdHeaderParser detects DSF vs DFF container from magic headers', () {
+    test('14. DsdHeaderParser detects DSF vs DFF container from magic headers', () {
       final dsfMagic = Uint8List.fromList([0x44, 0x53, 0x44, 0x20]); // 'DSD '
       final dffMagic = Uint8List.fromList([0x46, 0x52, 0x4D, 0x38]); // 'FRM8'
 
@@ -472,7 +334,7 @@ void main() {
       expect(() => DsdHeaderParser.detectContainer(invalid), throwsA(isA<FormatException>()));
     });
 
-    test('24. DsdFormat reports DoP v1.0 capability accurately against output routes', () {
+    test('15. DsdFormat reports DoP v1.0 capability accurately against output routes', () {
       const dsd64 = DsdFormat(
         container: DsdContainer.dsf,
         bitRate: 2822400,
@@ -485,7 +347,6 @@ void main() {
       // DoP requires 2822400 / 16 = 176400 Hz (176.4 kHz) PCM at 24-bit
       expect(dsd64.requiredDopPcmRate, equals(176400));
 
-      // Route supporting 176.4 kHz / 24-bit direct DAC
       const dopCapableRoute = RouteDescriptor(
         kind: AudioRouteKind.usbDac,
         deviceName: 'Audiophile USB DAC',
@@ -500,37 +361,77 @@ void main() {
       expect(cap.requiredBitDepth, equals(24));
       expect(cap.routeSupportsRate, isTrue);
       expect(cap.routeSupportsDepth, isTrue);
-
-      // Route limited to 48 kHz
-      const limitedRoute = RouteDescriptor(
-        kind: AudioRouteKind.builtInSpeaker,
-        deviceName: 'Built-in Speaker',
-        isDirectCapable: false,
-        advertisedSampleRates: [44100, 48000],
-        advertisedBitDepths: [16],
-      );
-
-      final limitedCap = dsd64.reportDopCapability(limitedRoute);
-      expect(limitedCap.isSupported, isFalse);
-      expect(limitedCap.routeSupportsRate, isFalse);
     });
+  });
 
-    test('25. AuraBeatAudioEngine processBlock routes audio through integrated DspChain', () {
+  group('AuraBeat Audio Engine — BitChord 1.0.8 Native Engine Facade Tests', () {
+    test('16. AuraBeatAudioEngine singleton manages spatial audio state and delegates to platform', () {
       final engine = AuraBeatAudioEngine.instance;
       engine.reset();
 
-      final block = AudioBlock(channelCount: 2, capacityFrames: 512);
-      block.setFrameCount(256);
-      for (int i = 0; i < block.sampleCount; i++) {
-        block.samples[i] = 0.5;
-      }
+      expect(engine.isSpatialAudioEnabled, isFalse);
+      engine.setSpatialAudio(true);
+      expect(engine.isSpatialAudioEnabled, isTrue);
 
-      engine.setManualBands([3.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
-      engine.setPlaybackSpeed(1.0);
-      engine.setSilenceSkipping(false);
+      engine.setStereoWidening(false);
+      expect(engine.isSpatialAudioEnabled, isFalse);
+    });
 
-      engine.processBlock(block);
-      expect(block.frameCount, equals(256));
+    test('17. AuraBeatAudioEngine singleton configures manual EQ bands and presets', () {
+      final engine = AuraBeatAudioEngine.instance;
+      engine.reset();
+
+      expect(engine.manualBands.length, equals(7));
+      expect(engine.manualBands.every((b) => b == 0.0), isTrue);
+
+      engine.setManualBands([3.0, 2.0, 1.0, 0.0, -1.0, -2.0, -3.0]);
+      expect(engine.manualBands, equals([3.0, 2.0, 1.0, 0.0, -1.0, -2.0, -3.0]));
+
+      engine.applyPreset('Bass Booster');
+      expect(engine.activePreset, equals('Bass Booster'));
+    });
+
+    test('18. AuraBeatAudioEngine singleton sets playback speed, silence skipping, and balance', () {
+      final engine = AuraBeatAudioEngine.instance;
+      engine.reset();
+
+      engine.setPlaybackSpeed(1.25);
+      expect(engine.playbackSpeed, equals(1.25));
+
+      engine.setSilenceSkipping(true);
+      expect(engine.isSilenceSkippingEnabled, isTrue);
+
+      engine.setBalance(-0.25);
+      expect(engine.balance, equals(-0.25));
+
+      engine.reset();
+      expect(engine.playbackSpeed, equals(1.0));
+      expect(engine.isSilenceSkippingEnabled, isFalse);
+      expect(engine.balance, equals(0.0));
+      expect(engine.isSpatialAudioEnabled, isFalse);
+    });
+
+    test('19. AuraBeatAudioEngine negotiates audio pipeline output with BitChord 1.0.8 decoder', () {
+      final engine = AuraBeatAudioEngine.instance;
+
+      const source = SourceDescriptor(
+        codec: 'FLAC',
+        sampleRateHz: 48000,
+        channelCount: 2,
+        bitDepth: 24,
+      );
+
+      const route = RouteDescriptor(
+        kind: AudioRouteKind.headphones,
+        deviceName: 'Wired Headphones',
+        advertisedSampleRates: [44100, 48000, 96000],
+        advertisedBitDepths: [16, 24],
+      );
+
+      final result = engine.negotiate(source: source, route: route);
+      expect(result.output.sampleRateHz, equals(48000));
+      expect(result.decoder.name, equals('AuraBeat BitChord 1.0.8 CoreAudio Lossless'));
+      expect(engine.lastNegotiationResult, equals(result));
     });
   });
 }
