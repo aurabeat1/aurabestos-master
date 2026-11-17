@@ -11,6 +11,8 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    AuraBeatDSPConfiguration.shared.loadFromUserDefaults()
+    AuraBeatAudioManager.shared.dspEngine.syncWithConfiguration()
     setupMethodChannel()
     setupDolbyAtmosChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -60,6 +62,7 @@ import UIKit
           enabled = false
         }
         audioManager.setSpatialAudio(enabled: enabled)
+        AuraBeatDSPConfiguration.shared.saveToUserDefaults()
         result(true)
 
       case "setSpatial":
@@ -70,6 +73,7 @@ import UIKit
         } else {
           audioManager.setSpatialAudio(enabled: false)
         }
+        AuraBeatDSPConfiguration.shared.saveToUserDefaults()
         result(true)
 
       case "setBassBoost":
@@ -85,6 +89,7 @@ import UIKit
       case "setEqualizer":
         if let bands = call.arguments as? [Double] {
           audioManager.setEqualizer(bands: bands.map { Float($0) })
+          AuraBeatDSPConfiguration.shared.saveToUserDefaults()
           result(true)
         } else {
           result(false)
@@ -100,6 +105,7 @@ import UIKit
           mode = "manual"
         }
         audioManager.setEqualizerMode(mode: mode)
+        AuraBeatDSPConfiguration.shared.saveToUserDefaults()
         result(true)
 
       case "setTonePad":
@@ -111,6 +117,7 @@ import UIKit
         let y = args["y"] as? Int ?? 0
         let focused = args["focused"] as? Bool ?? false
         audioManager.setTonePad(x: x, y: y, focused: focused)
+        AuraBeatDSPConfiguration.shared.saveToUserDefaults()
         result(true)
 
       case "setBalance":
@@ -123,6 +130,7 @@ import UIKit
           balance = 0.0
         }
         audioManager.setBalance(balance)
+        AuraBeatDSPConfiguration.shared.saveToUserDefaults()
         result(true)
 
       case "setPreset":
@@ -135,7 +143,11 @@ import UIKit
           preset = "FLAT"
         }
         audioManager.setPreset(preset)
+        AuraBeatDSPConfiguration.shared.saveToUserDefaults()
         result(true)
+
+      case "getDSPConfiguration", "getAudioSettings":
+        result(audioManager.getDSPConfiguration())
 
       case "getDSPDiagnostics":
         result(audioManager.dspEngine.getDiagnosticsDictionary())
@@ -165,11 +177,13 @@ import UIKit
       case "setPlaybackSpeed":
         let speed = (call.arguments as? Double) ?? 1.0
         audioManager.setPlaybackSpeed(Float(speed))
+        AuraBeatDSPConfiguration.shared.saveToUserDefaults()
         result(true)
 
       case "setSilenceSkipping":
         let enabled = (call.arguments as? Bool) ?? false
         audioManager.setSilenceSkipping(enabled)
+        AuraBeatDSPConfiguration.shared.saveToUserDefaults()
         result(true)
 
       case "setModernHlsTapEnabled":

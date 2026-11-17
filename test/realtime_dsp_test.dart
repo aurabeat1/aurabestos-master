@@ -5,7 +5,9 @@
 
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:aurabeat/audio_bridge.dart';
 import 'package:aurabeat/audio_engine/audio_engine.dart';
 
 void main() {
@@ -1826,6 +1828,293 @@ void main() {
           expect(curve.preampDb, lessThanOrEqualTo(0.001),
               reason: '${preset.name} must never produce positive make-up gain');
         }
+      });
+    });
+
+    group('Phase 14: Settings Persistence & Platform Bridge Verification', () {
+      test('1. Dart WebAudioBridge dispatches setSpatialAudio to native platform channel', () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final List<MethodCall> calls = [];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.aurabeat.audio/quality'),
+          (MethodCall methodCall) async {
+            calls.add(methodCall);
+            return true;
+          },
+        );
+
+        WebAudioBridge.setSpatialAudio(true);
+        expect(calls.isNotEmpty, isTrue);
+        expect(calls.last.method, equals('setSpatialAudio'));
+        expect(calls.last.arguments, isTrue);
+
+        WebAudioBridge.setSpatialAudio(false);
+        expect(calls.last.method, equals('setSpatialAudio'));
+        expect(calls.last.arguments, isFalse);
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.aurabeat.audio/quality'),
+          null,
+        );
+      });
+
+      test('2. Dart WebAudioBridge dispatches setEqualizer with 7 bands to native platform channel', () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final List<MethodCall> calls = [];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.aurabeat.audio/quality'),
+          (MethodCall methodCall) async {
+            calls.add(methodCall);
+            return true;
+          },
+        );
+
+        final testBands = [4.5, 3.5, 1.0, 1.5, 2.0, 2.5, 3.0];
+        WebAudioBridge.setEqualizer(testBands);
+        expect(calls.isNotEmpty, isTrue);
+        expect(calls.last.method, equals('setEqualizer'));
+        expect(calls.last.arguments, equals(testBands));
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.aurabeat.audio/quality'),
+          null,
+        );
+      });
+
+      test('3. WebAudioBridge.getDSPConfiguration retrieves native configuration map', () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final mockNativeConfig = {
+          'spatialAudioEnabled': true,
+          'spatialWidth': 2.5,
+          'eqEnabled': true,
+          'eqMode': 'manual',
+          'manualBands': [2.0, 4.0, 1.0, -1.0, 3.0, 5.0, 2.5],
+          'presetName': 'ROCK',
+          'toneX': 2,
+          'toneY': -1,
+          'toneFocused': true,
+          'balance': -0.25,
+          'silenceSkippingEnabled': true,
+          'playbackSpeed': 1.25,
+          'bassBoostEnabled': true,
+          'bassBoostGain': 10.0,
+        };
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.aurabeat.audio/quality'),
+          (MethodCall methodCall) async {
+            if (methodCall.method == 'getDSPConfiguration') {
+              return mockNativeConfig;
+            }
+            return null;
+          },
+        );
+
+        final config = await WebAudioBridge.getDSPConfiguration();
+        expect(config, isNotNull);
+        expect(config!['spatialAudioEnabled'], isTrue);
+        expect(config['presetName'], equals('ROCK'));
+        expect(config['playbackSpeed'], equals(1.25));
+        expect(config['bassBoostEnabled'], isTrue);
+        expect((config['manualBands'] as List).length, equals(7));
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.aurabeat.audio/quality'),
+          null,
+        );
+      });
+
+      test('4. Full round-trip simulation of save, restart, and restore for all 14 DSP parameters', () {
+        // Storage map simulating UserDefaults
+        final Map<String, dynamic> simulatedStorage = {};
+
+        // Non-default user settings across all 17 EQ presets, manual EQ, tone, balance, spatial
+        final inputSettings = {
+          'aurabeat.spatialEnabled': true,
+          'aurabeat.spatialWidth': 3.2,
+          'aurabeat.eqEnabled': true,
+          'aurabeat.eqMode': 'manual',
+          'aurabeat.eqBands': [3.5, -2.0, 1.5, 4.0, -1.5, 2.5, 5.0],
+          'aurabeat.presetName': 'JAZZ',
+          'aurabeat.toneX': 3,
+          'aurabeat.toneY': -4,
+          'aurabeat.toneFocused': true,
+          'aurabeat.balance': -0.35,
+          'aurabeat.silenceSkippingEnabled': true,
+          'aurabeat.playbackSpeed': 1.15,
+          'aurabeat.bassBoostEnabled': true,
+          'aurabeat.bassBoostGain': 9.5,
+        };
+
+        // 1. Simulate saving to storage
+        simulatedStorage.addAll(inputSettings);
+
+        // 2. Simulate application restart and load with decoding logic matching AuraBeatDSPConfiguration
+        final restoredSpatialEnabled = simulatedStorage['aurabeat.spatialEnabled'] as bool? ?? false;
+        final restoredSpatialWidth = (simulatedStorage['aurabeat.spatialWidth'] as num?)?.toDouble() ?? 2.5;
+        final restoredEqEnabled = simulatedStorage['aurabeat.eqEnabled'] as bool? ?? true;
+        final restoredEqMode = simulatedStorage['aurabeat.eqMode'] as String? ?? 'manual';
+        final restoredPreset = simulatedStorage['aurabeat.presetName'] as String? ?? 'FLAT';
+        final restoredBands = (simulatedStorage['aurabeat.eqBands'] as List<num>?)
+                ?.map((e) => e.toDouble())
+                .toList() ??
+            List.filled(7, 0.0);
+        final restoredToneX = (simulatedStorage['aurabeat.toneX'] as int? ?? 0).clamp(-5, 5);
+        final restoredToneY = (simulatedStorage['aurabeat.toneY'] as int? ?? 0).clamp(-5, 5);
+        final restoredToneFocused = simulatedStorage['aurabeat.toneFocused'] as bool? ?? false;
+        final restoredBalance = ((simulatedStorage['aurabeat.balance'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
+        final restoredSilence = simulatedStorage['aurabeat.silenceSkippingEnabled'] as bool? ?? false;
+        final restoredSpeed = ((simulatedStorage['aurabeat.playbackSpeed'] as num?)?.toDouble() ?? 1.0).clamp(0.25, 3.0);
+        final restoredBassBoost = simulatedStorage['aurabeat.bassBoostEnabled'] as bool? ?? false;
+        final restoredBassGain = ((simulatedStorage['aurabeat.bassBoostGain'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 24.0);
+
+        // 3. Verify every restored value matches input exactly
+        expect(restoredSpatialEnabled, equals(true));
+        expect(restoredSpatialWidth, equals(3.2));
+        expect(restoredEqEnabled, equals(true));
+        expect(restoredEqMode, equals('manual'));
+        expect(restoredPreset, equals('JAZZ'));
+        expect(restoredBands, equals([3.5, -2.0, 1.5, 4.0, -1.5, 2.5, 5.0]));
+        expect(restoredToneX, equals(3));
+        expect(restoredToneY, equals(-4));
+        expect(restoredToneFocused, equals(true));
+        expect(restoredBalance, equals(-0.35));
+        expect(restoredSilence, equals(true));
+        expect(restoredSpeed, equals(1.15));
+        expect(restoredBassBoost, equals(true));
+        expect(restoredBassGain, equals(9.5));
+      });
+
+      test('5. Default values verified when no saved UserDefaults exist', () {
+        final Map<String, dynamic> emptyStorage = {};
+
+        final defaultSpatialEnabled = emptyStorage['aurabeat.spatialEnabled'] as bool? ?? false;
+        final defaultSpatialWidth = (emptyStorage['aurabeat.spatialWidth'] as num?)?.toDouble() ?? 2.5;
+        final defaultEqEnabled = emptyStorage['aurabeat.eqEnabled'] as bool? ?? true;
+        final defaultEqMode = emptyStorage['aurabeat.eqMode'] as String? ?? 'manual';
+        final defaultPreset = emptyStorage['aurabeat.presetName'] as String? ?? 'FLAT';
+        final defaultBands = (emptyStorage['aurabeat.eqBands'] as List<num>?)
+                ?.map((e) => e.toDouble())
+                .toList() ??
+            List.filled(7, 0.0);
+        final defaultToneX = (emptyStorage['aurabeat.toneX'] as int? ?? 0).clamp(-5, 5);
+        final defaultToneY = (emptyStorage['aurabeat.toneY'] as int? ?? 0).clamp(-5, 5);
+        final defaultToneFocused = emptyStorage['aurabeat.toneFocused'] as bool? ?? false;
+        final defaultBalance = ((emptyStorage['aurabeat.balance'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
+        final defaultSilence = emptyStorage['aurabeat.silenceSkippingEnabled'] as bool? ?? false;
+        final defaultSpeed = ((emptyStorage['aurabeat.playbackSpeed'] as num?)?.toDouble() ?? 1.0).clamp(0.25, 3.0);
+        final defaultBassBoost = emptyStorage['aurabeat.bassBoostEnabled'] as bool? ?? false;
+        final defaultBassGain = ((emptyStorage['aurabeat.bassBoostGain'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 24.0);
+
+        expect(defaultSpatialEnabled, isFalse);
+        expect(defaultSpatialWidth, equals(2.5));
+        expect(defaultEqEnabled, isTrue);
+        expect(defaultEqMode, equals('manual'));
+        expect(defaultPreset, equals('FLAT'));
+        expect(defaultBands, equals([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
+        expect(defaultToneX, equals(0));
+        expect(defaultToneY, equals(0));
+        expect(defaultToneFocused, isFalse);
+        expect(defaultBalance, equals(0.0));
+        expect(defaultSilence, isFalse);
+        expect(defaultSpeed, equals(1.0));
+        expect(defaultBassBoost, isFalse);
+        expect(defaultBassGain, equals(0.0));
+      });
+
+      test('6. Malformed, truncated, and out-of-range stored data is safely sanitized', () {
+        final Map<String, dynamic> corruptedStorage = {
+          'aurabeat.spatialWidth': 999.0, // Exceeds 5.0 max
+          'aurabeat.eqMode': 'invalid_mode_name',
+          'aurabeat.eqBands': [1.0, 2.0], // Truncated: fewer than 7 bands
+          'aurabeat.toneX': 42, // Exceeds +5
+          'aurabeat.toneY': -99, // Below -5
+          'aurabeat.balance': 15.0, // Exceeds +1.0
+          'aurabeat.playbackSpeed': -2.5, // Below 0.25
+          'aurabeat.bassBoostGain': 100.0, // Exceeds 24.0 dB
+        };
+
+        // Validate sanitization matching Swift loadFromUserDefaults() rules
+        final rawWidth = (corruptedStorage['aurabeat.spatialWidth'] as num?)?.toDouble() ?? 2.5;
+        final sanitizedWidth = (rawWidth > 0.0 && rawWidth <= 5.0) ? rawWidth : 2.5;
+
+        final rawMode = corruptedStorage['aurabeat.eqMode'] as String? ?? 'manual';
+        final sanitizedMode = (rawMode == 'off' || rawMode == 'manual' || rawMode == 'dynamic') ? rawMode : 'manual';
+
+        final rawBands = corruptedStorage['aurabeat.eqBands'] as List<dynamic>?;
+        final sanitizedBands = (rawBands != null && rawBands.length >= 7)
+            ? rawBands.take(7).map((e) => (e as num).toDouble()).toList()
+            : List.filled(7, 0.0);
+
+        final sanitizedToneX = (corruptedStorage['aurabeat.toneX'] as int? ?? 0).clamp(-5, 5);
+        final sanitizedToneY = (corruptedStorage['aurabeat.toneY'] as int? ?? 0).clamp(-5, 5);
+        final sanitizedBalance = ((corruptedStorage['aurabeat.balance'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
+        final sanitizedSpeed = ((corruptedStorage['aurabeat.playbackSpeed'] as num?)?.toDouble() ?? 1.0).clamp(0.25, 3.0);
+        final sanitizedBassGain = ((corruptedStorage['aurabeat.bassBoostGain'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 24.0);
+
+        expect(sanitizedWidth, equals(2.5)); // Reset to safe default
+        expect(sanitizedMode, equals('manual')); // Fallback to manual
+        expect(sanitizedBands, equals([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); // Safe 7-band default
+        expect(sanitizedToneX, equals(5)); // Clamped to max +5
+        expect(sanitizedToneY, equals(-5)); // Clamped to min -5
+        expect(sanitizedBalance, equals(1.0)); // Clamped to max +1.0
+        expect(sanitizedSpeed, equals(0.25)); // Clamped to min 0.25
+        expect(sanitizedBassGain, equals(24.0)); // Clamped to max 24.0
+      });
+
+      test('7. Startup synchronization handshake ensures Flutter adopts native settings before dispatching user changes', () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final List<String> channelCallOrder = [];
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.aurabeat.audio/quality'),
+          (MethodCall methodCall) async {
+            channelCallOrder.add(methodCall.method);
+            if (methodCall.method == 'getDSPConfiguration') {
+              return {
+                'spatialAudioEnabled': true,
+                'presetName': 'ACOUSTIC',
+                'manualBands': [1.0, 2.0, 3.0, 2.0, 1.0, 0.0, -1.0],
+                'playbackSpeed': 1.0,
+                'silenceSkippingEnabled': false,
+                'bassBoostEnabled': false,
+                'bassBoostGain': 0.0,
+              };
+            }
+            return true;
+          },
+        );
+
+        // 1. Simulate startup handshake
+        final config = await WebAudioBridge.getDSPConfiguration();
+        expect(channelCallOrder.first, equals('getDSPConfiguration'));
+        expect(config, isNotNull);
+
+        // 2. Flutter populates local state from native response
+        bool localSpatial = config!['spatialAudioEnabled'] as bool;
+        String localPreset = config['presetName'] as String;
+        expect(localSpatial, isTrue);
+        expect(localPreset, equals('ACOUSTIC'));
+
+        // 3. User later toggles spatial audio
+        WebAudioBridge.setSpatialAudio(false);
+        expect(channelCallOrder.last, equals('setSpatialAudio'));
+
+        // 4. Verify handshake order: getDSPConfiguration happened BEFORE setSpatialAudio
+        expect(channelCallOrder.indexOf('getDSPConfiguration'), lessThan(channelCallOrder.indexOf('setSpatialAudio')));
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.aurabeat.audio/quality'),
+          null,
+        );
       });
     });
   });

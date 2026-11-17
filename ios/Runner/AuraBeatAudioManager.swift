@@ -720,6 +720,10 @@ public final class AuraBeatAudioManager: NSObject {
         setSpatialAudio(enabled: enabled)
     }
 
+    public func getDSPConfiguration() -> [String: Any] {
+        return AuraBeatDSPConfiguration.shared.toDictionary()
+    }
+
     // MARK: - Real-Time Audio Tap, HLS Compatibility & Dolby Atmos Isolation
     public func isAtmosTrack(item: AVPlayerItem?, urlString: String?, title: String) -> Bool {
         let t = title.lowercased()
@@ -1070,20 +1074,179 @@ public enum AuraBeatEqualizerMode: String {
 public final class AuraBeatDSPConfiguration {
     public static let shared = AuraBeatDSPConfiguration()
 
-    public var eqMode: AuraBeatEqualizerMode = .manual
-    public var manualBands: [Float] = Array(repeating: 0.0, count: 7) // ±12 dB
-    public var toneX: Int = 0 // -5...5
-    public var toneY: Int = 0 // -5...5
-    public var toneFocused: Bool = false
-    public var balance: Float = 0.0 // -1.0...1.0
-    public var presetName: String = "FLAT"
-    public var spatialAudioEnabled: Bool = false
-    public var silenceSkippingEnabled: Bool = false
-    public var playbackSpeed: Float = 1.0
-    public var bassBoostEnabled: Bool = false
-    public var bassBoostGain: Float = 0.0
+    private let defaults = UserDefaults.standard
+    private var isRestoring: Bool = false
 
-    private init() {}
+    public var eqMode: AuraBeatEqualizerMode = .manual {
+        didSet { saveToUserDefaults() }
+    }
+    public var manualBands: [Float] = Array(repeating: 0.0, count: 7) { // ±12 dB
+        didSet { saveToUserDefaults() }
+    }
+    public var toneX: Int = 0 { // -5...5
+        didSet { saveToUserDefaults() }
+    }
+    public var toneY: Int = 0 { // -5...5
+        didSet { saveToUserDefaults() }
+    }
+    public var toneFocused: Bool = false {
+        didSet { saveToUserDefaults() }
+    }
+    public var balance: Float = 0.0 { // -1.0...1.0
+        didSet { saveToUserDefaults() }
+    }
+    public var presetName: String = "FLAT" {
+        didSet { saveToUserDefaults() }
+    }
+    public var spatialAudioEnabled: Bool = false {
+        didSet { saveToUserDefaults() }
+    }
+    public var spatialWidth: Float = 2.5 {
+        didSet { saveToUserDefaults() }
+    }
+    public var eqEnabled: Bool {
+        get { return eqMode != .off }
+        set { eqMode = newValue ? .manual : .off }
+    }
+    public var silenceSkippingEnabled: Bool = false {
+        didSet { saveToUserDefaults() }
+    }
+    public var playbackSpeed: Float = 1.0 {
+        didSet { saveToUserDefaults() }
+    }
+    public var bassBoostEnabled: Bool = false {
+        didSet { saveToUserDefaults() }
+    }
+    public var bassBoostGain: Float = 0.0 {
+        didSet { saveToUserDefaults() }
+    }
+
+    private init() {
+        loadFromUserDefaults()
+    }
+
+    public func saveToUserDefaults() {
+        guard !isRestoring else { return }
+        defaults.set(spatialAudioEnabled, forKey: "aurabeat.spatialEnabled")
+        defaults.set(spatialWidth, forKey: "aurabeat.spatialWidth")
+        defaults.set(eqEnabled, forKey: "aurabeat.eqEnabled")
+        defaults.set(eqMode.rawValue, forKey: "aurabeat.eqMode")
+        defaults.set(presetName, forKey: "aurabeat.presetName")
+        defaults.set(toneX, forKey: "aurabeat.toneX")
+        defaults.set(toneY, forKey: "aurabeat.toneY")
+        defaults.set(toneFocused, forKey: "aurabeat.toneFocused")
+        defaults.set(balance, forKey: "aurabeat.balance")
+        defaults.set(silenceSkippingEnabled, forKey: "aurabeat.silenceSkippingEnabled")
+        defaults.set(playbackSpeed, forKey: "aurabeat.playbackSpeed")
+        defaults.set(bassBoostEnabled, forKey: "aurabeat.bassBoostEnabled")
+        defaults.set(bassBoostGain, forKey: "aurabeat.bassBoostGain")
+        if let data = try? JSONEncoder().encode(manualBands) {
+            if let jsonString = String(data: data, encoding: .utf8) {
+                defaults.set(jsonString, forKey: "aurabeat.eqBands")
+            } else {
+                defaults.set(data, forKey: "aurabeat.eqBands")
+            }
+        }
+    }
+
+    @discardableResult
+    public static func loadFromUserDefaults() -> AuraBeatDSPConfiguration {
+        shared.loadFromUserDefaults()
+        return shared
+    }
+
+    public static func restore() {
+        shared.loadFromUserDefaults()
+    }
+
+    public func loadFromUserDefaults() {
+        isRestoring = true
+        defer { isRestoring = false }
+
+        if defaults.object(forKey: "aurabeat.spatialEnabled") != nil {
+            spatialAudioEnabled = defaults.bool(forKey: "aurabeat.spatialEnabled")
+        }
+        if defaults.object(forKey: "aurabeat.spatialWidth") != nil {
+            let width = defaults.float(forKey: "aurabeat.spatialWidth")
+            if width > 0.0 && width <= 5.0 {
+                spatialWidth = width
+            }
+        }
+        if let modeStr = defaults.string(forKey: "aurabeat.eqMode"),
+           let mode = AuraBeatEqualizerMode(rawValue: modeStr) {
+            eqMode = mode
+        } else if defaults.object(forKey: "aurabeat.eqEnabled") != nil {
+            eqMode = defaults.bool(forKey: "aurabeat.eqEnabled") ? .manual : .off
+        }
+        if let preset = defaults.string(forKey: "aurabeat.presetName"), !preset.isEmpty {
+            presetName = preset
+        }
+        if defaults.object(forKey: "aurabeat.toneX") != nil {
+            toneX = max(-5, min(5, defaults.integer(forKey: "aurabeat.toneX")))
+        }
+        if defaults.object(forKey: "aurabeat.toneY") != nil {
+            toneY = max(-5, min(5, defaults.integer(forKey: "aurabeat.toneY")))
+        }
+        if defaults.object(forKey: "aurabeat.toneFocused") != nil {
+            toneFocused = defaults.bool(forKey: "aurabeat.toneFocused")
+        }
+        if defaults.object(forKey: "aurabeat.balance") != nil {
+            balance = max(-1.0, min(1.0, defaults.float(forKey: "aurabeat.balance")))
+        }
+        if defaults.object(forKey: "aurabeat.silenceSkippingEnabled") != nil {
+            silenceSkippingEnabled = defaults.bool(forKey: "aurabeat.silenceSkippingEnabled")
+        }
+        if defaults.object(forKey: "aurabeat.playbackSpeed") != nil {
+            let speed = defaults.float(forKey: "aurabeat.playbackSpeed")
+            if speed >= 0.25 && speed <= 3.0 {
+                playbackSpeed = speed
+            }
+        }
+        if defaults.object(forKey: "aurabeat.bassBoostEnabled") != nil {
+            bassBoostEnabled = defaults.bool(forKey: "aurabeat.bassBoostEnabled")
+        }
+        if defaults.object(forKey: "aurabeat.bassBoostGain") != nil {
+            let gain = defaults.float(forKey: "aurabeat.bassBoostGain")
+            if gain >= 0.0 && gain <= 24.0 {
+                bassBoostGain = gain
+            }
+        }
+        if let jsonString = defaults.string(forKey: "aurabeat.eqBands"),
+           let data = jsonString.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([Float].self, from: data),
+           decoded.count >= 7 {
+            manualBands = Array(decoded.prefix(7))
+        } else if let data = defaults.data(forKey: "aurabeat.eqBands"),
+                  let decoded = try? JSONDecoder().decode([Float].self, from: data),
+                  decoded.count >= 7 {
+            manualBands = Array(decoded.prefix(7))
+        } else if let arr = defaults.array(forKey: "aurabeat.eqBands") as? [Float],
+                  arr.count >= 7 {
+            manualBands = Array(arr.prefix(7))
+        } else if let dblArr = defaults.array(forKey: "aurabeat.eqBands") as? [Double],
+                  dblArr.count >= 7 {
+            manualBands = dblArr.prefix(7).map { Float($0) }
+        }
+    }
+
+    public func toDictionary() -> [String: Any] {
+        return [
+            "spatialAudioEnabled": spatialAudioEnabled,
+            "spatialWidth": Double(spatialWidth),
+            "eqEnabled": eqEnabled,
+            "eqMode": eqMode.rawValue,
+            "manualBands": manualBands.map { Double($0) },
+            "presetName": presetName,
+            "toneX": toneX,
+            "toneY": toneY,
+            "toneFocused": toneFocused,
+            "balance": Double(balance),
+            "silenceSkippingEnabled": silenceSkippingEnabled,
+            "playbackSpeed": Double(playbackSpeed),
+            "bassBoostEnabled": bassBoostEnabled,
+            "bassBoostGain": Double(bassBoostGain)
+        ]
+    }
 }
 
 // MARK: - 13. Component 2: AuraBeatAudioFormatValidator
@@ -1989,6 +2152,12 @@ public final class AuraBeatDSPEngine {
         self.equalizer = AuraBeatEqualizer(channels: 2, sampleRate: 44100.0)
         self.pcmProcessor = AuraBeatPCMProcessor(spatialProcessor: spatialAudio, equalizer: equalizer)
         self.lifecycle = AuraBeatAudioLifecycleManager(dspEngine: self)
+        self.spatialAudio.enabled = config.spatialAudioEnabled
+        applyConfigurationToEqualizer()
+    }
+
+    public func syncWithConfiguration() {
+        self.spatialAudio.enabled = config.spatialAudioEnabled
         applyConfigurationToEqualizer()
     }
 

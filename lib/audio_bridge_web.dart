@@ -91,6 +91,8 @@ class WebAudioBridge {
 
   static void setPreset(String preset) {}
 
+  static Future<Map<String, dynamic>?> getDSPConfiguration() async => null;
+
   static Future<Map<String, dynamic>?> getDSPDiagnostics() async => null;
 
   static void setPlaybackSpeed(double speed) {}

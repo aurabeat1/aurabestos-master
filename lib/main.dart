@@ -1552,15 +1552,58 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     _currentSong = _songs.first;
     WebAudioBridge.init();
     WebAudioBridge.setVolume(_volume);
-    WebAudioBridge.setPlaybackSpeed(_playbackSpeed);
-    WebAudioBridge.setSilenceSkipping(_skipSilence);
-    WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
-    WebAudioBridge.setEqualizer(_equalizerBands);
-    AuraBeatAudioEngine.instance.setManualBands(_equalizerBands);
-    AuraBeatAudioEngine.instance.setPlaybackSpeed(_playbackSpeed);
-    AuraBeatAudioEngine.instance.setSilenceSkipping(_skipSilence);
     AddonSourceRegistry.instance.initialize();
     _updateMetadataForSong(_currentSong);
+    _synchronizeWithNativeDSP();
+  }
+
+  Future<void> _synchronizeWithNativeDSP() async {
+    final nativeConfig = await WebAudioBridge.getDSPConfiguration();
+    if (nativeConfig != null) {
+      if (mounted) {
+        setState(() {
+          if (nativeConfig['spatialAudioEnabled'] is bool) {
+            _isSpatialAudio = nativeConfig['spatialAudioEnabled'] as bool;
+            AuraBeatAudioEngine.instance.setSpatialAudio(_isSpatialAudio);
+          }
+          if (nativeConfig['presetName'] is String && (nativeConfig['presetName'] as String).isNotEmpty) {
+            _equalizerPreset = nativeConfig['presetName'] as String;
+          }
+          if (nativeConfig['manualBands'] is List && (nativeConfig['manualBands'] as List).length >= 7) {
+            _equalizerBands = (nativeConfig['manualBands'] as List)
+                .take(7)
+                .map((e) => (e as num).toDouble())
+                .toList();
+            AuraBeatAudioEngine.instance.setManualBands(_equalizerBands);
+          }
+          if (nativeConfig['playbackSpeed'] is num) {
+            _playbackSpeed = (nativeConfig['playbackSpeed'] as num).toDouble();
+            AuraBeatAudioEngine.instance.setPlaybackSpeed(_playbackSpeed);
+          }
+          if (nativeConfig['silenceSkippingEnabled'] is bool) {
+            _skipSilence = nativeConfig['silenceSkippingEnabled'] as bool;
+            AuraBeatAudioEngine.instance.setSilenceSkipping(_skipSilence);
+          }
+          if (nativeConfig['bassBoostEnabled'] is bool) {
+            _bassBoostEnabled = nativeConfig['bassBoostEnabled'] as bool;
+          }
+          if (nativeConfig['bassBoostGain'] is num) {
+            _bassBoostGain = (nativeConfig['bassBoostGain'] as num).toDouble();
+          }
+        });
+      }
+    } else {
+      // Fallback only if no native config returned (e.g. Web or headless test environment):
+      WebAudioBridge.setPlaybackSpeed(_playbackSpeed);
+      WebAudioBridge.setSilenceSkipping(_skipSilence);
+      WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
+      WebAudioBridge.setSpatialAudio(_isSpatialAudio);
+      WebAudioBridge.setEqualizer(_equalizerBands);
+      AuraBeatAudioEngine.instance.setSpatialAudio(_isSpatialAudio);
+      AuraBeatAudioEngine.instance.setManualBands(_equalizerBands);
+      AuraBeatAudioEngine.instance.setPlaybackSpeed(_playbackSpeed);
+      AuraBeatAudioEngine.instance.setSilenceSkipping(_skipSilence);
+    }
   }
 
   void _updateMetadataForSong(SongItem song, {String? sourceId, String? requestedTier}) {
@@ -5932,6 +5975,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           }
         });
         WebAudioBridge.setEqualizer(_equalizerBands);
+        WebAudioBridge.setPreset(label);
         WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
         AuraBeatAudioEngine.instance.setManualBands(_equalizerBands);
       },
@@ -5967,6 +6011,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                     _equalizerPreset = 'Custom';
                   });
                   WebAudioBridge.setEqBand(index, newVal);
+                  WebAudioBridge.setPreset('Custom');
                   AuraBeatAudioEngine.instance.setManualBands(_equalizerBands);
                 },
               ),

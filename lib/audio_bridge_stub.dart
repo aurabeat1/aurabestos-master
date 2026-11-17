@@ -99,6 +99,15 @@ class WebAudioBridge {
     } catch (_) {}
   }
 
+  static Future<Map<String, dynamic>?> getDSPConfiguration() async {
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>('getDSPConfiguration');
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<Map<String, dynamic>?> getDSPDiagnostics() async {
     try {
       final res = await _channel.invokeMapMethod<String, dynamic>('getDSPDiagnostics');
