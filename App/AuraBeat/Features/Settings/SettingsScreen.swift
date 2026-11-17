@@ -280,7 +280,7 @@ struct SettingsScreen: View {
                 isOn: $settings.spatialAudio
             )
             if settings.spatialAudio {
-                SettingsRow(symbol: nil, title: "Soundstage & Presets", subtitle: "\(settings.spatialAudioPreset.title) · \(Int(settings.spatialAudioWidth * 100))% width") {
+                SettingsRow(symbol: nil, title: "Spatial Audio Tuning", subtitle: "\(settings.spatialAudioPreset.title) · \(Int(settings.spatialAudioWidth * 100))% width") {
                     router.open(.spatialAudio)
                 }
             }

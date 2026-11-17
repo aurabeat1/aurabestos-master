@@ -726,17 +726,20 @@ public final class AuraBeatAudioManager: NSObject {
 
     // MARK: - Real-Time Audio Tap, HLS Compatibility & Dolby Atmos Isolation
     public func isAtmosTrack(item: AVPlayerItem?, urlString: String?, title: String) -> Bool {
-        let t = title.lowercased()
-        if t.contains("atmos") || t.contains("dolby") || t.contains("e-ac-3") || t.contains("eac3") || t.contains("ec-3") || t.contains("joc") {
-            return true
-        }
-        if let url = urlString?.lowercased() {
-            if url.contains("atmos") || url.contains("dolby") || url.contains("eac3") || url.contains("ec-3") || url.contains("joc") {
+        // True Atmos E-AC-3 JOC isolation: only discrete E-AC-3 JOC HLS streams or pure JOC codecs
+        // require isolation from MTAudioProcessingTap to prevent stripping spatial object metadata.
+        // Progressive audio files (MP4, FLAC, MP3, M4A, WAV) decode to standard PCM and MUST be
+        // processed by AuraBeatDSPEngine (with multichannel bypass active if channel count > 2).
+        if isHlsStream(urlString: urlString) {
+            let t = title.lowercased()
+            let u = urlString?.lowercased() ?? ""
+            if t.contains("atmos") || t.contains("dolby") || t.contains("e-ac-3") || t.contains("eac3") || t.contains("ec-3") || t.contains("joc") ||
+               u.contains("atmos") || u.contains("eac3") || u.contains("ec-3") || u.contains("joc") {
                 return true
             }
         }
         let c = activeCodec.uppercased()
-        if c.contains("ATMOS") || c.contains("DOLBY") || c.contains("E-AC-3") || c.contains("EAC3") || c.contains("EC-3") || c.contains("JOC") {
+        if (c.contains("E-AC-3") || c.contains("EAC3") || c.contains("EC-3") || c.contains("JOC")) && isHlsStream(urlString: urlString) {
             return true
         }
         return false
@@ -779,6 +782,16 @@ public final class AuraBeatAudioManager: NSObject {
     }
 
     private func attachProgressiveAudioTap(to item: AVPlayerItem, title: String, tap: MTAudioProcessingTap) {
+        // Synchronously attach tap using kAuraBeatAudioMixTrackID_Mix on item.audioMix BEFORE playback
+        let initialParams = AVMutableAudioMixInputParameters()
+        initialParams.trackID = kAuraBeatAudioMixTrackID_Mix
+        initialParams.audioTapProcessor = tap
+        let initialMix = AVMutableAudioMix()
+        initialMix.inputParameters = [initialParams]
+        item.audioMix = initialMix
+        self.isTapActive = true
+        print("[AuraBeatAudio] MTAudioProcessingTap synchronously attached to progressive AVPlayerItem for \"\(title)\"")
+
         let asset = item.asset
         asset.loadValuesAsynchronously(forKeys: ["tracks"]) { [weak self, weak item] in
             guard let self = self, let item = item else { return }
@@ -2250,12 +2263,30 @@ public final class AuraBeatDSPEngine {
     }
 
     public func setPreset(_ preset: String) {
-        if let p = AuraBeatEqualizerPreset(rawValue: preset.uppercased()), p != .custom {
+        let normalized = preset.uppercased()
+            .replacingOccurrences(of: " ", with: "_")
+            .replacingOccurrences(of: "-", with: "_")
+        if let p = AuraBeatEqualizerPreset(rawValue: normalized) ?? AuraBeatEqualizerPreset(rawValue: preset.uppercased()), p != .custom {
             config.presetName = p.rawValue
             let pBands = p.bandsDb
             for i in 0..<min(7, pBands.count) {
                 config.manualBands[i] = pBands[i]
             }
+            config.eqMode = .manual
+            applyConfigurationToEqualizer()
+        } else if normalized == "AUDIOPHILE_CLEAR" {
+            config.presetName = "AUDIOPHILE_CLEAR"
+            config.manualBands = [4.5, 3.5, 1.0, 1.5, 2.0, 2.5, 3.0]
+            config.eqMode = .manual
+            applyConfigurationToEqualizer()
+        } else if normalized == "SUB_BASS" {
+            config.presetName = "SUB_BASS"
+            config.manualBands = [6.0, 4.5, 1.5, 0.5, 1.0, 1.5, 2.0]
+            config.eqMode = .manual
+            applyConfigurationToEqualizer()
+        } else if normalized == "AURA_SIGNATURE" {
+            config.presetName = "AURA_SIGNATURE"
+            config.manualBands = [3.0, 2.0, 1.5, 1.0, 1.5, 2.0, 2.5]
             config.eqMode = .manual
             applyConfigurationToEqualizer()
         }

@@ -70,7 +70,7 @@ struct SpatialAudioScreen: View {
                         // Stereo Width Slider
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Label("Stereo Soundstage Width", systemImage: "arrow.left.and.right")
+                                Label("Stereo Spatial Width", systemImage: "arrow.left.and.right")
                                     .font(AppTheme.Typeface.body)
                                 Spacer()
                                 Text("\(Int(settings.spatialAudioWidth * 100))%")
@@ -207,7 +207,7 @@ private struct SoundstageVisualizer: View {
 
             VStack {
                 HStack {
-                    Text(isEnabled ? "BINAURAL SOUNDSTAGE" : "STEREO BYPASS")
+                    Text(isEnabled ? "BINAURAL SPATIAL AUDIO" : "STEREO BYPASS")
                         .font(AppTheme.Typeface.labelSmall)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 10)

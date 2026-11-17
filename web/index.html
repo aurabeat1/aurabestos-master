@@ -375,7 +375,7 @@
         subHarmonicOsc.stop(ctx.currentTime + 3.5);
         oscList.push(subHarmonicOsc);
 
-        // Chord Harmony Oscillators (Panned across Dolby Atmos 7.1.4 Soundstage)
+        // Chord Harmony Oscillators (Panned across Dolby Atmos 7.1.4 Spatial Field)
         chordObj.notes.forEach(function(freq, i) {
           var osc = ctx.createOscillator();
           var gain = ctx.createGain();

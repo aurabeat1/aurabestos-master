@@ -1820,7 +1820,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       );
     });
 
-    final effectiveSpatial = _isSpatialAudio && !isAtmos;
+    final effectiveSpatial = _isSpatialAudio;
     WebAudioBridge.setSpatialAudio(effectiveSpatial);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
@@ -1859,7 +1859,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
       WebAudioBridge.setEqualizer(_equalizerBands);
-      final effectiveSpatial = _isSpatialAudio && !_currentAudioMetadata.isDolbyAtmos;
+      final effectiveSpatial = _isSpatialAudio;
       WebAudioBridge.setSpatialAudio(effectiveSpatial);
       AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
       if ((_currentAudioMetadata.isDolbyAtmos || _currentSong.isDolbyAtmos) && _currentSong.streamUrl != null) {
@@ -1931,7 +1931,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
       WebAudioBridge.setVolume(_volume);
       WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
       WebAudioBridge.setEqualizer(_equalizerBands);
-      final effectiveSpatial = _isSpatialAudio && !_currentAudioMetadata.isDolbyAtmos;
+      final effectiveSpatial = _isSpatialAudio;
       WebAudioBridge.setSpatialAudio(effectiveSpatial);
       AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
       if ((_currentAudioMetadata.isDolbyAtmos || targetSong.isDolbyAtmos) && _currentSong.streamUrl != null) {
@@ -2042,7 +2042,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     WebAudioBridge.setSilenceSkipping(_skipSilence);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
-    final effectiveSpatial = _isSpatialAudio && !_currentAudioMetadata.isDolbyAtmos;
+    final effectiveSpatial = _isSpatialAudio;
     WebAudioBridge.setSpatialAudio(effectiveSpatial);
     AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
   }
@@ -2070,7 +2070,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     WebAudioBridge.setSilenceSkipping(_skipSilence);
     WebAudioBridge.setBassBoost(_bassBoostEnabled, _bassBoostGain);
     WebAudioBridge.setEqualizer(_equalizerBands);
-    final effectiveSpatial = _isSpatialAudio && !_currentAudioMetadata.isDolbyAtmos;
+    final effectiveSpatial = _isSpatialAudio;
     WebAudioBridge.setSpatialAudio(effectiveSpatial);
     AuraBeatAudioEngine.instance.setSpatialAudio(effectiveSpatial);
     if ((_currentAudioMetadata.isDolbyAtmos || songToPlay.isDolbyAtmos) && songToPlay.streamUrl != null) {
@@ -2807,9 +2807,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
                             onChanged: (val) {
                               setState(() {
                                 _isSpatialAudio = val;
-                                final eff = val && !_currentAudioMetadata.isDolbyAtmos;
-                                WebAudioBridge.setSpatialAudio(eff);
-                                AuraBeatAudioEngine.instance.setSpatialAudio(eff);
+                                WebAudioBridge.setSpatialAudio(val);
+                                AuraBeatAudioEngine.instance.setSpatialAudio(val);
                               });
                               setDialogState(() => _isSpatialAudio = val);
                             },
@@ -5144,7 +5143,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
     final showAudioQuality = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 1) &&
         matchesSearch(['audio', 'quality', 'wifi', 'cellular', 'flac', 'lossless', 'dolby', 'atmos', 'direct', 'stream', 'alignment']);
     final showPlayback = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 2) &&
-        matchesSearch(['playback', 'spatial', 'dsp', 'equalizer', 'eq', 'soundstage', 'binaural', 'loudness', 'crossfade', 'automix', 'silence']);
+        matchesSearch(['playback', 'spatial', 'dsp', 'equalizer', 'eq', 'binaural', 'loudness', 'crossfade', 'automix', 'silence']);
     final showAppearance = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 3) &&
         matchesSearch(['appearance', 'theme', 'dark', 'light', 'espresso', 'beige', 'lyrics', 'blur', 'artwork', 'cover', 'canvas', 'motion', 'animation']);
     final showDownloads = (_selectedSettingsCategory == 0 || _selectedSettingsCategory == 4) &&
@@ -5731,7 +5730,7 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   Widget _buildPlaybackSpatialSettingsCard(bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     return _buildSettingSectionContainer(
       'Playback & Spatial Audio DSP',
-      'Binaural ITD crossfeed, dynamic soundstage matrixing, 7-band graphic EQ',
+      'Binaural ITD crossfeed, BitChord spatial widening, 7-band graphic EQ',
       Icons.spatial_audio_rounded,
       Colors.orangeAccent,
       [
@@ -5743,9 +5742,8 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           (val) {
             setState(() {
               _isSpatialAudio = val;
-              final eff = val && !_currentAudioMetadata.isDolbyAtmos;
-              WebAudioBridge.setSpatialAudio(eff);
-              AuraBeatAudioEngine.instance.setSpatialAudio(eff);
+              WebAudioBridge.setSpatialAudio(val);
+              AuraBeatAudioEngine.instance.setSpatialAudio(val);
             });
           },
           isDark,
@@ -5797,12 +5795,25 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           spacing: 8,
           runSpacing: 6,
           children: [
+            _buildEqPresetButton('Flat', [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], isDark),
+            _buildEqPresetButton('Acoustic', [3.0, 1.5, 0.0, 1.5, 2.5, 2.0, 1.0], isDark),
+            _buildEqPresetButton('Bass Boost', [6.0, 4.0, 1.5, 0.0, 0.0, 0.0, 0.0], isDark),
+            _buildEqPresetButton('Bass Cut', [-6.0, -4.0, -1.5, 0.0, 0.0, 0.0, 0.0], isDark),
+            _buildEqPresetButton('Vocal', [-3.0, -1.5, 1.0, 3.5, 3.0, 1.0, -1.0], isDark),
+            _buildEqPresetButton('Treble Boost', [0.0, 0.0, 0.0, 0.0, 1.5, 3.5, 5.0], isDark),
+            _buildEqPresetButton('Treble Cut', [0.0, 0.0, 0.0, 0.0, -1.5, -3.5, -5.0], isDark),
+            _buildEqPresetButton('Loudness', [6.0, 3.5, 0.0, -1.5, -1.0, 2.0, 5.0], isDark),
+            _buildEqPresetButton('Spoken Word', [-5.0, -2.5, 1.5, 4.0, 3.5, 1.5, -2.0], isDark),
+            _buildEqPresetButton('Electronic', [5.0, 3.0, -1.0, 0.0, 1.0, 3.0, 4.0], isDark),
+            _buildEqPresetButton('Rock', [4.0, 2.5, -1.0, -1.5, 1.0, 3.0, 3.5], isDark),
+            _buildEqPresetButton('Hip-Hop', [6.0, 4.0, 0.5, -1.0, 0.5, 2.0, 2.5], isDark),
+            _buildEqPresetButton('Jazz', [3.0, 1.5, 0.0, 1.0, 1.5, 2.0, 2.5], isDark),
+            _buildEqPresetButton('Classical', [3.0, 2.0, 0.0, 0.0, 1.0, 2.5, 3.0], isDark),
+            _buildEqPresetButton('Small Speakers', [5.0, 4.0, 2.0, 0.5, 0.0, -1.0, -2.0], isDark),
+            _buildEqPresetButton('Late Night', [3.0, 1.0, 0.0, 1.5, 1.0, -1.0, -3.0], isDark),
             _buildEqPresetButton('Audiophile Clear', [4.5, 3.5, 1.0, 1.5, 2.0, 2.5, 3.0], isDark),
             _buildEqPresetButton('Sub Bass', [6.0, 4.5, 1.5, 0.5, 1.0, 1.5, 2.0], isDark),
-            _buildEqPresetButton('Bass Boost', [4.0, 3.0, 1.5, 0.5, 1.0, 1.5, 1.5], isDark),
-            _buildEqPresetButton('Vocal Clarity', [-1.0, 0.0, 1.5, 3.5, 3.0, 2.0, 1.0], isDark),
             _buildEqPresetButton('Aura Signature', [3.0, 2.0, 1.5, 1.0, 1.5, 2.0, 2.5], isDark),
-            _buildEqPresetButton('Flat', [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], isDark),
           ],
         ),
         const SizedBox(height: 16),
@@ -5942,7 +5953,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
   }
 
   Widget _buildEqPresetButton(String label, List<double> bands, bool isDark) {
-    final isSelected = _equalizerPreset == label;
+    final cleanCurrent = _equalizerPreset.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final cleanLabel = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final isSelected = cleanCurrent == cleanLabel;
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         foregroundColor: isSelected ? (isDark ? Colors.black : Colors.white) : (isDark ? const Color(0xFFFEDBB3) : Colors.black87),
@@ -5965,9 +5978,9 @@ class _AuraBeatHomePageState extends State<AuraBeatHomePage> {
           } else if (label == 'Audiophile Clear') {
             _bassBoostEnabled = true;
             _bassBoostGain = 10.0;
-          } else if (label == 'Vocal Clarity') {
+          } else if (label == 'Vocal Clarity' || label == 'Vocal' || label == 'Treble Cut' || label == 'Bass Cut' || label == 'Spoken Word') {
             _bassBoostEnabled = false;
-          } else if (label == 'Aura Signature') {
+          } else if (label == 'Aura Signature' || label == 'Electronic' || label == 'Rock' || label == 'Hip-Hop' || label == 'Loudness') {
             _bassBoostEnabled = true;
             _bassBoostGain = 8.0;
           } else if (label == 'Flat') {
