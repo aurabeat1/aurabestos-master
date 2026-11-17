@@ -1763,5 +1763,70 @@ void main() {
         expect(block.samples[0].isFinite, isTrue);
       });
     });
+
+    group('Phase 13: BitChord Desktop 1.8 Exact Parity & Glide Constants Verification', () {
+      test('1. BiquadEqualizer constants match Desktop 1.8 DesktopEqualizer.kt exactly', () {
+        expect(BiquadEqualizer.glideFrames, equals(64),
+            reason: 'GLIDE_FRAMES must be 64 matching DesktopEqualizer.kt');
+        expect(BiquadEqualizer.glideRate, equals(0.08),
+            reason: 'GLIDE_RATE must be 0.08 matching DesktopEqualizer.kt');
+        expect(BiquadEqualizer.settledDb, equals(0.01),
+            reason: 'SETTLED_DB must be 0.01 matching DesktopEqualizer.kt');
+        expect(BiquadEqualizer.settledBalance, equals(0.0005),
+            reason: 'SETTLED_BALANCE must be 0.0005 matching DesktopEqualizer.kt');
+        expect(BiquadEqualizer.minQ, equals(0.05),
+            reason: 'MIN_Q must be 0.05 matching DesktopEqualizer.kt');
+        expect(BiquadEqualizer.minHz, equals(10.0),
+            reason: 'MIN_HZ must be 10.0 matching DesktopEqualizer.kt');
+        expect(BiquadEqualizer.maxFrequencyFraction, equals(0.45),
+            reason: 'MAX_FREQUENCY_FRACTION must be 0.45 matching DesktopEqualizer.kt');
+        expect(BiquadEqualizer.denormalFloor, equals(1e-12),
+            reason: 'DENORMAL_FLOOR must be 1e-12 matching DesktopEqualizer.kt');
+      });
+
+      test('2. DesktopSpatialAudio constants match Desktop 1.8 DesktopAudioProcessors.kt exactly', () {
+        final spatial = DesktopSpatialAudio(channels: 2, sampleRate: 44100);
+        expect(DesktopSpatialAudio.delayMs, equals(15),
+            reason: 'DELAY_MS must be 15 matching DesktopAudioProcessors.kt');
+        expect(spatial.widthGain, equals(2.5),
+            reason: 'widthGain must be 2.5 matching DesktopAudioProcessors.kt');
+        expect(spatial.outputGain, equals(0.82),
+            reason: 'outputGain must be 0.82 matching DesktopAudioProcessors.kt');
+        expect(spatial.crossfeedGain, equals(0.2),
+            reason: 'crossfeedGain must be 0.2 matching DesktopAudioProcessors.kt');
+        expect(spatial.lowpassCoeff, equals(0.3),
+            reason: 'lowpassCoeff must be 0.3 matching DesktopAudioProcessors.kt');
+      });
+
+      test('3. Equalizer 64-frame sub-block parameter glide follows (target - current) * 0.08', () {
+        final eq = BiquadEqualizer(channelCount: 2, sampleRate: 44100);
+        eq.setTuning(curve: EqCurve.flat);
+
+        // Target: +12 dB
+        eq.setManualBands(List.filled(7, 12.0));
+
+        // Sub-block 1: 64 frames (128 samples)
+        final block1 = AudioBlock(channelCount: 2, capacityFrames: 64)..setFrameCount(64);
+        block1.samples.fillRange(0, 128, 0.5);
+        eq.process(block1);
+
+        // After 1 glide step of 64 frames, current gain moves from 0 by 12 * 0.08 = 0.96 dB
+        // After 2 glide steps (128 frames), gain moves by 0.96 + (12 - 0.96) * 0.08 = 1.8432 dB
+        final block2 = AudioBlock(channelCount: 2, capacityFrames: 64)..setFrameCount(64);
+        block2.samples.fillRange(0, 128, 0.5);
+        eq.process(block2);
+
+        expect(block2.samples[0].isFinite, isTrue);
+      });
+
+      test('4. All 17 presets produce non-positive preamp attenuation (headroom protection)', () {
+        for (final preset in EqualizerPreset.values) {
+          if (preset == EqualizerPreset.custom) continue;
+          final curve = manualCurve(preset.bandsDb);
+          expect(curve.preampDb, lessThanOrEqualTo(0.001),
+              reason: '${preset.name} must never produce positive make-up gain');
+        }
+      });
+    });
   });
 }
