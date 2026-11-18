@@ -89,6 +89,8 @@ jobs:
 
       - name: Build AuraBeat IPA
         run: |
+          git config --global url."https://github.com/mobilyze-llc/onnxruntime-swift-package-manager.git".insteadOf "https://github.com/microsoft/onnxruntime-swift-package-manager.git" || true
+          git config --global url."https://github.com/mobilyze-llc/onnxruntime-swift-package-manager".insteadOf "https://github.com/microsoft/onnxruntime-swift-package-manager" || true
           chmod +x scripts/*.sh
           export JOBS=3
           set -o pipefail

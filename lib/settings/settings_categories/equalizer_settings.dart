@@ -11,6 +11,7 @@ class EqualizerSettingsScreen extends StatefulWidget {
 class _EqualizerSettingsScreenState extends State<EqualizerSettingsScreen> {
   bool _eqEnabled = false;
   String _eqPreset = 'Flat';
+  // ignore: unused_field
   List<double> _bands = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
   @override
