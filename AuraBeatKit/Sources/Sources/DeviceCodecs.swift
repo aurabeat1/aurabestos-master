@@ -59,6 +59,15 @@ public final class DeviceCodecs: @unchecked Sendable {
         }
     }
 
+    /// Whether Sony 360 Reality Audio (ATRAC-Spatial / MPEG-H 3D Audio) can be decoded on this device.
+    /// iOS CoreAudio does not provide a native system decoder for Sony 360 Reality Audio.
+    public var playsSony360: Bool {
+        lock.withLock {
+            if let forced { return forced }
+            return false
+        }
+    }
+
     /// Whether AudioToolbox lists a decoder for `kAudioFormatEnhancedAC3`.
     ///
     /// A decoder for plain E-AC-3 can carry a JOC stream — the height objects are dropped and the

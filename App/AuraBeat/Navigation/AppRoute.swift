@@ -83,6 +83,7 @@ enum AppRoute: Hashable {
     case settings
     case equalizer
     case spatialAudio
+    case sony360
     case sources
     case account
     case discord

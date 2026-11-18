@@ -230,6 +230,17 @@ struct SettingsScreen: View {
                               subtitle: supported ? L10n.dolbyAtmosSubtitle : L10n.dolbyAtmosUnavailable,
                               enabled: supported,
                               isOn: Binding(get: { settings.dolbyAtmos && supported }, set: { settings.dolbyAtmos = $0 }))
+        case .sony360:
+            // Greyed rather than hidden where the device can't decode Sony 360: a missing row reads as
+            // a feature the app doesn't have; a disabled one says the phone has no Sony 360 decoder. The
+            // stored preference is left untouched either way.
+            let supported = DeviceCodecs.shared.playsSony360
+            SettingsToggleRow(symbol: "hifispeaker.2.fill", title: L10n.sony360,
+                              subtitle: supported ? L10n.sony360Subtitle : L10n.sony360Unavailable,
+                              enabled: supported,
+                              isOn: Binding(get: { settings.sony360 && supported }, set: { settings.sony360 = $0 })) {
+                router.open(.sony360)
+            }
         case .directSourceStream:
             SettingsRow(symbol: "arrow.triangle.branch", title: L10n.directSourceStream,
                         subtitle: L10n.directSourceStreamSubtitle,

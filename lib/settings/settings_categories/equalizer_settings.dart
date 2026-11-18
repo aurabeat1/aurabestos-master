@@ -85,15 +85,16 @@ class _EqualizerSettingsScreenState extends State<EqualizerSettingsScreen> {
     final presets = ['Flat', 'Bass Boost', 'Treble Boost', 'Jazz', 'Rock', 'Pop', 'Electronic'];
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Select Preset'),
         content: Column(
           children: presets.map((preset) => ListTile(
             title: Text(preset),
             onTap: () async {
               await SettingsService.setEqPreset(preset);
+              if (!mounted) return;
               setState(() => _eqPreset = preset);
-              Navigator.pop(context);
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
             },
           )).toList(),
         ),

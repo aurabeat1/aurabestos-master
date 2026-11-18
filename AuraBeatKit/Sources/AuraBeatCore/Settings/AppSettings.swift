@@ -139,6 +139,13 @@ public final class AppSettings {
         didSet { write(.dolbyAtmos, dolbyAtmos) }
     }
 
+    /// Whether a source offering a Sony 360 Reality Audio rendition may serve it. The listener's answer,
+    /// independent of whether this device can decode it (so a restored backup on another phone
+    /// doesn't rewrite it). Sony 360 is lossy ATRAC-Spatial; someone on wired headphones may prefer the FLAC.
+    public var sony360: Bool = false {
+        didSet { write(.sony360, sony360) }
+    }
+
     /// When a track starts on a ranked source instead of on YouTube with the upgrade partway through
     /// (``StreamRequest/waitsForSources``, ``StreamRequest/readsAheadFromSources``). Playback only.
     public var directSourceStream: DirectSourceStream = .off {
@@ -199,6 +206,11 @@ public final class AppSettings {
         spatialAudioIntensity = SpatialAudioPreset.natural.defaultIntensity
         spatialAudioWidth = SpatialAudioPreset.natural.defaultWidth
         spatialAudioDepth = SpatialAudioPreset.natural.defaultDepth
+    }
+
+    /// Resets Sony 360 Reality Audio preference to default.
+    public func resetSony360() {
+        sony360 = false
     }
 
     /// Playback rate, clamped to ``playbackSpeedRange``.
@@ -944,6 +956,7 @@ public final class AppSettings {
         skipSilence = readBool(.skipSilence, default: false)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
         dolbyAtmos = readBool(.dolbyAtmos, default: true)
+        sony360 = readBool(.sony360, default: false)
         migrateDirectSourceStream()
         directSourceStream = readEnum(.directSourceStream, default: .off)
         spatialAudio = readBool(.spatialAudio, default: false)

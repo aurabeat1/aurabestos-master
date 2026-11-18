@@ -21,6 +21,7 @@ extension AppSettings {
         case skipSilence = "skip_silence"
         case loudnessNormalization = "loudness_normalization"
         case dolbyAtmos = "dolby_atmos"
+        case sony360 = "sony360"
         /// Android's on/off switch for "Direct source stream" (on is Always). Still written beside
         /// ``directSourceStream`` so a backup restores on Android and older builds; read only
         /// when the three-way choice was never stored.

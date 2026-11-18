@@ -201,6 +201,8 @@ struct RouteDestination: View {
             EqualizerScreen()
         case .spatialAudio:
             SpatialAudioScreen()
+        case .sony360:
+            Sony360Screen()
         case .sources:
             SourcesScreen()
         case .account:

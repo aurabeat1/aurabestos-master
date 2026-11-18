@@ -49,7 +49,7 @@ class _AudioPlaybackSettingsScreenState extends State<AudioPlaybackSettingsScree
           ListTile(
             title: const Text('Audio Quality'),
             subtitle: const Text('Choose audio output quality'),
-            trailing: Text('${_audioQuality == 1 ? 'Low' : _audioQuality == 3 ? 'High' : 'Medium'}'),
+            trailing: Text(_audioQuality == 1 ? 'Low' : _audioQuality == 3 ? 'High' : 'Medium'),
             onTap: () => _showQualityDialog(context),
           ),
           SwitchListTile(
@@ -105,7 +105,7 @@ class _AudioPlaybackSettingsScreenState extends State<AudioPlaybackSettingsScree
   void _showQualityDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Audio Quality'),
         content: Column(
           children: [
@@ -115,8 +115,9 @@ class _AudioPlaybackSettingsScreenState extends State<AudioPlaybackSettingsScree
               title: const Text('Low (64 kbps)'),
               onChanged: (val) async {
                 await SettingsService.setAudioQuality(1);
+                if (!mounted) return;
                 setState(() => _audioQuality = 1);
-                Navigator.pop(context);
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
               },
             ),
             RadioListTile(
@@ -125,8 +126,9 @@ class _AudioPlaybackSettingsScreenState extends State<AudioPlaybackSettingsScree
               title: const Text('Medium (128 kbps)'),
               onChanged: (val) async {
                 await SettingsService.setAudioQuality(2);
+                if (!mounted) return;
                 setState(() => _audioQuality = 2);
-                Navigator.pop(context);
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
               },
             ),
             RadioListTile(
@@ -135,8 +137,9 @@ class _AudioPlaybackSettingsScreenState extends State<AudioPlaybackSettingsScree
               title: const Text('High (256 kbps)'),
               onChanged: (val) async {
                 await SettingsService.setAudioQuality(3);
+                if (!mounted) return;
                 setState(() => _audioQuality = 3);
-                Navigator.pop(context);
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
               },
             ),
           ],
