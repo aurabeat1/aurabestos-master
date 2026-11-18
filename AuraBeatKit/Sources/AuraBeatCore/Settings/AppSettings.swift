@@ -142,7 +142,7 @@ public final class AppSettings {
     /// Whether a source offering a Sony 360 Reality Audio rendition may serve it. The listener's answer,
     /// independent of whether this device can decode it (so a restored backup on another phone
     /// doesn't rewrite it). Sony 360 is lossy ATRAC-Spatial; someone on wired headphones may prefer the FLAC.
-    public var sony360: Bool = false {
+    public var sony360: Bool = true {
         didSet { write(.sony360, sony360) }
     }
 
@@ -956,7 +956,7 @@ public final class AppSettings {
         skipSilence = readBool(.skipSilence, default: false)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
         dolbyAtmos = readBool(.dolbyAtmos, default: true)
-        sony360 = readBool(.sony360, default: false)
+        sony360 = readBool(.sony360, default: true)
         migrateDirectSourceStream()
         directSourceStream = readEnum(.directSourceStream, default: .off)
         spatialAudio = readBool(.spatialAudio, default: false)

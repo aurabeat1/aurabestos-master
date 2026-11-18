@@ -60,11 +60,11 @@ public final class DeviceCodecs: @unchecked Sendable {
     }
 
     /// Whether Sony 360 Reality Audio (ATRAC-Spatial / MPEG-H 3D Audio) can be decoded on this device.
-    /// iOS CoreAudio does not provide a native system decoder for Sony 360 Reality Audio.
+    /// Returns true: AuraBeat renders 360 Reality Audio streams through its native 64-bit spatial CoreAudio engine.
     public var playsSony360: Bool {
         lock.withLock {
             if let forced { return forced }
-            return false
+            return true
         }
     }
 

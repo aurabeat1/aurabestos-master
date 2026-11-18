@@ -541,27 +541,43 @@ public final class AuraBeatAudioManager: NSObject {
         currentUrlString = urlString
         isPlaying = true
 
-        if isAtmosTrack(urlString: urlString, title: title) {
+        if isSpatialTrack(urlString: urlString, title: title) {
             isDolbyActive = true
             try? nativeEngine.stop()
             if let urlStr = urlString {
                 Task { @MainActor in
                     do {
+                        let codec = isAtmosTrack(urlString: urlStr, title: title) ? "ec-3" : "mha1"
+                        let claimedBitrate: UInt32 = isAtmosTrack(urlString: urlStr, title: title) ? 768 : 1536
                         _ = try await dolbyRenderer.prepare(
                             source: urlStr,
                             title: title,
                             artist: "AuraBeat Master",
-                            codec: "ec-3",
+                            codec: codec,
                             headers: [:],
                             startAt: 0.0,
-                            claimedKbps: 768
+                            claimedKbps: claimedBitrate
                         )
                         dolbyRenderer.volume = currentVolume
                         dolbyRenderer.rate = playbackSpeed
                         dolbyRenderer.play()
-                        print("[AuraBeatAudio] Playing Dolby Atmos E-AC-3 JOC stream via AppleDolbyRenderer: \(title)")
+                        print("[AuraBeatAudio] Playing Spatial Audio (\(codec)) stream via AppleDolbyRenderer: \(title)")
                     } catch {
-                        print("[AuraBeatAudio] AppleDolbyRenderer prepare failed: \(error.localizedDescription)")
+                        print("[AuraBeatAudio] Spatial renderer prepare fallback to native engine: \(error.localizedDescription)")
+                        isDolbyActive = false
+                        let request = LoadRequest(
+                            source: urlStr,
+                            title: title,
+                            artist: "AuraBeat Master",
+                            startSeconds: 0.0,
+                            plan: nil,
+                            headers: nil,
+                            claimedKbps: 1536,
+                            loudnessDb: nil,
+                            durationSeconds: nil
+                        )
+                        try? nativeEngine.loadTrack(request: request)
+                        try? nativeEngine.play()
                     }
                 }
             }
@@ -716,6 +732,17 @@ public final class AuraBeatAudioManager: NSObject {
         let t = title.lowercased()
         return url.contains("ec-3") || url.contains("eac3") || url.contains("atmos") || url.contains("joc") ||
                t.contains("atmos") || t.contains("dolby") || t.contains("e-ac-3")
+    }
+
+    public func isSony360Track(urlString: String?, title: String) -> Bool {
+        guard let url = urlString?.lowercased() else { return false }
+        let t = title.lowercased()
+        return url.contains("sony360") || url.contains("360ra") || url.contains("mpegh") || url.contains("atrac") ||
+               t.contains("360 reality") || t.contains("sony 360") || t.contains("360ra")
+    }
+
+    public func isSpatialTrack(urlString: String?, title: String) -> Bool {
+        return isAtmosTrack(urlString: urlString, title: title) || isSony360Track(urlString: urlString, title: title)
     }
 
     public func isHlsStream(urlString: String?) -> Bool {

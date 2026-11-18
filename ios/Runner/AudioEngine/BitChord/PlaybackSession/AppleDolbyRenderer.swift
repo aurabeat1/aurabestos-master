@@ -43,6 +43,7 @@ final class AppleDolbyRenderer {
         guard try await asset.load(.isPlayable) else { throw Failure.unavailable }
         guard preparation == revision else { throw CancellationError() }
         let item = AVPlayerItem(asset: asset)
+        item.preferredForwardBufferDuration = 2.0
         let instance = AVPlayer(playerItem: item)
         instance.volume = volume
         instance.automaticallyWaitsToMinimizeStalling = true
