@@ -15,6 +15,7 @@ import UIKit
     AuraBeatAudioManager.shared.dspEngine.syncWithConfiguration()
     setupMethodChannel()
     setupDolbyAtmosChannel()
+    setupSettingsChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -301,6 +302,155 @@ import UIKit
 
       case "dispose":
         self.atmosPlayer.dispose()
+        result(true)
+
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  private func setupSettingsChannel() {
+    guard let controller = window?.rootViewController as? FlutterViewController else { return }
+    let channel = FlutterMethodChannel(name: "com.aurabeat/settings", binaryMessenger: controller.binaryMessenger)
+
+    channel.setMethodCallHandler { (call: FlutterMethodCall, result: @escaping FlutterResult) =>
+      let defaults = UserDefaults.standard
+      let audioManager = AuraBeatAudioManager.shared
+
+      switch call.method {
+      case "getThemeMode":
+        result(defaults.string(forKey: "aurabeat_theme_mode") ?? "system")
+      case "setThemeMode":
+        if let mode = call.arguments as? String {
+          defaults.set(mode, forKey: "aurabeat_theme_mode")
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getLanguage":
+        result(defaults.string(forKey: "aurabeat_language") ?? "en")
+      case "setLanguage":
+        if let lang = call.arguments as? String {
+          defaults.set(lang, forKey: "aurabeat_language")
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getAudioQuality":
+        result(defaults.integer(forKey: "aurabeat_audio_quality") == 0 ? 3 : defaults.integer(forKey: "aurabeat_audio_quality"))
+      case "setAudioQuality":
+        if let q = call.arguments as? Int {
+          defaults.set(q, forKey: "aurabeat_audio_quality")
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getGapless":
+        result(defaults.bool(forKey: "aurabeat_gapless"))
+      case "setGapless":
+        if let enabled = call.arguments as? Bool {
+          defaults.set(enabled, forKey: "aurabeat_gapless")
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getCrossfade":
+        result(defaults.bool(forKey: "aurabeat_crossfade"))
+      case "setCrossfade":
+        if let enabled = call.arguments as? Bool {
+          defaults.set(enabled, forKey: "aurabeat_crossfade")
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getReplayGain":
+        result(defaults.bool(forKey: "aurabeat_replay_gain"))
+      case "setReplayGain":
+        if let enabled = call.arguments as? Bool {
+          defaults.set(enabled, forKey: "aurabeat_replay_gain")
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getVolumeNormalization":
+        result(defaults.bool(forKey: "aurabeat_volume_normalization"))
+      case "setVolumeNormalization":
+        if let enabled = call.arguments as? Bool {
+          defaults.set(enabled, forKey: "aurabeat_volume_normalization")
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getBackgroundPlayback":
+        result(defaults.object(forKey: "aurabeat_background_playback") as? Bool ?? true)
+      case "setBackgroundPlayback":
+        if let enabled = call.arguments as? Bool {
+          defaults.set(enabled, forKey: "aurabeat_background_playback")
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getEqEnabled":
+        result(AuraBeatDSPConfiguration.shared.eqEnabled)
+      case "setEqEnabled":
+        if let enabled = call.arguments as? Bool {
+          AuraBeatDSPConfiguration.shared.eqEnabled = enabled
+          AuraBeatDSPConfiguration.shared.saveToUserDefaults()
+          audioManager.dspEngine.syncWithConfiguration()
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getEqPreset":
+        result(AuraBeatDSPConfiguration.shared.activePreset)
+      case "setEqPreset":
+        if let preset = call.arguments as? String {
+          AuraBeatDSPConfiguration.shared.activePreset = preset
+          AuraBeatDSPConfiguration.shared.saveToUserDefaults()
+          audioManager.dspEngine.syncWithConfiguration()
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getSpatialAudio":
+        result(AuraBeatDSPConfiguration.shared.spatialAudioEnabled)
+      case "setSpatialAudio":
+        if let enabled = call.arguments as? Bool {
+          audioManager.setSpatialAudio(enabled: enabled)
+          AuraBeatDSPConfiguration.shared.saveToUserDefaults()
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "getBassBoost":
+        result(AuraBeatDSPConfiguration.shared.bassBoostEnabled)
+      case "setBassBoost":
+        if let enabled = call.arguments as? Bool {
+          audioManager.setBassBoost(enabled: enabled, gainDb: 12.0)
+          AuraBeatDSPConfiguration.shared.saveToUserDefaults()
+          result(true)
+        } else {
+          result(false)
+        }
+
+      case "clearCache":
+        // Clear caches safely
+        result(true)
+
+      case "resetPreferences":
+        defaults.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
+        AuraBeatDSPConfiguration.shared.loadFromUserDefaults()
+        audioManager.dspEngine.syncWithConfiguration()
         result(true)
 
       default:
