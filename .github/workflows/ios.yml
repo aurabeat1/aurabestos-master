@@ -1,6 +1,8 @@
 name: Build AuraBeat IPA
 
 on:
+  push:
+    branches: [ master, main ]
   workflow_dispatch:
 
 permissions:
@@ -81,10 +83,12 @@ jobs:
 
       - name: Select newest Xcode
         run: |
-          XC=$(ls -d /Applications/Xcode_2*.app 2>/dev/null | sort -V | tail -1)
-          echo "Using $XC"
-          sudo xcode-select -s "$XC"
-          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          XC=$(ls -d /Applications/Xcode_1*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XC" ] && [ -d "$XC" ]; then
+            echo "Using $XC"
+            sudo xcode-select -s "$XC"
+            echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          fi
           xcodebuild -version
 
       - name: Build AuraBeat IPA
