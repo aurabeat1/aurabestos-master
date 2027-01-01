@@ -3435,18 +3435,35 @@ function getStreamUrl(trackID, quality) {
   log.info("[TidalWeb] getStreamUrl for:", trackID, "quality:", quality);
 
   try {
-    var downloadInfo = resolveDownloadInfo(trackID, quality, {}, false);
-    var streamUrl = downloadInfo.directURL;
+    var streamID = parseTrackID(trackID);
+    if (!streamID) {
+      return { success: false, error_message: "Invalid TIDAL track ID", error_type: "invalid_track" };
+    }
+    var rawQ = String(quality || "LOSSLESS").trim().toUpperCase();
+    var mappedQ = rawQ === "BEST"
+      ? "HI_RES_LOSSLESS"
+      : rawQ === "MEDIUM" || rawQ === "STANDARD"
+        ? "HIGH"
+        : rawQ;
+    var downloadInfo = fetchDownloadInfo(streamID, mappedQ, {}, true);
+    var streamUrl = downloadInfo && downloadInfo.directURL ? String(downloadInfo.directURL) : "";
+    if (!streamUrl) {
+      return { success: false, error_message: "No direct streaming URL returned by TIDAL", error_type: "api_error" };
+    }
 
     var isHls = streamUrl.indexOf(".m3u8") !== -1;
-    var contentType = isHls ? "application/vnd.apple.mpegurl" : "audio/flac";
+    var contentType = isHls
+      ? "application/vnd.apple.mpegurl"
+      : isLikelyM4AQuality(mappedQ)
+        ? "audio/mp4"
+        : "audio/flac";
 
     return {
       success: true,
       streamingUrl: {
         url: streamUrl,
         contentType: contentType,
-        quality: quality,
+        quality: quality || mappedQ,
         isHls: isHls,
         headers: { "User-Agent": downloadAPIUserAgent() }
       }

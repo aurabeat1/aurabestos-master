@@ -207,6 +207,33 @@
         retry_after_seconds: e.retryAfterSeconds || 0 };
     }
   }
+  function getStreamUrl(trackID, quality) {
+    log.info("[Beatport] getStreamUrl for:", trackID, "quality:", quality);
+
+    try {
+      var rawQ = String(quality || "LOSSLESS").toUpperCase();
+      var mappedQ = (rawQ === "MEDIUM" || rawQ === "LOW" || rawQ === "STANDARD") ? "HIGH" : rawQ;
+      var tid = id(trackID), q = qualityName(mappedQ);
+      var result = cachedResolve(tid, q);
+
+      var isHls = result.download_url.indexOf(".m3u8") !== -1;
+      var contentType = q === "lossless" ? "audio/flac" : "audio/mp4";
+
+      return {
+        success: true,
+        streamingUrl: {
+          url: result.download_url,
+          contentType: contentType,
+          quality: quality,
+          isHls: isHls,
+          headers: { "User-Agent": typeof utils.appUserAgent === "function" ? utils.appUserAgent() : "Mornye/5.3.0" }
+        }
+      };
+    } catch (e) {
+      log.error("[Beatport] getStreamUrl failed:", e.message);
+      return { success: false, error_message: e.message, error_type: "api_error" };
+    }
+  }
   registerExtension({ initialize: function () { return { success: true }; }, cleanup: function () { resolved = {}; },
     completeGrant: function (grant) { return arguments.length ? session.completeGrant(grant) : session.completeGrant(); }, customSearch: customSearch,
     searchTracks: function (q, limit) { return customSearch(q, { filter: "track", limit: limit || 20 }); },
@@ -214,33 +241,3 @@
     enrichTrack: function (t) { return String(t.provider_id || "") === PROVIDER ? getTrack(t.id) : t; },
     checkAvailability: checkAvailability, download: download, getStreamUrl: getStreamUrl });
 })();
-
-// ============================================
-// STREAMING
-// ============================================
-
-function getStreamUrl(trackID, quality) {
-  log.info("[Beatport] getStreamUrl for:", trackID, "quality:", quality);
-
-  try {
-    var tid = id(trackID), q = qualityName(quality);
-    var result = cachedResolve(tid, q);
-
-    var isHls = result.download_url.indexOf(".m3u8") !== -1;
-    var contentType = q === "lossless" ? "audio/flac" : "audio/mp4";
-
-    return {
-      success: true,
-      streamingUrl: {
-        url: result.download_url,
-        contentType: contentType,
-        quality: quality,
-        isHls: isHls,
-        headers: { "User-Agent": typeof utils.appUserAgent === "function" ? utils.appUserAgent() : "Mornye/5.3.0" }
-      }
-    };
-  } catch (e) {
-    log.error("[Beatport] getStreamUrl failed:", e.message);
-    return { success: false, error_message: e.message, error_type: "api_error" };
-  }
-}

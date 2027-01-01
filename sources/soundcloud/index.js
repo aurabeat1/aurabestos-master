@@ -1565,7 +1565,8 @@ registerExtension({
   // Download provider
   checkAvailability: checkAvailability,
   download: download,
-  getDownloadUrl: function () { return null; }
+  getDownloadUrl: function () { return null; },
+  getStreamUrl: getStreamUrl
 });
 
 log.info("[SC] SoundCloud Extension loaded!");

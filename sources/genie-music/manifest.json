@@ -18,7 +18,8 @@
   ],
   "icon": "icon.png",
   "capabilities": {
-    "homeFeed": true
+    "homeFeed": true,
+    "streamingProvider": true
   },
   "minAppVersion": "3.0.1",
   "searchBehavior": {

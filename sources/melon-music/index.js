@@ -826,6 +826,15 @@ function handleUrl(url) {
   return result;
 }
 
+function getStreamUrl(trackID, quality) {
+  return {
+    success: false,
+    error_type: "fallback_required",
+    error_message: "Melon Music is metadata-only; resolve via streaming fallback provider",
+    fallback_recommended: true
+  };
+}
+
 registerExtension({
   initialize: initialize,
   cleanup: cleanup,
@@ -837,5 +846,6 @@ registerExtension({
   getArtist: getArtist,
   getHomeFeed: getHomeFeed,
   enrichTrack: enrichTrack,
-  handleUrl: handleUrl
+  handleUrl: handleUrl,
+  getStreamUrl: getStreamUrl
 });

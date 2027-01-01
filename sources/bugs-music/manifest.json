@@ -20,7 +20,8 @@
   "minAppVersion": "3.0.1",
   "capabilities": {
     "homeFeed": true,
-    "relatedTracks": true
+    "relatedTracks": true,
+    "streamingProvider": true
   },
   "searchBehavior": {
     "enabled": true,

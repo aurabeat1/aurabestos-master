@@ -1704,10 +1704,21 @@ log.debug("JioSaavn extension loaded");
 function getStreamUrl(token, quality) {
     log.debug('[getStreamUrl] Token: ' + token + ', quality: ' + quality);
 
+    // Normalize generic streaming quality names to JioSaavn quality IDs
+    var q = String(quality || 'AAC_320').toUpperCase();
+    var mappedQuality = q;
+    if (q === 'BEST' || q === 'LOSSLESS' || q === 'HI_RES' || q === 'HI_RES_LOSSLESS' || q === 'HIGH') {
+        mappedQuality = 'AAC_320';
+    } else if (q === 'MEDIUM' || q === 'STANDARD') {
+        mappedQuality = 'AAC_160';
+    } else if (q === 'LOW') {
+        mappedQuality = 'AAC_96';
+    }
+
     // Reuse getDownloadUrl to get the streaming URL
     var streamInfo;
     try {
-        streamInfo = getDownloadUrl(token, quality, {});
+        streamInfo = getDownloadUrl(token, mappedQuality, {});
     } catch (error) {
         return { success: false, error_message: error.message || String(error), error_type: 'stream_error' };
     }
@@ -1724,7 +1735,7 @@ function getStreamUrl(token, quality) {
         streamingUrl: {
             url: plainUrl,
             contentType: contentType,
-            quality: quality,
+            quality: quality || mappedQuality,
             isHls: isHls,
             headers: { "User-Agent": UA, "Referer": REFERER }
         }

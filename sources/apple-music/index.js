@@ -3389,11 +3389,15 @@ function download(trackValue, qualityValue, outputPath, onProgress, options) {
 // ============================================
 
 function getStreamUrl(trackID, quality) {
-  L("info", "[AppleMusic] getStreamUrl for:", trackID, "quality:", quality);
+  log.info("[AppleMusic] getStreamUrl for:", trackID, "quality:", quality);
 
   try {
     var trackValue = downloadTrackID(trackID);
-    var qualityObj = appleDownloadQuality(quality);
+    var rawQ = String(quality || "AAC_256").trim().toUpperCase();
+    var mappedQ = rawQ;
+    if (rawQ === "BEST") mappedQ = "ALAC_LOSSLESS";
+    else if (rawQ === "MEDIUM" || rawQ === "LOW" || rawQ === "STANDARD") mappedQ = "AAC_256";
+    var qualityObj = appleDownloadQuality(mappedQ);
     var options = options || {};
     var resolved = resolveAppleDownload(trackValue, qualityObj, options, null, false);
     var descriptor = resolved.descriptor;
@@ -3415,7 +3419,7 @@ function getStreamUrl(trackID, quality) {
       }
     };
   } catch (e) {
-    L("error", "[AppleMusic] getStreamUrl failed:", String(e));
+    log.error("[AppleMusic] getStreamUrl failed:", String(e));
     return { success: false, error_message: e.message || String(e), error_type: "api_error" };
   }
 }

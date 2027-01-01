@@ -742,6 +742,15 @@ function handleUrl(url) {
   return { type: "artist", id: id, name: artist.name, cover_url: artist.image_url, artist: artist };
 }
 
+function getStreamUrl(trackID, quality) {
+  return {
+    success: false,
+    error_type: "fallback_required",
+    error_message: "Genie Music is metadata-only; resolve via streaming fallback provider",
+    fallback_recommended: true
+  };
+}
+
 registerExtension({
   initialize: initialize,
   cleanup: cleanup,
@@ -753,5 +762,6 @@ registerExtension({
   getHomeFeed: getHomeFeed,
   getPlaylist: getPlaylist,
   enrichTrack: enrichTrack,
-  handleUrl: handleUrl
+  handleUrl: handleUrl,
+  getStreamUrl: getStreamUrl
 });

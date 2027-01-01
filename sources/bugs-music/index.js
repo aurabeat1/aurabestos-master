@@ -932,6 +932,15 @@ function getHomeFeed() {
   return feed;
 }
 
+function getStreamUrl(trackID, quality) {
+  return {
+    success: false,
+    error_type: "fallback_required",
+    error_message: "Bugs Music is metadata-only; resolve via streaming fallback provider",
+    fallback_recommended: true
+  };
+}
+
 registerExtension({
   initialize: initialize,
   cleanup: cleanup,
@@ -943,5 +952,6 @@ registerExtension({
   getArtist: getArtist,
   handleUrl: handleUrl,
   getHomeFeed: getHomeFeed,
-  getRelatedTracks: getRelatedTracks
+  getRelatedTracks: getRelatedTracks,
+  getStreamUrl: getStreamUrl
 });

@@ -6598,29 +6598,32 @@ registerExtension({
     }
 
     try {
-      var pageInfo = getYouTubePageInfo(videoID);
-      var clientConfig = findInnerTubeClientByName("ANDROID_MUSIC");
-      if (!clientConfig) {
-        clientConfig = INNERTUBE_CLIENTS[0];
+      var result = requestInnerTubeAudioDownload(videoID);
+      if (!result || result.error || !result.url) {
+        return { success: false, error: (result && result.error) || "No stream URL found", error_type: "api_error" };
       }
 
-      var result = _tryInnerTubeClient(videoID, clientConfig, pageInfo);
-      if (result.error) {
-        return { success: false, error: result.error, error_type: "api_error" };
-      }
-
-      var streamUrl = result.url;
+      var streamUrl = String(result.url);
+      var ext = String(result.extension || "").replace(/^\./, "").toLowerCase();
       var isHls = streamUrl.indexOf(".m3u8") !== -1;
-      var contentType = isHls ? "application/vnd.apple.mpegurl" : (result.extension === "m4a" ? "audio/mp4" : result.extension === "opus" ? "audio/opus" : "audio/mpeg");
+      var contentType = isHls
+        ? "application/vnd.apple.mpegurl"
+        : ext === "m4a"
+          ? "audio/mp4"
+          : ext === "opus"
+            ? "audio/opus"
+            : ext === "webm"
+              ? "audio/webm"
+              : "audio/mpeg";
 
       return {
         success: true,
         streamingUrl: {
           url: streamUrl,
           contentType: contentType,
-          quality: quality,
+          quality: quality || "best",
           isHls: isHls,
-          headers: { "User-Agent": clientConfig.ua }
+          headers: { "User-Agent": result.ua || getRandomUserAgent() }
         }
       };
     } catch (e) {

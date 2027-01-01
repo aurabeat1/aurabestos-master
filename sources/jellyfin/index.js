@@ -712,14 +712,26 @@ function getStreamUrl(trackID, quality) {
     var item = getItem(trackID, "MediaSources,Path");
     if (!item) return { success: false, error: "Track not found on Jellyfin", error_type: "not_found" };
 
-    var urls = buildUrls(trackID, quality, s.token, true);
+    var t = transcodeParams(quality);
+    var urls = buildUrls(trackID, quality, s.token, !t);
     if (!urls || !urls.length) {
       return { success: false, error: "No streaming URL available", error_type: "api_error" };
     }
 
     var streamUrl = urls[0];
     var isHls = streamUrl.indexOf(".m3u8") !== -1;
-    var contentType = isHls ? "application/vnd.apple.mpegurl" : "audio/mpeg";
+    var fmt = String(t ? t.fmt : originalExt(item)).toLowerCase();
+    var contentType = isHls
+      ? "application/vnd.apple.mpegurl"
+      : fmt === "flac"
+        ? "audio/flac"
+        : fmt === "opus"
+          ? "audio/opus"
+          : fmt === "ogg"
+            ? "audio/ogg"
+            : fmt === "m4a" || fmt === "mp4" || fmt === "aac"
+              ? "audio/mp4"
+              : "audio/mpeg";
 
     return {
       success: true,

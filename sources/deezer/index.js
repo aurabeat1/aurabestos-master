@@ -1869,7 +1869,7 @@ log.info("[DeezerExt] Deezer metadata and download extension loaded");
 // ============================================
 
 function getStreamUrl(trackID, quality) {
-  L("info", "[Deezer] getStreamUrl for:", trackID, "quality:", quality);
+  log.info("[Deezer] getStreamUrl for:", trackID, "quality:", quality);
 
   try {
     var resolvedTrackID = parseTrackID(trackID);
@@ -1897,7 +1897,7 @@ function getStreamUrl(trackID, quality) {
       }
     };
   } catch (e) {
-    L("error", "[Deezer] getStreamUrl failed:", String(e));
+    log.error("[Deezer] getStreamUrl failed:", String(e));
     return { success: false, error_message: e.message || String(e), error_type: "api_error" };
   }
 }

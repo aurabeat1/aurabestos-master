@@ -3684,6 +3684,40 @@ var trackVersions = (function () {
 })();
 // END generated track versions
 
+function getStreamUrl(trackID, quality) {
+  log.info("[SpotifyWeb] getStreamUrl for:", trackID, "quality:", quality);
+  try {
+    var track = getTrack(trackID);
+    var previewUrl = track && (track.preview_url || (track.track && track.track.preview_url)) || "";
+    if (!previewUrl) {
+      return {
+        success: false,
+        error_type: "fallback_required",
+        error_message: "Spotify Web is metadata-only and has no preview URL for this track",
+        fallback_recommended: true
+      };
+    }
+    return {
+      success: true,
+      streamingUrl: {
+        url: String(previewUrl),
+        contentType: "audio/mpeg",
+        quality: quality || "preview",
+        isHls: false,
+        isPreview: true,
+        headers: {}
+      }
+    };
+  } catch (e) {
+    return {
+      success: false,
+      error_type: "fallback_required",
+      error_message: (e && e.message) || String(e),
+      fallback_recommended: true
+    };
+  }
+}
+
 registerExtension({
   initialize: initialize,
   cleanup: cleanup,
@@ -3698,6 +3732,7 @@ registerExtension({
   enrichTrack: enrichTrack,
   getHomeFeed: getHomeFeed,
   getBrowseCategories: getBrowseCategories,
+  getStreamUrl: getStreamUrl,
 });
 
 log.info("Spotify Web Extension loaded!");
